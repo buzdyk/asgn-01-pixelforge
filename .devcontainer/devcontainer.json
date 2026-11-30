@@ -2,6 +2,10 @@
   "name": "promptedit",
   // Base image + tmux + Claude Code, see Dockerfile.
   "build": { "dockerfile": "Dockerfile" },
+
+  // Mount the repo at /workspace instead of the default /workspaces/<repo-name>.
+  "workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind",
+  "workspaceFolder": "/workspace",
   "features": {
     "ghcr.io/devcontainers/features/node:1": { "version": "lts" },
     "ghcr.io/devcontainers/features/github-cli:1": {}

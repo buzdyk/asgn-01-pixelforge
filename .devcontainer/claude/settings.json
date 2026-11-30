@@ -4,5 +4,6 @@
     "commit": "",
     "pr": ""
   },
-  "includeCoAuthoredBy": false
+  "includeCoAuthoredBy": false,
+  "theme": "dark-ansi"
 }
