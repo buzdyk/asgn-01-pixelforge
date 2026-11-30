@@ -5,3 +5,5 @@
 !.devcontainer/claude/settings.json
 
 .devcontainer/wt/
+.devcontainer/local-start.sh
+.worktrees/
