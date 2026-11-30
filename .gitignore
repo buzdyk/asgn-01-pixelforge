@@ -1,0 +1,5 @@
+.devcontainer/.env
+
+# Claude Code state for the devcontainer (session, credentials); keep only settings.
+.devcontainer/claude/*
+!.devcontainer/claude/settings.json
