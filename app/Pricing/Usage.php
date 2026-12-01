@@ -2,6 +2,7 @@
 
 namespace App\Pricing;
 
+use App\Enums\Pricing\TokenType;
 use InvalidArgumentException;
 
 /**

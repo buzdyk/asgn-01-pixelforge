@@ -20,8 +20,7 @@ class EstimateGenerationRequest extends FormRequest
     public function rules(): array
     {
         $store = (new StoreGenerationRequest)->rules();
-        $prompt = $store['prompt'];
-        assert(is_array($prompt));
+        $prompt = (array) $store['prompt'];
 
         return [
             'prompt' => ['nullable', ...array_values(array_filter($prompt, fn (mixed $rule) => $rule !== 'required'))],

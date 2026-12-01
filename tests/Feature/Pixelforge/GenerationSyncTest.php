@@ -1,12 +1,12 @@
 <?php
 
 use App\Enums\GenerationStatus;
+use App\Exceptions\Pixelforge\UnknownGeneration;
+use App\Exceptions\Pricing\InvalidRateException;
 use App\Models\Charge;
 use App\Models\Generation;
 use App\Pixelforge\Data\Generation as Snapshot;
 use App\Pixelforge\GenerationSync;
-use App\Pixelforge\UnknownGeneration;
-use App\Pricing\InvalidRateException;
 use Illuminate\Support\Facades\Log;
 
 const SYNC_PIXELFORGE_ID = 'gen_01JC2Z8Q4N6V0M3H7X5T9R2B1K';

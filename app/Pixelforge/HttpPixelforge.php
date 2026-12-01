@@ -2,12 +2,16 @@
 
 namespace App\Pixelforge;
 
+use App\Enums\Pixelforge\GenerationStatus;
+use App\Exceptions\Pixelforge\Errors\InvalidApiKey;
+use App\Exceptions\Pixelforge\GenerationOutcomeUnknown;
+use App\Exceptions\Pixelforge\PixelforgeRequestFailed;
+use App\Exceptions\Pixelforge\PixelforgeUnreachable;
 use App\Pixelforge\Data\CreateGenerationParams;
 use App\Pixelforge\Data\Generation;
 use App\Pixelforge\Data\GenerationPage;
 use App\Pixelforge\Data\Pricing;
 use App\Pixelforge\Data\UsageReport;
-use App\Pixelforge\Errors\InvalidApiKey;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
@@ -19,10 +23,10 @@ use UnexpectedValueException;
 
 /**
  * The only class that calls Pixelforge over HTTP. A non-2xx answer throws the
- * PixelforgeRequestFailed subclass of its error code (App\Pixelforge\Errors), and an
+ * PixelforgeRequestFailed subclass of its error code (App\Exceptions\Pixelforge\Errors), and an
  * invalid_api_key is also logged at error level. A connection error or a timeout throws
- * PixelforgeUnreachable, or GenerationOutcomeUnknown on create, with the ConnectionException as
- * its previous exception.
+ * PixelforgeUnreachable, or GenerationOutcomeUnknown on create, with the ConnectionException as its
+ * previous exception.
  */
 final class HttpPixelforge implements Pixelforge
 {

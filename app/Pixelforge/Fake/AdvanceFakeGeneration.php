@@ -2,7 +2,9 @@
 
 namespace App\Pixelforge\Fake;
 
-use App\Pixelforge\GenerationStatus;
+use App\Enums\Pixelforge\Fake\Keyword;
+use App\Enums\Pixelforge\GenerationStatus;
+use App\Models\FakeGeneration;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\DB;

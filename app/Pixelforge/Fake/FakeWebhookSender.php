@@ -2,6 +2,8 @@
 
 namespace App\Pixelforge\Fake;
 
+use App\Enums\Pixelforge\Fake\Keyword;
+use App\Models\FakeGeneration;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -15,7 +17,7 @@ use Throwable;
  * passed to the HTTP kernel of the app at the webhook route, not over the network: the real
  * signature middleware and controller run for each delivery.
  *
- * Delivery is at least once: a failed attempt is retried by RetryFakeWebhook (ADR 0019).
+ * Delivery is at least once: a failed attempt is retried by RetryFakeWebhook (ADR 0020).
  */
 final class FakeWebhookSender
 {

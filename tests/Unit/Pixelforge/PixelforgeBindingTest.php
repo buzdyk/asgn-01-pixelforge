@@ -1,9 +1,9 @@
 <?php
 
+use App\Exceptions\Pixelforge\PixelforgeNotConfigured;
 use App\Pixelforge\Fake\FakePixelforge;
 use App\Pixelforge\HttpPixelforge;
 use App\Pixelforge\Pixelforge;
-use App\Pixelforge\PixelforgeNotConfigured;
 
 it('binds the http driver', function () {
     config(['services.pixelforge.driver' => 'http', 'services.pixelforge.api_key' => 'pf_test_key']);

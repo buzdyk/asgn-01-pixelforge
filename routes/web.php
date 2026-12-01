@@ -3,6 +3,7 @@
 use App\Http\Controllers\EstimateController;
 use App\Http\Controllers\GenerationController;
 use App\Http\Controllers\HistoryController;
+use App\Http\Controllers\RetryGenerationController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -21,7 +22,7 @@ Route::middleware(['auth'])->group(function () {
     Route::post('generations', [GenerationController::class, 'store'])->name('generations.store');
     Route::post('generations/estimate', EstimateController::class)->middleware('throttle:estimates')->name('generations.estimate');
     Route::get('generations/{generation}', [GenerationController::class, 'show'])->name('generations.show');
-    Route::post('generations/{generation}/retry', [GenerationController::class, 'retry'])->name('generations.retry');
+    Route::post('generations/{generation}/retry', RetryGenerationController::class)->name('generations.retry');
 });
 
 require __DIR__.'/settings.php';

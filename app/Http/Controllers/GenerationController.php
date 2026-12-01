@@ -2,16 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Generations\SubmitNewGeneration;
 use App\Enums\GenerationQuality;
 use App\Enums\GenerationSize;
 use App\Http\Requests\StoreGenerationRequest;
 use App\Http\Resources\GenerationDetailResource;
-use App\Jobs\SubmitGeneration;
 use App\Models\Generation;
-use App\Pricing\GenerationEstimator;
-use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -38,7 +35,7 @@ class GenerationController extends Controller
      * Save a pending generation with a fresh estimate, and send it to Pixelforge in a queued job
      * (ADR 0008): the request never sends the create.
      */
-    public function store(StoreGenerationRequest $request, GenerationEstimator $estimator): RedirectResponse
+    public function store(StoreGenerationRequest $request, SubmitNewGeneration $submit): RedirectResponse
     {
         /** @var list<string> $referenceImages */
         $referenceImages = array_values($request->validated('reference_images', []));
@@ -51,45 +48,8 @@ class GenerationController extends Controller
         ]);
         $generation->user_id = $request->user()->id;
 
-        $this->submit($generation, $estimator);
+        $submit->handle($generation);
 
         return to_route('history');
-    }
-
-    /**
-     * "Try again" on a generation that failed with internal_error: submit one copy of its
-     * params, by the same path as store. The unique index on retry_of_id allows one copy per
-     * source, so a second retry, also a concurrent one, makes no row and dispatches no job.
-     */
-    public function retry(Generation $generation, GenerationEstimator $estimator): RedirectResponse
-    {
-        Gate::authorize('view', $generation);
-
-        abort_unless($generation->failedWithRetryableError(), 409);
-
-        try {
-            $this->submit($generation->retryCopy(), $estimator);
-        } catch (UniqueConstraintViolationException) {
-            // The source already has its copy: the rollback also drops the job.
-        }
-
-        return to_route('history');
-    }
-
-    /**
-     * Give the new pending row a fresh estimate, save it and dispatch its submit after commit.
-     */
-    private function submit(Generation $generation, GenerationEstimator $estimator): void
-    {
-        $estimate = $estimator->estimate($generation);
-
-        $generation->estimate_min = $estimate->userMin;
-        $generation->estimate_max = $estimate->userMax;
-
-        DB::transaction(function () use ($generation): void {
-            $generation->save();
-
-            SubmitGeneration::dispatch($generation->id)->afterCommit();
-        });
     }
 }

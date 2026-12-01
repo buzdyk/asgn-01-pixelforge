@@ -3,7 +3,7 @@
 Status: accepted
 Date: 2026-12-01
 
-[0019](0019-the-fake-can-lose-webhooks.md) adds a second fake-only keyword, `[lost]`, and a switch that sends no webhook.
+[0020](0020-the-fake-can-lose-webhooks.md) adds a second fake-only keyword, `[lost]`, and a switch that sends no webhook.
 
 ## Context
 
