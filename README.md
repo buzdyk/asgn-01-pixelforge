@@ -9,10 +9,9 @@ Tailwind, shadcn-vue and Fortify auth.
 
 ## Architecture decisions
 
-The main decisions of the app are ADRs in [`docs/adrs/`](docs/adrs/), one file each: the stack,
-money in nanodollars, what the user pays, the credit ledger, the sync with Pixelforge, its errors
-and retries, the fake driver and the live status. Each ADR gives the context, the decision, the
-alternatives that lost with the reason, and the consequences. Read them first.
+The decisions of the app are ADRs in [`docs/adrs/`](docs/adrs/), one numbered file each; the file
+name says the topic. Each ADR gives the context, the decision, the alternatives that lost with the
+reason, and the consequences. Read them first.
 
 ## Start the devcontainer
 
