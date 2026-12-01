@@ -3,7 +3,7 @@
 namespace App\Pixelforge\Webhooks;
 
 /**
- * What EventProcessor did with one event. Each outcome is a 200 to Pixelforge.
+ * What EventProcessor did with one event.
  */
 enum EventOutcome
 {
