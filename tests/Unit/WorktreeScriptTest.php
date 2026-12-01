@@ -47,6 +47,8 @@ class WorktreeScriptTest extends TestCase
         mkdir("{$this->tmp}/bin");
         foreach (['worktree.sh', 'worktree-remove.sh', 'worktree-lib.sh'] as $script) {
             copy("{$root}/scripts/{$script}", "{$this->repo}/scripts/{$script}");
+            // Keep the mode of the checkout: the scripts run as the Makefile runs them, by their path.
+            chmod("{$this->repo}/scripts/{$script}", fileperms("{$root}/scripts/{$script}") & 0777);
         }
         copy("{$root}/.env.example", "{$this->repo}/.env.example");
         file_put_contents("{$this->repo}/.gitignore", ".worktrees/\n.env\n");
@@ -335,6 +337,17 @@ class WorktreeScriptTest extends TestCase
         $this->assertSame(['pixelforge', 'pixelforge_testing'], $this->databases());
     }
 
+    public function test_the_scripts_run_by_their_path_as_the_makefile_runs_them(): void
+    {
+        $create = $this->worktree('a');
+        $remove = $this->runScript('scripts/worktree-remove.sh', ['NAME' => 'a']);
+
+        $this->assertSame(0, $create->getExitCode(), $create->getErrorOutput());
+        $this->assertSame(0, $remove->getExitCode(), $remove->getErrorOutput());
+        $this->assertDirectoryDoesNotExist("{$this->repo}/.worktrees/a");
+        $this->assertSame(['pixelforge', 'pixelforge_testing'], $this->databases());
+    }
+
     /** @return array<string, array{int}> */
     public static function gitListPasses(): array
     {
@@ -385,7 +398,8 @@ class WorktreeScriptTest extends TestCase
     private function runScript(string $script, array $env, ?string $cwd = null): Process
     {
         // The fake php sends SIGTERM to the pid in $FAKE_PG/pid; exec keeps that pid for the script.
-        $process = new Process(['sh', '-c', 'echo $$ >"$FAKE_PG/pid"; exec sh "$0"', "{$this->repo}/{$script}"], $cwd ?? $this->repo, [
+        // exec "$0" runs the script by its path, as the Makefile does, so it needs its exec bit.
+        $process = new Process(['sh', '-c', 'echo $$ >"$FAKE_PG/pid"; exec "$0"', "{$this->repo}/{$script}"], $cwd ?? $this->repo, [
             ...$env,
             'FAKE_PG' => $this->pg,
             'PATH' => "{$this->tmp}/bin:".getenv('PATH'),
