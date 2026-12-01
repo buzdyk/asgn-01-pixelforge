@@ -29,6 +29,12 @@ use UnexpectedValueException;
  * error releases the job with the delay of the RetryPolicy (ADR 0012). The row becomes rejected
  * only when no create of it had an unknown outcome and the last answer proves Pixelforge created
  * nothing (ADR 0008): after an unknown outcome it stays pending, for a resend with the same key.
+ *
+ * A full slot limit of the account is a wait, not an error (ADR 0014): our own in-flight rows at
+ * the limit (the local gate), or a 429 concurrency_limit_exceeded. The row stays pending, and a
+ * fresh job with the error attempts so far tries again, so a slot wait uses none of the error
+ * budget. After max_seconds of waiting the row is rejected as busy, unless a create of it had an
+ * unknown outcome.
  */
 final class SubmitGeneration implements ShouldQueue
 {
@@ -42,15 +48,25 @@ final class SubmitGeneration implements ShouldQueue
 
     public const GENERIC = 'Something went wrong on our side. You were not charged.';
 
+    /** The error code of a row that waited too long for a free slot. */
+    public const SLOT_WAIT_CODE = 'concurrency_limit_exceeded';
+
     /**
      * Any exception fails the job at once: only the RetryPolicy decides on a retry, by release().
      */
     public int $maxExceptions = 1;
 
-    public function __construct(public readonly string $generationId) {}
+    /**
+     * @param  int  $priorErrorAttempts  The error attempts of the jobs before the last slot wait.
+     */
+    public function __construct(
+        public readonly string $generationId,
+        public readonly int $priorErrorAttempts = 0,
+    ) {}
 
     /**
      * As many tries as the RetryPolicy allows, so the queue never stops the job before the policy.
+     * A slot wait starts a fresh job, so it uses no try.
      */
     public function tries(): int
     {
@@ -73,6 +89,12 @@ final class SubmitGeneration implements ShouldQueue
             metadata: ['local_id' => $generation->id],
         );
 
+        if (self::slotsFull()) {
+            $this->waitForSlot($generation, $sync, null);
+
+            return;
+        }
+
         try {
             $snapshot = $pixelforge->createGeneration($params, $generation->id);
         } catch (UnexpectedValueException $e) {
@@ -80,12 +102,16 @@ final class SubmitGeneration implements ShouldQueue
             self::markOutcomeUnknown($generation);
 
             throw $e;
+        } catch (ConcurrencyLimitExceeded $e) {
+            $this->waitForSlot($generation, $sync, $e->retryAfter);
+
+            return;
         } catch (PixelforgeException $e) {
             if (self::outcomeUnknown($e)) {
                 self::markOutcomeUnknown($generation);
             }
 
-            $delay = $policy->delay($e, $this->attempts());
+            $delay = $policy->delay($e, $this->priorErrorAttempts + $this->attempts());
 
             if ($delay !== null) {
                 $this->release($delay);
@@ -117,6 +143,64 @@ final class SubmitGeneration implements ShouldQueue
             'exception' => $e === null ? null : $e::class,
             'reason' => $e?->getMessage(),
         ]);
+    }
+
+    /**
+     * Our own rows that hold a slot of the account are at the limit: a create would get a 429 and
+     * spend a request of the shared rate limit.
+     */
+    private static function slotsFull(): bool
+    {
+        $inFlight = Generation::query()
+            ->whereIn('status', [GenerationStatus::Queued, GenerationStatus::Processing])
+            ->count();
+
+        return $inFlight >= config()->integer('services.pixelforge.slot_wait.limit');
+    }
+
+    /**
+     * Tries again in a fresh job that carries the error attempts so far, or ends the wait after
+     * max_seconds since its start.
+     */
+    private function waitForSlot(Generation $generation, GenerationSync $sync, ?int $retryAfter): void
+    {
+        $maxSeconds = config()->integer('services.pixelforge.slot_wait.max_seconds');
+
+        if ($generation->waiting_since !== null && $generation->waiting_since->addSeconds($maxSeconds)->lessThanOrEqualTo(now())) {
+            $this->endSlotWait($generation, $sync);
+
+            return;
+        }
+
+        $generation->waiting_since ??= now();
+        $generation->touch();
+
+        $maxRetryAfter = config()->integer('services.pixelforge.retry.max_retry_after_seconds');
+        $delay = max(min($retryAfter ?? 5, $maxRetryAfter), random_int(5, 10));
+
+        // This try was a slot wait, not an error.
+        self::dispatch($generation->id, $this->priorErrorAttempts + $this->attempts() - 1)
+            ->onConnection($this->connection)
+            ->onQueue($this->queue)
+            ->delay($delay);
+    }
+
+    /**
+     * A 429 concurrency_limit_exceeded proves that Pixelforge created nothing, but an earlier
+     * create of an unknown outcome may have created the generation (ADR 0008).
+     */
+    private function endSlotWait(Generation $generation, GenerationSync $sync): void
+    {
+        if ($generation->submit_outcome_unknown_at !== null) {
+            Log::warning('A generation waited for a free slot past the limit after a create of unknown outcome; it stays pending for a resend with the same key.', [
+                'generation_id' => $generation->id,
+                'waiting_since' => $generation->waiting_since?->toIso8601ZuluString(),
+            ]);
+
+            return;
+        }
+
+        $sync->reject($generation, self::BUSY, self::SLOT_WAIT_CODE);
     }
 
     /**
@@ -178,7 +262,7 @@ final class SubmitGeneration implements ShouldQueue
             $e instanceof ContentPolicyViolation => self::CONTENT_POLICY,
             $e instanceof ValidationFailed => $e->errorMessage ?? self::GENERIC,
             $e instanceof DailyLimitExceeded => self::DAILY_LIMIT,
-            $e instanceof RateLimitExceeded, $e instanceof ConcurrencyLimitExceeded, $e instanceof Overloaded => self::BUSY,
+            $e instanceof RateLimitExceeded, $e instanceof Overloaded => self::BUSY,
             default => self::GENERIC,
         };
     }

@@ -57,6 +57,11 @@ return [
             'cap_seconds' => (int) env('PIXELFORGE_RETRY_CAP_SECONDS', 120),
             'max_retry_after_seconds' => (int) env('PIXELFORGE_RETRY_MAX_RETRY_AFTER_SECONDS', 600),
         ],
+        // The wait of a submit for a free slot of the account (ADR 0014). Seconds, except limit.
+        'slot_wait' => [
+            'limit' => (int) env('PIXELFORGE_CONCURRENCY_LIMIT', 3),
+            'max_seconds' => (int) env('PIXELFORGE_SLOT_WAIT_MAX_SECONDS', 600),
+        ],
     ],
 
 ];

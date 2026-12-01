@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Queue;
 
 const SUBMIT_URL = 'https://pixelforge.test/v1/generations';
 
@@ -36,11 +37,11 @@ beforeEach(function () {
 /**
  * Runs the job on a fake queue job of the given attempt, and returns it for the assertions.
  */
-function runSubmit(Generation $generation, int $attempt = 1): SubmitGeneration
+function runSubmit(Generation $generation, int $attempt = 1, int $priorErrorAttempts = 0): SubmitGeneration
 {
     $fake = new FakeJob;
     $fake->attempts = $attempt;
-    $job = (new SubmitGeneration($generation->id))->setJob($fake);
+    $job = (new SubmitGeneration($generation->id, $priorErrorAttempts))->setJob($fake);
 
     app()->call([$job, 'handle']);
 
@@ -104,7 +105,6 @@ function retryableCreateErrors(): array
 {
     return [
         'rate_limit_exceeded' => [fn () => fakeCreateError('error-rate-limit-exceeded', 429)],
-        'concurrency_limit_exceeded' => [fn () => fakeCreateError('error-concurrency-limit-exceeded', 429)],
         'overloaded' => [fn () => fakeCreateError('error-overloaded', 503)],
         'an unknown 502' => [fn () => fakeCreateError('error-unknown-code', 502)],
         'a timeout' => [fn () => fakeCreateTimeout()],
@@ -296,7 +296,6 @@ test('a provider limit or overload on the last attempt rejects the row as busy',
     expectRejected($generation, SubmitGeneration::BUSY, $code);
 })->with([
     'rate_limit_exceeded' => ['error-rate-limit-exceeded', 429, 'rate_limit_exceeded'],
-    'concurrency_limit_exceeded' => ['error-concurrency-limit-exceeded', 429, 'concurrency_limit_exceeded'],
     'overloaded' => ['error-overloaded', 503, 'overloaded'],
 ]);
 
@@ -399,3 +398,237 @@ test('any other throwable fails the job on its first try, logs the failure and t
     }, InvalidRateException::class, true],
     'no Pixelforge configured' => [fn (Generation $generation) => config(['services.pixelforge.api_key' => null]), PixelforgeNotConfigured::class, false],
 ]);
+
+/**
+ * Rows of other users that hold the slots of the account.
+ */
+function fillSlots(int $count = 3): void
+{
+    Generation::factory()->count($count)->sequence(
+        fn ($sequence) => $sequence->index % 2 === 0 ? ['status' => GenerationStatus::Queued] : ['status' => GenerationStatus::Processing],
+    )->queued()->create();
+}
+
+/**
+ * The one fresh job of a slot wait, checked once.
+ */
+function slotWaitJob(): SubmitGeneration
+{
+    $jobs = Queue::pushed(SubmitGeneration::class);
+    expect($jobs)->toHaveCount(1);
+
+    return $jobs->first();
+}
+
+/**
+ * A slot wait: the row stays pending with its wait start, the job is not released (it would use a
+ * try), and a fresh job of the row carries the error attempts.
+ */
+function expectSlotWait(SubmitGeneration $job, Generation $generation, string $waitingSince, int $errorAttempts): SubmitGeneration
+{
+    $job->assertNotReleased();
+    $job->assertNotFailed();
+    expectStillPending($generation);
+    expect($generation->fresh()?->waiting_since?->toDateTimeString())->toBe($waitingSince)
+        ->and($generation->fresh()?->updated_at?->toDateTimeString())->toBe(now()->toDateTimeString());
+
+    $next = slotWaitJob();
+    expect($next->generationId)->toBe($generation->id)
+        ->and($next->priorErrorAttempts)->toBe($errorAttempts);
+
+    return $next;
+}
+
+test('the local gate sends no request while our rows fill the slots, and waits for a slot', function () {
+    Queue::fake();
+    fillSlots();
+    $generation = Generation::factory()->create(['updated_at' => now()->subMinute()]);
+    Http::fake();
+
+    $job = runSubmit($generation);
+
+    Http::assertNothingSent();
+    $next = expectSlotWait($job, $generation, '2026-12-01 10:00:00', 0);
+    expect($next->delay)->toBeBetween(5, 10);
+});
+
+test('the local gate counts queued and processing rows only, against the configured limit', function (int $limit, int $inFlight, bool $waits) {
+    Queue::fake();
+    config(['services.pixelforge.slot_wait.limit' => $limit]);
+    fillSlots($inFlight);
+    Generation::factory()->succeeded()->create();
+    Generation::factory()->failed()->create();
+    Generation::factory()->rejected()->create();
+    Generation::factory()->create();
+    $generation = Generation::factory()->create();
+    fakeCreate($generation);
+
+    runSubmit($generation);
+
+    if ($waits) {
+        Http::assertNothingSent();
+        Queue::assertPushed(SubmitGeneration::class, 1);
+    } else {
+        Http::assertSentCount(1);
+        Queue::assertNothingPushed();
+        expect($generation->fresh()?->status)->toBe(GenerationStatus::Queued);
+    }
+})->with([
+    '2 of 3' => [3, 2, false],
+    '3 of 3' => [3, 3, true],
+    '4 of 3' => [3, 4, true],
+    '3 of 4' => [4, 3, false],
+    '1 of 1' => [1, 1, true],
+]);
+
+test('a 429 concurrency_limit_exceeded is a slot wait, with the delay from Retry-After', function (array $headers, int $min, int $max) {
+    Queue::fake();
+    $generation = Generation::factory()->create(['updated_at' => now()->subMinute()]);
+    fakeCreateError('error-concurrency-limit-exceeded', 429, $headers);
+
+    $job = runSubmit($generation);
+
+    Http::assertSentCount(1);
+    $next = expectSlotWait($job, $generation, '2026-12-01 10:00:00', 0);
+    expect($next->delay)->toBeBetween($min, $max)
+        ->and($generation->fresh()?->submit_outcome_unknown_at)->toBeNull();
+})->with([
+    'no Retry-After' => [[], 5, 10],
+    'a short Retry-After' => [['Retry-After' => '2'], 5, 10],
+    'a long Retry-After' => [['Retry-After' => '30'], 30, 30],
+    'a Retry-After over the clamp' => [['Retry-After' => '5000'], 600, 600],
+]);
+
+test('a slot wait keeps the start of the wait and moves updated_at', function (Closure $arrange) {
+    Queue::fake();
+    $generation = Generation::factory()->create([
+        'waiting_since' => now()->subSeconds(599),
+        'updated_at' => now()->subSeconds(20),
+    ]);
+    $arrange($generation);
+
+    $job = runSubmit($generation);
+
+    expectSlotWait($job, $generation, '2026-12-01 09:50:01', 0);
+})->with([
+    'the local gate' => [fn () => fillSlots()],
+    'a 429' => [fn () => fakeCreateError('error-concurrency-limit-exceeded', 429)],
+]);
+
+test('a slot wait carries the error attempts so far, and does not count as one', function () {
+    Queue::fake();
+    fillSlots();
+    $generation = Generation::factory()->create();
+
+    // The 3rd try of a job whose jobs before had 1 error: 2 errors before this slot wait.
+    $job = runSubmit($generation, attempt: 3, priorErrorAttempts: 1);
+
+    expectSlotWait($job, $generation, '2026-12-01 10:00:00', 3);
+});
+
+test('a slot wait past the limit rejects the row as busy and frees the hold', function (Closure $arrange) {
+    Queue::fake();
+    $generation = Generation::factory()->create(['waiting_since' => now()->subSeconds(600)]);
+    $arrange($generation);
+
+    $job = runSubmit($generation);
+
+    $job->assertNotReleased();
+    $job->assertNotFailed();
+    Queue::assertNothingPushed();
+    expectRejected($generation, SubmitGeneration::BUSY, 'concurrency_limit_exceeded');
+})->with([
+    'the local gate' => [fn () => fillSlots()],
+    'a 429' => [fn () => fakeCreateError('error-concurrency-limit-exceeded', 429)],
+]);
+
+test('the wait limit comes from the config', function () {
+    Queue::fake();
+    config(['services.pixelforge.slot_wait.max_seconds' => 60]);
+    fillSlots();
+    $generation = Generation::factory()->create(['waiting_since' => now()->subSeconds(60)]);
+
+    runSubmit($generation);
+
+    expectRejected($generation, SubmitGeneration::BUSY, 'concurrency_limit_exceeded');
+});
+
+test('a slot wait past the limit after a create of unknown outcome leaves the row pending and logs a warning', function (Closure $arrange) {
+    Queue::fake();
+    $log = Log::spy();
+    $generation = Generation::factory()->create([
+        'waiting_since' => now()->subMinutes(11),
+        'submit_outcome_unknown_at' => now()->subMinutes(12),
+    ]);
+    $arrange($generation);
+
+    $job = runSubmit($generation);
+
+    $job->assertNotReleased();
+    $job->assertNotFailed();
+    Queue::assertNothingPushed();
+    expectStillPending($generation);
+    $log->shouldHaveReceived('warning')->once()->withArgs(
+        fn (string $message, array $context) => ($context['generation_id'] ?? null) === $generation->id,
+    );
+})->with([
+    'the local gate' => [fn () => fillSlots()],
+    'a 429' => [fn () => fakeCreateError('error-concurrency-limit-exceeded', 429)],
+]);
+
+test('another retryable error gets the delay of the error attempts only', function () {
+    Queue::fake();
+    $generation = Generation::factory()->create(['waiting_since' => now()->subMinutes(2)]);
+    fakeCreateError('error-overloaded', 503);
+
+    // The 1st try of a fresh job after a slot wait, with 1 error before: error attempt 2.
+    $job = runSubmit($generation, attempt: 1, priorErrorAttempts: 1);
+
+    $job->assertReleased(9);
+    Queue::assertNothingPushed();
+    expectStillPending($generation);
+});
+
+test('the error budget stays max_attempts across slot waits', function () {
+    Queue::fake();
+    $generation = Generation::factory()->create(['waiting_since' => now()->subMinutes(2)]);
+    fakeCreateError('error-overloaded', 503);
+
+    // 4 errors before, then this one: the 5th error attempt gives up.
+    $job = runSubmit($generation, attempt: 2, priorErrorAttempts: 3);
+
+    $job->assertNotReleased();
+    expectRejected($generation, SubmitGeneration::BUSY, 'overloaded');
+});
+
+test('a create after a slot wait moves the row on and keeps the wait start as a record', function () {
+    Queue::fake();
+    $generation = Generation::factory()->create(['waiting_since' => now()->subMinutes(3)]);
+    fakeCreate($generation);
+
+    runSubmit($generation)->assertNotReleased();
+
+    Queue::assertNothingPushed();
+    $row = $generation->fresh();
+    expect($row?->status)->toBe(GenerationStatus::Queued)
+        ->and($row?->waiting_since?->toDateTimeString())->toBe('2026-12-01 09:57:00');
+});
+
+test('the tries of the queue do not end a slot wait', function () {
+    fillSlots();
+    $generation = Generation::factory()->create();
+    SubmitGeneration::dispatch($generation->id)->onConnection('database');
+    $tries = (new SubmitGeneration($generation->id))->tries();
+
+    // More slot waits than tries, each picked up by the worker when it is due.
+    foreach (range(1, $tries + 3) as $wait) {
+        expect(Artisan::call('queue:work', ['connection' => 'database', '--once' => true]))->toBe(0);
+        $this->travel(10)->seconds();
+    }
+
+    expect(DB::table('failed_jobs')->count())->toBe(0)
+        ->and(DB::table('jobs')->count())->toBe(1)
+        ->and(DB::table('jobs')->value('attempts'))->toBe(0);
+    expectStillPending($generation);
+    expect($generation->fresh()?->waiting_since?->toDateTimeString())->toBe('2026-12-01 10:00:00');
+});
