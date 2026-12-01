@@ -8,7 +8,8 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
 
 // Runs scripts/worktree.sh and scripts/worktree-remove.sh in a scratch git repo. A fake `php` on
-// PATH stands in for the PDO step (scripts/worktree-db.php): it keeps the databases in a file.
+// PATH stands in for the PDO step (scripts/worktree-db.php): it keeps the databases in a file. The
+// exit-code test runs the real worktree-db.php against the test Postgres.
 class WorktreeScriptTest extends TestCase
 {
     private const FAKE_PHP = <<<'SH'
@@ -16,6 +17,7 @@ class WorktreeScriptTest extends TestCase
         # $1 is scripts/worktree-db.php, $2 the command, $3 the database.
         echo "$2${3:+ $3}" >>"$FAKE_PG/calls"
         if [ -e "$FAKE_PG/down" ]; then echo "worktree-db: cannot connect to Postgres" >&2; exit 3; fi
+        if [ -e "$FAKE_PG/login" ]; then echo 'worktree-db: cannot connect to Postgres: FATAL:  password authentication failed for user "pixelforge"' >&2; exit 1; fi
         if [ -e "$FAKE_PG/fail-$2-$3" ]; then echo "worktree-db: $2 $3: permission denied" >&2; exit 1; fi
         case "$2" in
           list)
@@ -97,6 +99,20 @@ class WorktreeScriptTest extends TestCase
 
         $this->assertSame(1, $process->getExitCode(), $process->getErrorOutput());
         $this->assertStringContainsString('could not create database pixelforge_a_test', $process->getErrorOutput());
+        $this->assertSame(['pixelforge', 'pixelforge_testing'], $this->databases());
+        $this->assertDirectoryDoesNotExist("{$this->repo}/.worktrees/a");
+        $this->assertSame('', $this->git('branch', '--list', 'wt-a')->getOutput());
+    }
+
+    public function test_a_failed_login_fails_and_removes_what_it_made(): void
+    {
+        touch("{$this->pg}/login");
+
+        $process = $this->worktree('a');
+
+        $this->assertSame(1, $process->getExitCode(), $process->getErrorOutput());
+        $this->assertStringContainsString('password authentication failed for user "pixelforge"', $process->getErrorOutput());
+        $this->assertStringNotContainsString('warning', $process->getErrorOutput());
         $this->assertSame(['pixelforge', 'pixelforge_testing'], $this->databases());
         $this->assertDirectoryDoesNotExist("{$this->repo}/.worktrees/a");
         $this->assertSame('', $this->git('branch', '--list', 'wt-a')->getOutput());
@@ -278,6 +294,19 @@ class WorktreeScriptTest extends TestCase
         $this->assertSame(['pixelforge', 'pixelforge_testing', 'pixelforge_a', 'pixelforge_a_test'], $this->databases());
     }
 
+    public function test_remove_keeps_the_worktree_on_a_failed_login(): void
+    {
+        $this->worktree('a');
+        touch("{$this->pg}/login");
+
+        $process = $this->runScript('scripts/worktree-remove.sh', ['NAME' => 'a']);
+
+        $this->assertSame(1, $process->getExitCode(), $process->getErrorOutput());
+        $this->assertStringContainsString('password authentication failed for user "pixelforge"', $process->getErrorOutput());
+        $this->assertDirectoryExists("{$this->repo}/.worktrees/a");
+        $this->assertSame(['pixelforge', 'pixelforge_testing', 'pixelforge_a', 'pixelforge_a_test'], $this->databases());
+    }
+
     public function test_remove_keeps_a_worktree_with_uncommitted_changes_and_its_databases(): void
     {
         $this->worktree('a');
@@ -399,6 +428,85 @@ class WorktreeScriptTest extends TestCase
         $this->assertSame(['pixelforge', 'pixelforge_testing', 'pixelforge_a', 'pixelforge_a_test'], $this->databases());
         $this->assertDirectoryExists("{$this->repo}/.worktrees/a");
         $this->assertDirectoryDoesNotExist("{$this->repo}/.worktrees/b");
+    }
+
+    /**
+     * The libpq message of a failed connect, as pdo_pgsql puts it after "SQLSTATE[08006] [7] ", in
+     * the wording before libpq 14 and in that of 14 and later ("connection to server at ... failed:").
+     *
+     * @return array<string, array{string, bool}>
+     */
+    public static function connectFailures(): array
+    {
+        $at = 'connection to server at "127.0.0.1", port 5432 failed: ';
+        $socket = 'connection to server on socket "/var/run/postgresql/.s.PGSQL.5432" failed: ';
+        $refused = "Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?";
+
+        return [
+            'wrong password, pre-14' => ['FATAL:  password authentication failed for user "pixelforge"', false],
+            'wrong password, 14+' => [$at.'FATAL:  password authentication failed for user "pixelforge"', false],
+            'no pg_hba.conf entry, pre-14' => ['FATAL:  no pg_hba.conf entry for host "10.0.0.2", user "pixelforge", database "postgres", no encryption', false],
+            'no pg_hba.conf entry, 14+' => [$at.'FATAL:  no pg_hba.conf entry for host "10.0.0.2", user "pixelforge", database "postgres", no encryption', false],
+            'no postgres database, pre-14' => ['FATAL:  database "postgres" does not exist', false],
+            'no postgres database, 14+' => [$at.'FATAL:  database "postgres" does not exist', false],
+            'too many connections, pre-14' => ['FATAL:  sorry, too many clients already', false],
+            'too many connections, 14+' => [$at.'FATAL:  sorry, too many clients already', false],
+            'no password, pre-14' => ["fe_sendauth: no password supplied\n", false],
+            'no password, 14+' => [$at."fe_sendauth: no password supplied\n", false],
+            'refused on ::1, then a FATAL on 127.0.0.1' => [
+                'connection to server at "localhost" (::1), port 5432 failed: '.$refused."\n"
+                .'connection to server at "localhost" (127.0.0.1), port 5432 failed: FATAL:  password authentication failed for user "pixelforge"',
+                false,
+            ],
+            'refused on ::1, then no password on 127.0.0.1' => [
+                'connection to server at "localhost" (::1), port 5432 failed: '.$refused."\n"
+                .'connection to server at "localhost" (127.0.0.1), port 5432 failed: fe_sendauth: no password supplied',
+                false,
+            ],
+            'refused, pre-14' => ["could not connect to server: Connection refused\n\tIs the server running on host \"127.0.0.1\" and accepting\n\tTCP/IP connections on port 5432?", true],
+            'refused, 14+' => [$at.$refused, true],
+            'refused on each address, 14+' => [
+                'connection to server at "localhost" (::1), port 5432 failed: '.$refused."\n"
+                .'connection to server at "localhost" (127.0.0.1), port 5432 failed: '.$refused,
+                true,
+            ],
+            'unknown host, pre-14' => ['could not translate host name "postgres" to address: Name or service not known', true],
+            'unknown host, 14+' => ['could not translate host name "postgres" to address: Temporary failure in name resolution', true],
+            'timeout, pre-14' => ['timeout expired', true],
+            'timeout, 14+' => [$at.'timeout expired', true],
+            'no socket, pre-14' => ["could not connect to server: No such file or directory\n\tIs the server running locally and accepting\n\tconnections on Unix domain socket \"/var/run/postgresql/.s.PGSQL.5432\"?", true],
+            'no socket, 14+' => [$socket."No such file or directory\n\tIs the server running locally and accepting connections on that socket?", true],
+            'network unreachable, pre-14' => ["could not connect to server: Network is unreachable\n\tIs the server running on host \"10.0.0.1\" and accepting\n\tTCP/IP connections on port 5432?", true],
+            'network unreachable, 14+' => ['connection to server at "10.0.0.1", port 5432 failed: Network is unreachable', true],
+            'no route to host, pre-14' => ["could not connect to server: No route to host\n\tIs the server running on host \"10.0.0.1\" and accepting\n\tTCP/IP connections on port 5432?", true],
+            'no route to host, 14+' => ['connection to server at "10.0.0.1", port 5432 failed: No route to host', true],
+            'anything else, pre-14' => ['SSL error: certificate verify failed', false],
+            'anything else, 14+' => [$at.'SSL error: certificate verify failed', false],
+            'anything else, no libpq message' => ['invalid connection option "foo"', false],
+        ];
+    }
+
+    #[DataProvider('connectFailures')]
+    public function test_a_failed_connect_is_unreachable_only_when_no_server_answered(string $message, bool $unreachable): void
+    {
+        require_once dirname(__DIR__, 2).'/scripts/worktree-db.php';
+
+        $this->assertSame($unreachable, worktree_db_unreachable('SQLSTATE[08006] [7] '.$message));
+    }
+
+    public function test_the_script_exits_1_on_a_failed_login_and_3_when_no_server_answered(): void
+    {
+        $script = dirname(__DIR__, 2).'/scripts/worktree-db.php';
+        // An unknown role gets a FATAL from the test Postgres under any auth method.
+        $login = new Process([PHP_BINARY, $script, 'list'], null, ['DB_USERNAME' => 'no_such_role_worktree_db']);
+        $login->run();
+        $refused = new Process([PHP_BINARY, $script, 'list'], null, ['DB_HOST' => '127.0.0.1', 'DB_PORT' => '1']);
+        $refused->run();
+
+        $this->assertSame(1, $login->getExitCode(), $login->getErrorOutput());
+        $this->assertStringContainsString('FATAL', $login->getErrorOutput());
+        $this->assertSame(3, $refused->getExitCode(), $refused->getErrorOutput());
+        $this->assertStringContainsString('Connection refused', $refused->getErrorOutput());
     }
 
     private function worktree(string $name, ?string $cwd = null): Process

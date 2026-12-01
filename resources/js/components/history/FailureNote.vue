@@ -26,59 +26,52 @@ function tryAgain(): void {
 </script>
 
 <template>
-    <div class="flex flex-col items-start gap-2">
-        <p
-            role="status"
-            class="text-sm break-words text-red-900 dark:text-red-200"
-        >
-            {{ failure.message }}
-            <span class="text-muted-foreground">{{ failure.note }}</span>
-        </p>
-        <template v-if="failure.can_retry">
-            <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    :disabled="form.processing"
-                    :aria-busy="form.processing"
-                    data-test="retry-button"
-                    @click="tryAgain"
-                >
-                    <!-- The spinner takes the place of the icon, so the button keeps its width
-                         and the cost next to it does not move. -->
-                    <Spinner v-if="form.processing" />
-                    <RotateCcw v-else aria-hidden="true" />
-                    Try again
-                </Button>
-                <!-- The cost before the click (ui.md §1): an estimate at the cached prices.
-                     The range never splits; in a narrow row the amount goes below its label. -->
-                <dl v-if="failure.retry_estimate" data-test="retry-estimate">
-                    <HistoryAmount
-                        label="Try again, estimate"
-                        :amount="estimateText(failure.retry_estimate)"
-                        :exact="estimateExact(failure.retry_estimate)"
-                        class="flex-wrap justify-start! gap-y-0.5 [&_dd]:whitespace-nowrap"
-                    />
-                </dl>
-            </div>
-            <div
-                v-if="failure.retry_estimate"
-                class="grid gap-1 text-xs text-muted-foreground"
+    <!-- Only the retry part: the reason is in the status region of StatusBadge, so a poll that
+         fails the row changes a region that is already on the page. -->
+    <div v-if="failure.can_retry" class="flex flex-col items-start gap-2">
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                :disabled="form.processing"
+                :aria-busy="form.processing"
+                data-test="retry-button"
+                @click="tryAgain"
             >
-                <!-- The same note as the estimate of the Generate form (EstimatePanel). -->
-                <p
-                    v-if="failure.retry_estimate.source !== 'fresh'"
-                    class="font-medium text-foreground"
-                    data-test="retry-estimate-out-of-date"
-                >
-                    Prices may be out of date.
-                </p>
-                <p>
-                    The final price depends on how much the model reasons. You
-                    pay the actual cost.
-                </p>
-            </div>
-        </template>
+                <!-- The spinner takes the place of the icon, so the button keeps its width
+                         and the cost next to it does not move. -->
+                <Spinner v-if="form.processing" />
+                <RotateCcw v-else aria-hidden="true" />
+                Try again
+            </Button>
+            <!-- The cost before the click (ui.md §1): an estimate at the cached prices.
+                     The range never splits; in a narrow row the amount goes below its label. -->
+            <dl v-if="failure.retry_estimate" data-test="retry-estimate">
+                <HistoryAmount
+                    label="Try again, estimate"
+                    :amount="estimateText(failure.retry_estimate)"
+                    :exact="estimateExact(failure.retry_estimate)"
+                    class="flex-wrap justify-start! gap-y-0.5 [&_dd]:whitespace-nowrap"
+                />
+            </dl>
+        </div>
+        <div
+            v-if="failure.retry_estimate"
+            class="grid gap-1 text-xs text-muted-foreground"
+        >
+            <!-- The same note as the estimate of the Generate form (EstimatePanel). -->
+            <p
+                v-if="failure.retry_estimate.source !== 'fresh'"
+                class="font-medium text-foreground"
+                data-test="retry-estimate-out-of-date"
+            >
+                Prices may be out of date.
+            </p>
+            <p>
+                The final price depends on how much the model reasons. You pay
+                the actual cost.
+            </p>
+        </div>
     </div>
 </template>

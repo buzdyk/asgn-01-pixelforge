@@ -7,8 +7,8 @@
 #
 # The databases are pixelforge_<n> and pixelforge_<n>_test (see worktree_db in worktree-lib.sh),
 # written to the worktree's .env as DB_DATABASE and DB_TEST_DATABASE. Postgres is reached through
-# PHP PDO with DB_HOST, DB_PORT, DB_USERNAME and DB_PASSWORD; when it is unreachable, the script
-# warns and goes on, and on any other error of Postgres it fails. It also drops each pixelforge_* database that no worktree in .worktrees/ claims
+# PHP PDO with DB_HOST, DB_PORT, DB_USERNAME and DB_PASSWORD; when no server answers, the script
+# warns and goes on, and on any other error of Postgres (a failed login too) it fails. It also drops each pixelforge_* database that no worktree in .worktrees/ claims
 # (the sweep). A NAME may hold a /; one that is not a plain relative path (a leading or trailing /,
 # an empty, . or .. part), or that nests in or around another worktree, is refused.
 set -eu

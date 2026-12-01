@@ -15,6 +15,10 @@ parameters:
     excludePaths:
         - tests/stubs/
 
+    # scripts/worktree-db.php is no class; scan it so that worktree_db_unreachable() is known.
+    scanFiles:
+        - scripts/worktree-db.php
+
     stubFiles:
         - tests/stubs/pest.stub
 
