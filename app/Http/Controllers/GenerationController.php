@@ -16,7 +16,7 @@ class GenerationController extends Controller
 {
     /**
      * Save a pending generation with a fresh estimate, and send it to Pixelforge in a queued job
-     * (ADR 0008): the request itself never calls Pixelforge.
+     * (ADR 0008): the request never sends the create.
      */
     public function store(StoreGenerationRequest $request, PricingCatalog $catalog, CostEstimator $estimator): RedirectResponse
     {

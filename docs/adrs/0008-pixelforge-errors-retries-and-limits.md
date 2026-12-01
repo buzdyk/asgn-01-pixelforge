@@ -14,7 +14,7 @@ A call to Pixelforge can fail in many ways. Each error answer has a documented `
 - Retry in the job. A retry honors `Retry-After`. Without that header, it uses backoff with jitter. The number of attempts has a cap (ASGN-15). The job releases itself with the delay, so a worker never sleeps. Each retry counts toward the 60 req/min limit of the account.
 - Rejected only when nothing was created. A generation becomes `rejected` only after an answer that proves that Pixelforge created nothing for this request: any 4xx, or a 503 `overloaded`. A 409 `idempotency_key_reused` is also logged at error level: our own key was reused with other params, which is a defect. After a connection error, a timeout or an unknown 5xx on create, the row stays `pending`. The app sends it again with the same idempotency key (ASGN-21, ASGN-24). Once any create attempt of a row had an unknown outcome, no later answer rejects the row: an earlier attempt may have created the generation. The `submit_outcome_unknown_at` column of the row records it, and each later give-up path (the resend of ASGN-24, the slot wait of ASGN-22) reads it. Thus a rejected generation cannot succeed later uncharged.
 - The slot limit is a state, not an error. On `concurrency_limit_exceeded`, the generation stays `pending` and shows "Waiting for a free slot". Its retries do not use the error budget. The wait has its own time limit. After that limit, the app rejects the generation as "busy" (ASGN-22 sets the value).
-- Submit in a queued job. The controller saves the generation and dispatches the job. The web request never calls Pixelforge (ASGN-21).
+- Submit in a queued job. The controller saves the generation and dispatches the job. The web request never sends the create; it may only refresh the price list for the estimate (ASGN-21).
 - Readable messages. Each case has a plain message and a "not charged" note (ASGN-29). A provider limit reads as "busy, try again", never as a fault of the user. A configuration error (`invalid_api_key`) shows a generic message. The app logs it for us, with no key in the log.
 
 Rejected options:
@@ -22,7 +22,7 @@ Rejected options:
 - Match on the message text: Pixelforge can change the text at any time.
 - Retry in the HTTP client: a worker sleeps, and the job does not see the retries.
 - Treat the slot limit as an error: a fourth quick submit fails.
-- Call Pixelforge in the web request: a slow or failed call blocks the user and can lose the submit.
+- Send the create in the web request: a slow or failed call blocks the user and can lose the submit.
 
 ## Consequences
 
