@@ -68,14 +68,6 @@
         "format": [
             "pint --parallel"
         ],
-        "ci:check": [
-            "Composer\\Config::disableProcessTimeout",
-            "@lint",
-            "@analyse",
-            "pnpm run lint",
-            "pnpm run typecheck",
-            "@test"
-        ],
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
             "@php artisan package:discover --ansi"
