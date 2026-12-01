@@ -27,7 +27,7 @@ function worktree_db_unreachable(string $message): bool
     return false;
 }
 
-// Required by a test for the function only.
+// Stop here when another file requires this one for worktree_db_unreachable().
 if (get_included_files()[0] !== __FILE__) {
     return;
 }
