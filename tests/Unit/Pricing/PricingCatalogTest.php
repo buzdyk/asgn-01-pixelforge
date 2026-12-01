@@ -487,6 +487,16 @@ it('counts a text_token_variance out of range or with more than 4 places as a fa
     'true' => [true],
 ]);
 
+it('counts a text_token_variance too large for a float as a failed fetch, not an error', function () {
+    // 1e999 decodes to INF; an array body cannot carry it, so the body is the raw fixture text.
+    $body = str_replace('"text_token_variance": 0.15', '"text_token_variance": 1e999', (string) file_get_contents(base_path('tests/Fixtures/pixelforge/pricing.json')));
+    $log = Log::spy();
+    fakePricing(Http::sequence()->push($body));
+
+    expect(catalog()->current()->source)->toBe(PriceSource::Fallback);
+    expectWarning($log, PriceSource::Fallback);
+});
+
 /** 2026-12-01T09:00:00Z, the time of each test: an entry of this time would be fresh. */
 const NOW_TIMESTAMP = 1_796_115_600;
 
