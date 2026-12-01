@@ -15,11 +15,7 @@ use Throwable;
  * passed to the HTTP kernel of the app at the webhook route, not over the network: the real
  * signature middleware and controller run for each delivery.
  *
- * Delivery is at least once, as the docs say: an attempt that gets a non-2xx answer, or whose
- * kernel call throws, is retried by a queued RetryFakeWebhook after the delay of the next attempt,
- * up to 6 attempts. With random failures on, about 1 event in 20 is delivered twice. [lost], and
- * services.pixelforge.fake.webhooks off, deliver nothing, so only the poll settles a generation
- * (ADR 0019).
+ * Delivery is at least once: a failed attempt is retried by RetryFakeWebhook (ADR 0019).
  */
 final class FakeWebhookSender
 {

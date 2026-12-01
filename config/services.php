@@ -46,9 +46,9 @@ return [
         // Seconds that a fetched price list of GET /v1/pricing stays fresh (ADR 0006).
         'pricing_ttl' => 3600,
         'fake' => [
-            // A small share of creates answer 503 overloaded, and a small share of generations
-            // fail with internal_error, as the real API does at random.
-            // It also delivers about 1 webhook event in 20 twice.
+            // A small share of creates answer 503 overloaded, a small share of generations fail
+            // with internal_error, and about 1 webhook event in 20 is delivered twice, as the real
+            // API does at random.
             'random_failures' => (bool) env('PIXELFORGE_FAKE_RANDOM_FAILURES', false),
             // false sends no webhook, as the real API with no tunnel: the poll settles each
             // generation (ADR 0015, ADR 0019).
