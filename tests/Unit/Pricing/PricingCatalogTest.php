@@ -548,6 +548,10 @@ it('gives the cached copy for display, Fresh then Stale by its age, with no requ
     fakePricing(Http::sequence()->push(pixelforgeFixture('pricing'))->push(pixelforgeFixture('pricing')));
     catalog()->current();
 
+    // Another owner holds the fetch lock with no expiry, also after the travel: cached() must not need it.
+    $fetching = Cache::lock('pixelforge.pricing.fetch', 0, 'another-owner');
+    expect($fetching->get())->toBeTrue();
+
     expect(catalog()->cached()->source)->toBe(PriceSource::Fresh);
 
     $this->travel(2)->hours();
@@ -557,11 +561,7 @@ it('gives the cached copy for display, Fresh then Stale by its age, with no requ
         ->and($stale->fetchedAt?->toIso8601String())->toBe('2026-12-01T09:00:00+00:00')
         ->and(priceListValues($stale))->toBe(fixtureValues());
     Http::assertSentCount(1);
-
-    // The fetch lock is free: cached() did not take it, and did not leave it taken.
-    $lock = Cache::lock('pixelforge.pricing.fetch', 30);
-    expect($lock->get())->toBeTrue();
-    $lock->release();
+    $fetching->release();
 });
 
 it('gives the bundled copy for display when nothing is cached, with no request', function () {
