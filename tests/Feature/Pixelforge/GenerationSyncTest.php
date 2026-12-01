@@ -281,7 +281,16 @@ test('reject moves a pending row to rejected with the reason', function () {
     expect($row?->status)->toBe(GenerationStatus::Rejected)
         ->and($row?->rejected_at?->toDateTimeString())->toBe('2026-12-01 10:00:00')
         ->and($row?->error_message)->toBe('The selected size is invalid.')
+        ->and($row?->error_code)->toBeNull()
         ->and($generation->status)->toBe(GenerationStatus::Rejected);
+});
+
+test('reject keeps the Pixelforge error code when given', function () {
+    $generation = Generation::factory()->create();
+
+    expect(sync()->reject($generation, 'The selected size is invalid.', 'validation_failed'))->toBeTrue();
+
+    expect($generation->fresh()?->error_code)->toBe('validation_failed');
 });
 
 test('reject of a row that is not pending writes nothing', function (string $from) {

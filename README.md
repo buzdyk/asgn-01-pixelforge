@@ -104,6 +104,24 @@ The script is CommonJS: `NODE_PATH` works for `require`, and the ES module loade
 NODE_PATH="$(npm root -g)" node shot.cjs http://localhost:8000/login login.png
 ```
 
+## Submitting a generation
+
+`POST /generations` saves a `pending` generation with a server-side estimate and redirects to the
+history. A queued job (`App\Jobs\SubmitGeneration`) then sends it to Pixelforge, with the id of
+the row as the `Idempotency-Key`, so a retry or a resend never creates a second generation. Run a
+queue worker (`composer run dev` starts one), or the generation stays `pending`.
+
+- A rate limit, a slot limit, an overload, a timeout or an unknown 5xx is retried with the
+  backoff of ADR [0012](docs/adrs/0012-the-retry-policy-of-a-failed-pixelforge-call.md), 5
+  attempts by default.
+- The daily limit (`daily_limit_exceeded`) is a rejection, not a delay: the job does not wait
+  for midnight UTC. The user submits again after 00:00 UTC.
+- When the attempts run out, the job gives up by what the last answer proves (ADR
+  [0008](docs/adrs/0008-pixelforge-errors-retries-and-limits.md)). After a rate limit, a slot limit
+  or an overload, Pixelforge created nothing, and the generation is `rejected` as "busy". After a
+  timeout or an unknown 5xx, Pixelforge may have created it: it stays `pending`, for a resend
+  with the same key.
+
 ## Tests
 
 ```bash
