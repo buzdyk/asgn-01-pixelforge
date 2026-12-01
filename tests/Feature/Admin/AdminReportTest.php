@@ -1,7 +1,7 @@
 <?php
 
 use App\Actions\Account\AnonymizeUser;
-use App\Http\Controllers\Admin\ReportController;
+use App\Http\Controllers\Admin\ReportUserController;
 use App\Models\Charge;
 use App\Models\Generation;
 use App\Models\User;
@@ -203,7 +203,7 @@ test('the drill-down lists the charges of the user in the range, newest first, a
 
 test('the drill-down is paginated and keeps the range in its links', function () {
     $user = User::factory()->create();
-    Charge::factory()->ownedBy($user)->onDay('2026-11-20')->count(ReportController::PER_PAGE + 1)->create();
+    Charge::factory()->ownedBy($user)->onDay('2026-11-20')->count(ReportUserController::PER_PAGE + 1)->create();
     $query = ['from' => '2026-11-20', 'to' => '2026-11-20'];
 
     $this->actingAs(reportAdmin())
