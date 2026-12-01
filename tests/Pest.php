@@ -20,9 +20,16 @@ use Tests\TestCase;
 |
 */
 
+// A race test commits its data, so other processes see it (ADR 0023): no RefreshDatabase. Pest
+// binds a path by prefix, so the other entries of its directory are bound one by one.
+const RACE_TESTS = ['Feature/Generations/ParallelSubmitTest.php'];
+
 pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
-    ->in('Feature');
+    ->in(...raceFreeTargets('Feature', RACE_TESTS));
+
+pest()->extend(TestCase::class)
+    ->in(...RACE_TESTS);
 
 pest()->extend(TestCase::class)
     ->in('Unit');
@@ -46,6 +53,39 @@ pest()->extend(TestCase::class)
 // An assertion waits for the 2 s poll of the History page (ADR 0010) and its request, with room
 // for a slow CI runner.
 pest()->browser()->timeout(10_000);
+
+/**
+ * The paths under the directory, relative to tests/, with the race tests left out: each entry
+ * of a directory that holds no race test is one path, else its entries are listed in turn.
+ *
+ * @param  list<string>  $raceTests
+ * @return list<string>
+ */
+function raceFreeTargets(string $directory, array $raceTests): array
+{
+    $targets = [];
+
+    foreach (scandir(__DIR__.'/'.$directory) ?: [] as $entry) {
+        if ($entry === '.' || $entry === '..') {
+            continue;
+        }
+
+        $path = $directory.'/'.$entry;
+        $holdsRaceTest = array_filter($raceTests, fn (string $race): bool => str_starts_with($race, $path.'/'));
+
+        if (in_array($path, $raceTests, true)) {
+            continue;
+        }
+
+        if ($holdsRaceTest !== []) {
+            array_push($targets, ...raceFreeTargets($path, $raceTests));
+        } else {
+            $targets[] = $path;
+        }
+    }
+
+    return $targets;
+}
 
 /**
  * Run the queue worker once at the given time, in the test's process: move the clock there, then

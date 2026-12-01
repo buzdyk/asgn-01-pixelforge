@@ -52,7 +52,8 @@ jobs:
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: '8.4'
-          extensions: pdo_pgsql
+          # pcntl and posix: the race tests fork (ADR 0023).
+          extensions: pdo_pgsql, pcntl, posix
           tools: composer:v2
           coverage: none
 

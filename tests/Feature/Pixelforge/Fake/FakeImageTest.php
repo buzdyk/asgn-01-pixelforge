@@ -150,7 +150,7 @@ it('signs a URL that works on each get, list and webhook of a succeeded generati
 });
 
 it('shows the image on History until it expires, then "Image expired" while the URL answers 403', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->withCredits()->create();
     $this->actingAs($user)->post(route('generations.store'), [
         'prompt' => 'A lighthouse',
         'size' => '1536x1024',

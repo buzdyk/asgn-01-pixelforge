@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Credits\CreditLedger;
 use App\Enums\GenerationStatus;
 use App\Models\Generation;
 use App\Money\Money;
@@ -93,9 +94,12 @@ class HistoryRowResource extends JsonResource
      * retry_estimate is the cost of "Try again" before the click (ui.md §1): the estimate of the
      * copy at the cached price list, not the stored estimate of the row. It makes no Pixelforge
      * call, so the poll stays cheap (ADR 0010). Its source says when the prices may be out of date
-     * (ADR 0006). Null when the row cannot retry.
+     * (ADR 0006). Null when the row cannot retry. retry_affordable says before the click whether
+     * the balance of the owner, holds subtracted, covers the max of retry_estimate (ui.md §1), by
+     * the rule of the submit (ADR 0011); null with no retry_estimate. The balance is read once per
+     * request, not per row. The submit stays the authority: the flag can be stale.
      *
-     * @return array{message: string, note: string, can_retry: bool, retry_estimate: array{min: string, max: string, min_exact: string, max_exact: string, source: string}|null}|null
+     * @return array{message: string, note: string, can_retry: bool, retry_estimate: array{min: string, max: string, min_exact: string, max_exact: string, source: string}|null, retry_affordable: bool|null}|null
      */
     private function failure(Request $request, Generation $generation): ?array
     {
@@ -107,6 +111,7 @@ class HistoryRowResource extends JsonResource
 
         $canRetry = $generation->failedWithRetryableError() && ! $generation->retry_exists;
         $retryEstimate = $canRetry ? app(GenerationEstimator::class)->shown($request, $generation->retryCopy()) : null;
+        $ledger = app(CreditLedger::class);
 
         return [
             'message' => $message,
@@ -116,6 +121,9 @@ class HistoryRowResource extends JsonResource
                 ...self::range($retryEstimate->userMin, $retryEstimate->userMax),
                 'source' => $retryEstimate->source->value,
             ],
+            'retry_affordable' => $retryEstimate === null
+                ? null
+                : $ledger->covers($ledger->shownBalance($request, $generation->user_id), $retryEstimate->userMax),
         ];
     }
 

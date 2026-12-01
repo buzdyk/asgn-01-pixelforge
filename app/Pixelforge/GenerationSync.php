@@ -7,7 +7,9 @@ use App\Enums\GenerationStatus as LocalStatus;
 use App\Exceptions\Pixelforge\UnknownGeneration;
 use App\Exceptions\Pricing\InvalidRateException;
 use App\Models\Charge;
+use App\Models\CreditEntry;
 use App\Models\Generation;
+use App\Money\Money;
 use App\Pixelforge\Data\Generation as Snapshot;
 use App\Pricing\CostCalculator;
 use App\Pricing\Rates;
@@ -18,9 +20,10 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 /**
- * The one writer of the status of a generation, of its charge and of its charge entry (ADR 0007,
- * ADR 0005, ADR 0011). Each call locks the row in one transaction and moves it only forward, so a
- * replay, a duplicate or an older snapshot changes nothing, and a generation is charged at most once.
+ * The one writer of the status of a generation, of its charge, and of its charge and release
+ * entries (ADR 0007, ADR 0005, ADR 0011). Each call locks the row in one transaction and moves it
+ * only forward, so a replay, a duplicate or an older snapshot changes nothing, and a generation is
+ * charged and released at most once.
  */
 final class GenerationSync
 {
@@ -86,6 +89,8 @@ final class GenerationSync
             $locked->error_message = $reason;
             $locked->save();
 
+            $this->release($locked);
+
             return true;
         });
 
@@ -133,6 +138,7 @@ final class GenerationSync
             $generation->error_code = $snapshot->error?->code;
             $generation->error_message = $snapshot->error?->message;
             $generation->completed_at = $snapshot->completedAt;
+            $this->release($generation);
         }
     }
 
@@ -175,6 +181,36 @@ final class GenerationSync
         $charge->save();
 
         $this->ledger->postCharge($charge);
+        $hold = $this->release($generation);
+
+        // The max of the estimator was no true bound (ADR 0011): the full charge stands, and the
+        // balance can go below zero.
+        $held = $hold === null ? null : Money::zero()->subtract($hold->amount);
+
+        if ($held !== null && $cost->userCharge->compare($held) > 0) {
+            Log::error('The charge of a generation is above its hold: the estimate max is too low.', [
+                'generation_id' => $generation->id,
+                'hold' => $held->formatFull(),
+                'charge' => $cost->userCharge->formatFull(),
+            ]);
+        }
+    }
+
+    /**
+     * The release of the hold of a generation at its terminal status. A row from before the holds
+     * has none and gets no release.
+     *
+     * @return CreditEntry|null the hold
+     */
+    private function release(Generation $generation): ?CreditEntry
+    {
+        $hold = $this->ledger->holdOf($generation);
+
+        if ($hold !== null) {
+            $this->ledger->postRelease($hold);
+        }
+
+        return $hold;
     }
 
     /**

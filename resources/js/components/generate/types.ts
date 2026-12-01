@@ -34,5 +34,7 @@ export type EstimateRange = {
 /** The answer of generations.estimate: user amounts only, never a provider cost or a rate. */
 export type Estimate = EstimateRange & {
     source: 'fresh' | 'stale' | 'fallback';
+    /** The balance covers the max: the server compares, JS never does money math (ADR 0002). */
+    affordable: boolean;
     parts: (EstimateRange & { type: TokenType })[];
 };

@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Credits\CreditLedger;
 use App\Enums\GenerationQuality;
 use App\Enums\GenerationSize;
 use App\Enums\Pricing\TokenType;
 use App\Http\Requests\EstimateGenerationRequest;
+use App\Models\User;
 use App\Money\Money;
 use App\Pricing\CostEstimator;
 use App\Pricing\Estimate;
@@ -14,12 +16,16 @@ use Illuminate\Http\JsonResponse;
 
 /**
  * A live estimate: the estimator and price list of the submit (ASGN-27). User amounts only, as
- * formatted strings (ADR 0004, 0005): no provider cost, no rate.
+ * formatted strings (ADR 0004, 0005): no provider cost, no rate. The server says whether the
+ * balance covers the max (ADR 0002: no money math in JS); the submit checks it again (ADR 0011).
  */
 class EstimateController extends Controller
 {
-    public function __invoke(EstimateGenerationRequest $request, PricingCatalog $catalog, CostEstimator $estimator): JsonResponse
+    public function __invoke(EstimateGenerationRequest $request, PricingCatalog $catalog, CostEstimator $estimator, CreditLedger $ledger): JsonResponse
     {
+        /** @var User $user */
+        $user = $request->user();
+
         $estimate = $estimator->estimate(
             $catalog->current(),
             $request->prompt(),
@@ -28,7 +34,10 @@ class EstimateController extends Controller
             (int) $request->validated('reference_image_count'),
         );
 
-        return response()->json(self::present($estimate));
+        return response()->json([
+            ...self::present($estimate),
+            'affordable' => $ledger->covers($ledger->balance($user), $estimate->userMax),
+        ]);
     }
 
     /**

@@ -15,7 +15,10 @@ use Tests\TestCase;
  * shows each status.
  */
 
-/** Register a new user, submit the prompt on Generate, and land on History. */
+/**
+ * Register a new user, buy a pack, submit the prompt on Generate, and land on History. A new
+ * account has no credits: the submit holds its estimate max (ADR 0011).
+ */
 function submitFromNewAccount(string $prompt): PendingAwaitablePage
 {
     $page = visit(route('register'));
@@ -26,6 +29,9 @@ function submitFromNewAccount(string $prompt): PendingAwaitablePage
         ->fill('password_confirmation', 'correct-horse-battery-staple')
         ->press('@register-user-button')
         ->assertPathIs('/generate')
+        ->click('@buy-credits-button')
+        ->click('@buy-pack-usd_10')
+        ->assertSeeIn('[data-slot=balance]', '$10.00')
         ->fill('prompt', $prompt)
         ->press('@generate-button')
         ->assertPathIs('/history')

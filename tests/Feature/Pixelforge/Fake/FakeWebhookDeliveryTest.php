@@ -78,7 +78,7 @@ function gaps(ScriptedKernel $kernel): array
 /** Submit a generation in the app as a user does, and run the queue until it is empty. */
 function submitAndRunQueue(TestCase $test, string $prompt): Generation
 {
-    $test->actingAs(User::factory()->create())->post(route('generations.store'), [
+    $test->actingAs(User::factory()->withCredits()->create())->post(route('generations.store'), [
         'prompt' => $prompt,
         'size' => '1024x1024',
         'quality' => 'low',

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { Head, useForm } from '@inertiajs/vue3';
-import { computed, nextTick } from 'vue';
+import { Head, useForm, usePage } from '@inertiajs/vue3';
+import { computed, nextTick, watch } from 'vue';
 import { store } from '@/actions/App/Http/Controllers/GenerationController';
 import EstimatePanel from '@/components/generate/EstimatePanel.vue';
 import PromptField from '@/components/generate/PromptField.vue';
@@ -8,6 +8,7 @@ import QualityOptions from '@/components/generate/QualityOptions.vue';
 import ReferenceImageRows from '@/components/generate/ReferenceImageRows.vue';
 import SizeOptions from '@/components/generate/SizeOptions.vue';
 import type { GenerateForm } from '@/components/generate/types';
+import CreditsNotice from '@/components/CreditsNotice.vue';
 import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
@@ -28,6 +29,44 @@ const { state: estimate, refresh: refreshEstimate } = useEstimate(() => ({
     quality: form.quality,
     reference_image_count: form.reference_images.length,
 }));
+
+// Generate is off when the balance does not cover the max of a ready estimate. An unavailable
+// estimate leaves it on: the submit checks the balance again (ADR 0011).
+const short = computed(
+    () =>
+        estimate.value.kind === 'ready' && !estimate.value.estimate.affordable,
+);
+
+function clearCreditsError(): void {
+    form.clearErrors('credits' as keyof GenerateForm);
+}
+
+// A purchase changes the shared balance: ask again whether it covers the estimate.
+const page = usePage();
+watch(
+    () => page.props.auth.balance,
+    () => {
+        clearCreditsError();
+        refreshEstimate();
+    },
+);
+
+// The refusal of the server holds for the inputs it refused, until an estimate says the
+// balance covers them.
+watch(
+    [
+        () => form.prompt,
+        () => form.size,
+        () => form.quality,
+        () => form.reference_images.length,
+    ],
+    clearCreditsError,
+);
+watch(estimate, (state) => {
+    if (state.kind === 'ready' && state.estimate.affordable) {
+        clearCreditsError();
+    }
+});
 
 // The server keys the error of a row by its index: reference_images.N.
 const errors = computed(
@@ -87,15 +126,20 @@ function firstInvalidField(): HTMLElement | null {
 
 function submit(): void {
     // A second click can land before Vue renders the button disabled.
-    if (form.processing) {
+    if (form.processing || short.value) {
         return;
     }
 
     let failed = false;
 
     form.submit(store(), {
-        onError: () => {
+        onError: (errors) => {
             failed = true;
+
+            // The balance did not cover the max: the estimate that let Generate on is stale.
+            if (errors.credits) {
+                refreshEstimate();
+            }
         },
         // Move focus to the first error, so a screen reader reads it. Not in onError: the add
         // button, a focus target, stays disabled until the request finishes.
@@ -148,7 +192,7 @@ function submit(): void {
                 <Button
                     type="submit"
                     class="w-full sm:w-auto"
-                    :disabled="form.processing"
+                    :disabled="form.processing || short"
                     :aria-busy="form.processing"
                     data-test="generate-button"
                 >
@@ -162,6 +206,8 @@ function submit(): void {
                     @retry="refreshEstimate"
                 />
             </div>
+
+            <CreditsNotice :short="short" :error="errors.credits" />
         </form>
     </div>
 </template>

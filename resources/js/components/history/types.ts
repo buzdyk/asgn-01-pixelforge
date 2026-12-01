@@ -31,7 +31,9 @@ export type HistoryRow = {
      * The message of the error code of a failed or rejected row, else null. can_retry: failed
      * with internal_error, and no "Try again" copy yet. retry_estimate: the estimate of the copy
      * at the cached prices, the cost of "Try again", with the source of the prices; null when the
-     * row cannot retry.
+     * row cannot retry. retry_affordable: whether the balance, holds subtracted, covers the max of
+     * retry_estimate, by the rule of the submit; null with no retry_estimate. The submit still
+     * decides: the flag can be stale.
      */
     failure: {
         message: string;
@@ -44,6 +46,7 @@ export type HistoryRow = {
             max_exact: string;
             source: Estimate['source'];
         } | null;
+        retry_affordable: boolean | null;
     } | null;
     created_at: string;
 };

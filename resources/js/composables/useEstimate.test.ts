@@ -72,6 +72,7 @@ function estimate(min: string): Estimate {
         min_exact: min,
         max_exact: min,
         source: 'fresh',
+        affordable: true,
         parts: [],
     };
 }

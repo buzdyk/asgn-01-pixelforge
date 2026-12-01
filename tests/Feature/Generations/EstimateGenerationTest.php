@@ -87,7 +87,7 @@ function keysOf(mixed $value): array
 test('a valid input gets the user range, its source and the 4 parts in TokenType order', function () {
     fakeFreshPricing();
 
-    $response = $this->actingAs(User::factory()->create())
+    $response = $this->actingAs(User::factory()->withCredits()->create())
         ->postJson(route('generations.estimate'), estimateInput())
         ->assertOk();
 
@@ -99,6 +99,7 @@ test('a valid input gets the user range, its source and the 4 parts in TokenType
         'min_exact' => $estimate->userMin->formatFull(),
         'max_exact' => $estimate->userMax->formatFull(),
         'source' => 'fresh',
+        'affordable' => true,
         'parts' => array_map(fn (TokenType $type) => [
             'type' => $type->value,
             'min' => $estimate->userMinParts[$type->value]->format(),
@@ -114,7 +115,7 @@ test('a valid input gets the user range, its source and the 4 parts in TokenType
 
 test('the estimate is what the submit stores for the same input and the same price list', function () {
     fakeFreshPricing();
-    $user = User::factory()->create();
+    $user = User::factory()->withCredits()->create();
 
     $estimate = $this->actingAs($user)
         ->postJson(route('generations.estimate'), estimateInput())
@@ -138,7 +139,7 @@ test('the estimate is what the submit stores for the same input and the same pri
 test('the part mins add up to the min and the part maxes to the max, in nanodollars', function () {
     fakeFreshPricing();
 
-    $response = $this->actingAs(User::factory()->create())
+    $response = $this->actingAs(User::factory()->withCredits()->create())
         ->postJson(route('generations.estimate'), estimateInput(['reference_image_count' => 4]))
         ->assertOk();
 
@@ -152,7 +153,7 @@ test('the part mins add up to the min and the part maxes to the max, in nanodoll
 test('the response has no provider cost and no rate', function () {
     fakeFreshPricing();
 
-    $response = $this->actingAs(User::factory()->create())
+    $response = $this->actingAs(User::factory()->withCredits()->create())
         ->postJson(route('generations.estimate'), estimateInput())
         ->assertOk();
 
@@ -168,7 +169,7 @@ test('the response has no provider cost and no rate', function () {
 test('an empty prompt gets a range with a text part of $0.00', function (?string $prompt) {
     fakeFreshPricing();
 
-    $response = $this->actingAs(User::factory()->create())
+    $response = $this->actingAs(User::factory()->withCredits()->create())
         ->postJson(route('generations.estimate'), estimateInput(['prompt' => $prompt]))
         ->assertOk();
 
@@ -185,7 +186,7 @@ test('an empty prompt gets a range with a text part of $0.00', function (?string
 ]);
 
 test('an invalid input gets 422 with the rule messages of the submit', function (array $input, string $field, string $message) {
-    $this->actingAs(User::factory()->create())
+    $this->actingAs(User::factory()->withCredits()->create())
         ->postJson(route('generations.estimate'), $input)
         ->assertUnprocessable()
         ->assertJsonValidationErrors([$field => $message]);
@@ -208,21 +209,21 @@ test('a guest gets 401', function () {
 
 test('a user over 120 estimates a minute gets 429, and another user does not', function () {
     fakeFreshPricing();
-    $user = User::factory()->create();
+    $user = User::factory()->withCredits()->create();
 
     for ($i = 0; $i < 120; $i++) {
         $this->actingAs($user)->postJson(route('generations.estimate'), estimateInput())->assertOk();
     }
 
     $this->actingAs($user)->postJson(route('generations.estimate'), estimateInput())->assertTooManyRequests();
-    $this->actingAs(User::factory()->create())->postJson(route('generations.estimate'), estimateInput())->assertOk();
+    $this->actingAs(User::factory()->withCredits()->create())->postJson(route('generations.estimate'), estimateInput())->assertOk();
 });
 
 test('a down Pixelforge gets the stale list when one was fetched before', function () {
     Http::fake([ESTIMATE_PIXELFORGE_BASE.'/pricing' => Http::sequence()
         ->push(pixelforgeFixture('pricing'))
         ->push(pixelforgeFixture('error-rate-limit-exceeded'), 429)]);
-    $user = User::factory()->create();
+    $user = User::factory()->withCredits()->create();
 
     $this->actingAs($user)->postJson(route('generations.estimate'), estimateInput())->assertOk()->assertJsonPath('source', 'fresh');
     $this->travel(2)->hours();
@@ -237,7 +238,7 @@ test('a down Pixelforge gets the stale list when one was fetched before', functi
 test('a down Pixelforge gets the fallback list when no fetch has succeeded', function () {
     Http::fake([ESTIMATE_PIXELFORGE_BASE.'/pricing' => Http::response(pixelforgeFixture('error-rate-limit-exceeded'), 429)]);
 
-    $this->actingAs(User::factory()->create())
+    $this->actingAs(User::factory()->withCredits()->create())
         ->postJson(route('generations.estimate'), estimateInput())
         ->assertOk()
         ->assertJsonPath('source', 'fallback')
@@ -248,7 +249,7 @@ test('a Pixelforge that is not configured gets the fallback list', function () {
     config(['services.pixelforge.api_key' => null]);
     Http::fake();
 
-    $this->actingAs(User::factory()->create())
+    $this->actingAs(User::factory()->withCredits()->create())
         ->postJson(route('generations.estimate'), estimateInput())
         ->assertOk()
         ->assertJsonPath('source', 'fallback');

@@ -2,7 +2,9 @@
 
 namespace Database\Factories;
 
+use App\Credits\CreditLedger;
 use App\Models\User;
+use App\Money\Money;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -66,5 +68,15 @@ class UserFactory extends Factory
         return $this->state(fn (array $attributes) => [
             'is_admin' => true,
         ]);
+    }
+
+    /**
+     * A purchase entry of the amount, a decimal of USD: a balance that covers a submit (ADR 0011).
+     */
+    public function withCredits(string $amount = '100'): static
+    {
+        return $this->afterCreating(function (User $user) use ($amount): void {
+            app(CreditLedger::class)->postPurchase($user, Money::parse($amount), (string) Str::uuid());
+        });
     }
 }
