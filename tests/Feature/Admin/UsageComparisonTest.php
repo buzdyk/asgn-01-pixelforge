@@ -320,7 +320,7 @@ test('on the fake driver every day of the default range matches after a few gene
         'services.pixelforge.fake.webhooks' => true,
     ]);
     Queue::fake();
-    $user = User::factory()->create();
+    $user = User::factory()->withCredits()->create();
 
     foreach (['2026-11-20 10:00:00', '2026-11-20 23:59:58', '2026-11-28 09:00:00'] as $at) {
         $this->travelTo(CarbonImmutable::parse($at, 'UTC'));
