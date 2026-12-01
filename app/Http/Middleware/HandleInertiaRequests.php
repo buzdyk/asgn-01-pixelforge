@@ -49,7 +49,7 @@ class HandleInertiaRequests extends Middleware
                 // so a partial reload that leaves it out runs no query.
                 'balance' => fn (): ?string => $user instanceof User ? app(CreditLedger::class)->balance($user)->format() : null,
             ],
-            // The packs of the Buy credits dialog in the header (ASGN-39): a constant, no query.
+            // A constant: no query.
             'creditPacks' => CreditPack::options(),
         ];
     }

@@ -5,8 +5,8 @@ namespace App\Enums;
 use App\Money\Money;
 
 /**
- * The fixed packs of the Buy credits dialog (ASGN-39). The form sends the key; the server reads
- * the amount from here, never from the request.
+ * The fixed packs of a fake purchase. The form sends the key; the server reads the amount from
+ * here, never from the request.
  */
 enum CreditPack: string
 {
@@ -25,7 +25,7 @@ enum CreditPack: string
     }
 
     /**
-     * The packs as the shared prop creditPacks: the key and the display string of the amount.
+     * Each pack as its key and the display string of its amount.
      *
      * @return list<array{key: string, label: string}>
      */
