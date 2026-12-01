@@ -3,6 +3,8 @@
 Status: accepted
 Date: 2026-12-01
 
+> [0016](0016-a-row-whose-poll-keeps-failing-backs-off-and-leaves-the-slot-gate.md) changes the slot consequence: a row whose poll keeps failing backs off and leaves the local gate after `give_up_seconds`.
+
 ## Context
 
 Webhook delivery is not guaranteed ([Pixelforge docs](https://pixelforge.promptedit.dev/docs)). ADR [0007](0007-sync-with-pixelforge-one-snapshot-service-and-forward-only-status.md) adds a scheduled poll for this case and leaves its limits open. A lost webhook leaves a row `queued` or `processing`, and that row holds a slot of the local gate of ADR [0014](0014-a-full-slot-limit-is-a-wait-with-its-own-budget.md). A submit job that dies leaves a row `pending` with no job. The account allows 60 requests per minute ([0008](0008-pixelforge-errors-retries-and-limits.md)), and Pixelforge keeps idempotency keys with no end.

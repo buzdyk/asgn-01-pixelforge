@@ -78,6 +78,8 @@ test('pixelforge config from env example', function () {
             'stale_seconds' => 60,
             'dead_pending_seconds' => 660,
             'batch' => 10,
+            'give_up_seconds' => 600,
+            'max_backoff_seconds' => 3600,
         ],
     ]);
 });

@@ -3,6 +3,8 @@
 Status: accepted
 Date: 2026-12-01
 
+> [0016](0016-a-row-whose-poll-keeps-failing-backs-off-and-leaves-the-slot-gate.md) changes the local gate: a row whose poll has failed for `give_up_seconds` does not count in it.
+
 ## Context
 
 The Pixelforge account allows 3 generations queued or processing at once, for all keys together, and 60 requests per minute ([0008](0008-pixelforge-errors-retries-and-limits.md)). ADR 0008 makes a full slot limit a state of the row, with its own time limit, and leaves the value open. ADR [0012](0012-the-retry-policy-of-a-failed-pixelforge-call.md) sends `concurrency_limit_exceeded` through the error budget of the retry policy until this decision. With that budget, a fourth quick submit can end `rejected` as "busy". A job that sends a create while all slots are full gets a 429 and spends a request of the shared rate limit.
