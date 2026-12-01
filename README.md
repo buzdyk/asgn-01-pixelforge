@@ -111,6 +111,20 @@ With `PIXELFORGE_FAKE_WEBHOOKS=false`, the fake sends no webhook at all, as the 
 when it cannot reach the app (no tunnel). Each generation still runs its lifecycle, and
 `pixelforge:poll` settles it in the app (ADR 0015).
 
+The fake also answers the request errors of the docs:
+
+| Setting                           | Default | Behaviour                                                                                                           |
+| --------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------- |
+| `PIXELFORGE_FAKE_RATE_PER_MINUTE` | `60`    | Calls past it in one UTC minute answer 429 `rate_limit_exceeded` with `Retry-After`. `GET /pricing` is not counted. |
+| `PIXELFORGE_FAKE_DAILY_LIMIT`     | `500`   | Creates past it in one UTC day answer 429 `daily_limit_exceeded`. Replays and rejected creates do not count.        |
+| `PIXELFORGE_FAKE_REJECT_KEY`      | `false` | `true`: each call answers 401 `invalid_api_key`, as for a revoked key, and logs the error line of the http driver.  |
+
+The minute counter is in the cache store (`CACHE_STORE`), so the web process, the queue worker
+and the scheduler share it. A create with an empty prompt or one over 4,000 characters, more than
+4 reference images or one that is not an http(s) URL, or metadata over 20 keys or with a value
+over 500 characters answers 422 `validation_failed`. A usage range over 92 days answers 422
+`date_range_too_long`, and a list cursor that is not a `next_cursor` 422 `validation_failed`.
+
 ## Email verification and password reset are off
 
 Production has no mailer, so the app sends no mail. Two Fortify features that need mail are

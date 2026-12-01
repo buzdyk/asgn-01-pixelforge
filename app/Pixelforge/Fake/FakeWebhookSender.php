@@ -17,7 +17,7 @@ use Throwable;
  * passed to the HTTP kernel of the app at the webhook route, not over the network: the real
  * signature middleware and controller run for each delivery.
  *
- * Delivery is at least once: a failed attempt is retried by RetryFakeWebhook (ADR 0019).
+ * Delivery is at least once: a failed attempt is retried by RetryFakeWebhook (ADR 0020).
  */
 final class FakeWebhookSender
 {

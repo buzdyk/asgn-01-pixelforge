@@ -13,9 +13,11 @@ use App\Pixelforge\Data\UsageReport;
 use App\Pixelforge\Pixelforge;
 use App\Pricing\CostCalculator;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Lottery;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -24,6 +26,11 @@ use InvalidArgumentException;
  * Pixelforge in the app, on the fake_pixelforge_generations table (ADR 0009). It answers as the
  * docs say (https://pixelforge.promptedit.dev/docs), and throws each error as the typed
  * PixelforgeRequestFailed that HttpPixelforge throws for the same answer (FakeErrors).
+ *
+ * Each call checks the key first (reject_key answers 401), then counts toward the requests per
+ * minute (FakeRateLimit); GET /pricing is not counted toward it. A create then checks its
+ * params, looks up its key for a replay, and under the lock checks the daily and the concurrency
+ * limits.
  */
 final class FakePixelforge implements Pixelforge
 {
@@ -66,13 +73,36 @@ final class FakePixelforge implements Pixelforge
 
     private const DEFAULT_LIMIT = 20;
 
+    /** The days of a usage report, both ends included. */
+    private const MAX_USAGE_DAYS = 92;
+
+    private readonly FakeRateLimit $rateLimit;
+
+    /**
+     * @param  int  $dailyLimit  Generations created per UTC day.
+     * @param  bool  $rejectKey  Answer each call 401 invalid_api_key, as for a revoked key.
+     */
     public function __construct(
         private readonly CostCalculator $costs,
         private readonly bool $randomFailures,
-    ) {}
+        Cache $cache,
+        int $ratePerMinute = 60,
+        private readonly int $dailyLimit = 500,
+        private readonly bool $rejectKey = false,
+    ) {
+        $this->rateLimit = new FakeRateLimit($cache, $ratePerMinute);
+    }
 
     public function createGeneration(CreateGenerationParams $params, string $idempotencyKey): Generation
     {
+        $this->admit('POST', '/generations');
+
+        $errors = FakeValidation::errors($params);
+
+        if ($errors !== []) {
+            throw FakeErrors::validationFailed('POST', '/generations', $errors);
+        }
+
         $paramsHash = self::paramsHash($params);
         $stored = FakeGeneration::query()->where('idempotency_key', $idempotencyKey)->first();
 
@@ -100,6 +130,17 @@ final class FakePixelforge implements Pixelforge
 
                 if ($stored !== null) {
                     return self::replay($stored, $paramsHash);
+                }
+
+                // Before the concurrency check: a full day is not helped by a free slot.
+                $today = now()->utc()->toImmutable()->startOfDay();
+                $createdToday = FakeGeneration::query()
+                    ->where('created_at', '>=', $today)
+                    ->where('created_at', '<', $today->addDay())
+                    ->count();
+
+                if ($createdToday >= $this->dailyLimit) {
+                    throw FakeErrors::dailyLimitExceeded();
                 }
 
                 $active = FakeGeneration::query()
@@ -132,6 +173,8 @@ final class FakePixelforge implements Pixelforge
 
     public function getGeneration(string $id): Generation
     {
+        $this->admit('GET', '/generations/'.rawurlencode($id));
+
         $generation = FakeGeneration::query()->find($id) ?? throw FakeErrors::notFound($id);
 
         return Generation::fromArray($generation->toApi());
@@ -142,6 +185,8 @@ final class FakePixelforge implements Pixelforge
         if ($limit !== null && ($limit < 1 || $limit > 100)) {
             throw new InvalidArgumentException("The limit must be from 1 to 100, got {$limit}.");
         }
+
+        $this->admit('GET', '/generations');
 
         $limit ??= self::DEFAULT_LIMIT;
 
@@ -170,6 +215,9 @@ final class FakePixelforge implements Pixelforge
 
     public function getPricing(): Pricing
     {
+        // Not counted toward the rate limit; reject_key still answers 401.
+        $this->authenticate('GET', '/pricing');
+
         return Pricing::fromArray([
             'object' => 'pricing',
             'currency' => 'usd',
@@ -181,7 +229,45 @@ final class FakePixelforge implements Pixelforge
 
     public function getUsage(CarbonImmutable $start, CarbonImmutable $end): UsageReport
     {
+        $this->admit('GET', '/usage');
+
+        $first = $start->utc()->startOfDay();
+        $last = $end->utc()->startOfDay();
+
+        if ($last < $first) {
+            throw FakeErrors::validationFailed('GET', '/usage', [
+                'end_date' => ['The end date field must be a date after or equal to start date.'],
+            ]);
+        }
+
+        if ((int) $first->diffInDays($last) + 1 > self::MAX_USAGE_DAYS) {
+            throw FakeErrors::dateRangeTooLong();
+        }
+
         return UsageReport::fromArray((new FakeUsage($this->costs))->report($start, $end));
+    }
+
+    /** The checks that each authenticated call passes first: the key, then the rate limit. */
+    private function admit(string $method, string $path): void
+    {
+        $this->authenticate($method, $path);
+        $this->rateLimit->hit($method, $path);
+    }
+
+    /** With reject_key, the 401 and the error line of HttpPixelforge, with no key in it. */
+    private function authenticate(string $method, string $path): void
+    {
+        if (! $this->rejectKey) {
+            return;
+        }
+
+        Log::error('Pixelforge rejected the API key. Check PIXELFORGE_API_KEY.', [
+            'method' => $method,
+            'path' => $path,
+            'status' => 401,
+        ]);
+
+        throw FakeErrors::invalidApiKey($method, $path);
     }
 
     /**
@@ -268,7 +354,9 @@ final class FakePixelforge implements Pixelforge
 
         if (! is_array($value) || count($value) !== 2 || ! is_string($value[0] ?? null) || ! is_string($value[1] ?? null)
             || ! CarbonImmutable::canBeCreatedFromFormat($value[0], 'Y-m-d H:i:s')) {
-            throw new InvalidArgumentException('The cursor is not a next_cursor of the list.');
+            throw FakeErrors::validationFailed('GET', '/generations', [
+                'cursor' => ['The cursor is not a next_cursor of the list.'],
+            ]);
         }
 
         return [$value[0], $value[1]];

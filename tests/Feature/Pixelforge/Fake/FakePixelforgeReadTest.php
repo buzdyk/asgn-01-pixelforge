@@ -1,6 +1,8 @@
 <?php
 
 use App\Enums\Pixelforge\GenerationStatus;
+use App\Exceptions\Pixelforge\Errors\DateRangeTooLong;
+use App\Exceptions\Pixelforge\Errors\ValidationFailed;
 use App\Models\FakeGeneration;
 use App\Pixelforge\Data\Generation;
 use App\Pixelforge\Data\GenerationPage;
@@ -72,14 +74,24 @@ it('takes a limit from 1 to 100', function () {
         ->and(FakeRows::pixelforge()->listGenerations(limit: 100)->data)->toHaveCount(2);
 });
 
-it('refuses a limit out of range and a cursor that the list did not give', function (?int $limit, ?string $cursor) {
-    expect(fn () => FakeRows::pixelforge()->listGenerations(limit: $limit, cursor: $cursor))
+it('refuses a limit out of range before the call, as the http driver', function (int $limit) {
+    expect(fn () => FakeRows::pixelforge()->listGenerations(limit: $limit))
         ->toThrow(InvalidArgumentException::class);
+})->with([0, 101]);
+
+it('answers a cursor that the list did not give with 422 validation_failed', function (string $cursor) {
+    try {
+        FakeRows::pixelforge()->listGenerations(cursor: $cursor);
+        $this->fail('The fake took the cursor.');
+    } catch (ValidationFailed $e) {
+        expect($e->status)->toBe(422)
+            ->and($e->errorCode)->toBe('validation_failed')
+            ->and($e->param)->toBe('cursor')
+            ->and($e->errors)->toBe(['cursor' => ['The cursor is not a next_cursor of the list.']]);
+    }
 })->with([
-    'limit 0' => [0, null],
-    'limit 101' => [101, null],
-    'not base64 JSON' => [null, 'not a cursor'],
-    'not a time' => [null, rtrim(base64_encode('["yesterday","gen_1"]'), '=')],
+    'not base64 JSON' => ['not a cursor'],
+    'not a time' => [rtrim(base64_encode('["yesterday","gen_1"]'), '=')],
 ]);
 
 it('answers the documented pricing', function () {
@@ -155,4 +167,35 @@ it('maps each kind of fake row through the data classes of the client', function
         ->and($fake->listGenerations()->data)->toEqual($page->data)
         ->and($usage->total->generations)->toBe(1)
         ->and($usage->total->costUsd)->toBe('0.305510000');
+});
+
+it('reports a range of up to 92 days, both ends included', function () {
+    $report = FakeRows::pixelforge()->getUsage(CarbonImmutable::parse('2026-09-01'), CarbonImmutable::parse('2026-12-01 23:00:00'));
+
+    expect($report->days)->toHaveCount(92);
+});
+
+it('answers a range of more than 92 days with 422 date_range_too_long', function () {
+    try {
+        FakeRows::pixelforge()->getUsage(CarbonImmutable::parse('2026-08-31 23:00:00'), CarbonImmutable::parse('2026-12-01'));
+        $this->fail('The fake took the range.');
+    } catch (DateRangeTooLong $e) {
+        expect($e->status)->toBe(422)
+            ->and($e->errorCode)->toBe('date_range_too_long')
+            ->and($e->type)->toBe('invalid_request_error')
+            ->and($e->retryable())->toBeFalse();
+    }
+});
+
+it('answers an end before the start with 422 validation_failed', function () {
+    // The docs do not say; a report whose end precedes its start has no day to give.
+    try {
+        FakeRows::pixelforge()->getUsage(CarbonImmutable::parse('2026-11-02'), CarbonImmutable::parse('2026-11-01 23:59:59'));
+        $this->fail('The fake took the range.');
+    } catch (ValidationFailed $e) {
+        expect($e->status)->toBe(422)
+            ->and($e->param)->toBe('end_date');
+    }
+
+    expect(FakeRows::pixelforge()->getUsage(CarbonImmutable::parse('2026-11-01 12:00:00'), CarbonImmutable::parse('2026-11-01'))->days)->toHaveCount(1);
 });
