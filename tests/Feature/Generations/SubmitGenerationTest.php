@@ -316,6 +316,52 @@ test('an unknown outcome on the last attempt leaves the row pending and logs a w
     'a timeout' => [fn () => fakeCreateTimeout()],
 ]);
 
+test('an unknown outcome sets the marker of the row, and an answer that proves nothing created does not', function (Closure $fake, bool $marked) {
+    $generation = Generation::factory()->create();
+    $fake();
+
+    runSubmit($generation)->assertReleased(4);
+
+    expect($generation->fresh()?->submit_outcome_unknown_at?->toDateTimeString())
+        ->toBe($marked ? '2026-12-01 10:00:00' : null);
+})->with([
+    'a timeout' => [fn () => fakeCreateTimeout(), true],
+    'an unknown 502' => [fn () => fakeCreateError('error-unknown-code', 502), true],
+    'rate_limit_exceeded' => [fn () => fakeCreateError('error-rate-limit-exceeded', 429), false],
+    'overloaded' => [fn () => fakeCreateError('error-overloaded', 503), false],
+]);
+
+test('after an unknown outcome on an earlier attempt, no last answer rejects the row', function (string $fixture, int $status) {
+    $log = Log::spy();
+    $generation = Generation::factory()->create();
+    Http::fake([SUBMIT_URL => Http::sequence()
+        ->pushFailedConnection('cURL error 28: Operation timed out')
+        ->push(pixelforgeFixture('error-rate-limit-exceeded'), 429)
+        ->push(pixelforgeFixture('error-rate-limit-exceeded'), 429)
+        ->push(pixelforgeFixture('error-rate-limit-exceeded'), 429)
+        ->push(pixelforgeFixture($fixture), $status),
+    ]);
+
+    foreach (range(1, 4) as $attempt) {
+        runSubmit($generation, attempt: $attempt)->assertReleased();
+    }
+
+    $job = runSubmit($generation, attempt: 5);
+
+    $job->assertNotReleased();
+    $job->assertNotFailed();
+    Http::assertSentCount(5);
+    expectStillPending($generation);
+    expect($generation->fresh()?->submit_outcome_unknown_at?->toDateTimeString())->toBe('2026-12-01 10:00:00');
+    $log->shouldHaveReceived('warning')->once()->withArgs(
+        fn (string $message, array $context) => ($context['generation_id'] ?? null) === $generation->id,
+    );
+})->with([
+    'rate_limit_exceeded' => ['error-rate-limit-exceeded', 429],
+    'overloaded' => ['error-overloaded', 503],
+    'invalid_api_key' => ['error-invalid-api-key', 401],
+]);
+
 test('any other throwable fails the job on its first try and the row stays pending', function (Closure $arrange) {
     $generation = Generation::factory()->create();
     $arrange($generation);

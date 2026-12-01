@@ -26,8 +26,8 @@ use Throwable;
  * Sends a pending generation to Pixelforge, with its id as the Idempotency-Key and
  * metadata.local_id, so a retry or a resend replays the same generation (ADR 0007). A retryable
  * error releases the job with the delay of the RetryPolicy (ADR 0012). The row becomes rejected
- * only after an answer that proves Pixelforge created nothing (ADR 0008): after an unknown
- * outcome it stays pending, for a resend with the same key.
+ * only when no create of it had an unknown outcome and the last answer proves Pixelforge created
+ * nothing (ADR 0008): after an unknown outcome it stays pending, for a resend with the same key.
  */
 final class SubmitGeneration implements ShouldQueue
 {
@@ -75,6 +75,11 @@ final class SubmitGeneration implements ShouldQueue
         try {
             $snapshot = $pixelforge->createGeneration($params, $generation->id);
         } catch (PixelforgeException $e) {
+            if (self::outcomeUnknown($e) && $generation->submit_outcome_unknown_at === null) {
+                $generation->submit_outcome_unknown_at = now();
+                $generation->save();
+            }
+
             $delay = $policy->delay($e, $this->attempts());
 
             if ($delay !== null) {
@@ -102,11 +107,12 @@ final class SubmitGeneration implements ShouldQueue
     }
 
     /**
-     * A final error, or a retryable one after the last attempt.
+     * A final error, or a retryable one after the last attempt. An earlier attempt of an unknown
+     * outcome may have created the generation, so the row stays pending whatever the last answer.
      */
     private function giveUp(Generation $generation, GenerationSync $sync, PixelforgeException $e): void
     {
-        if (! $e instanceof PixelforgeRequestFailed || ! self::createdNothing($e)) {
+        if ($generation->submit_outcome_unknown_at !== null || ! $e instanceof PixelforgeRequestFailed || ! self::createdNothing($e)) {
             Log::warning('The outcome of a generation submit is unknown; it stays pending for a resend with the same key.', [
                 'generation_id' => $generation->id,
                 'exception' => $e::class,
@@ -124,6 +130,14 @@ final class SubmitGeneration implements ShouldQueue
         }
 
         $sync->reject($generation, self::reason($e), $e->errorCode);
+    }
+
+    /**
+     * No answer, or an answer that does not prove that Pixelforge created nothing.
+     */
+    private static function outcomeUnknown(PixelforgeException $e): bool
+    {
+        return ! $e instanceof PixelforgeRequestFailed || ! self::createdNothing($e);
     }
 
     /**

@@ -98,6 +98,7 @@ test('a guarded attribute is refused on mass assignment', function (string $attr
     'started_at' => ['started_at', '2026-12-01 00:00:00'],
     'completed_at' => ['completed_at', '2026-12-01 00:00:00'],
     'rejected_at' => ['rejected_at', '2026-12-01 00:00:00'],
+    'submit_outcome_unknown_at' => ['submit_outcome_unknown_at', '2026-12-01 00:00:00'],
 ]);
 
 test('the request fields are fillable', function () {
@@ -138,6 +139,7 @@ test('each state makes a row that passes every constraint, with the fields of it
     'pending' => ['pending', [], [
         'pixelforge_id', 'rates', 'usage', 'provider_cost', 'user_charge', 'image_url', 'image_url_expires_at',
         'error_code', 'error_message', 'queued_at', 'started_at', 'completed_at', 'rejected_at',
+        'submit_outcome_unknown_at',
     ]],
     'queued' => ['queued', ['pixelforge_id', 'rates', 'queued_at'], [
         'usage', 'provider_cost', 'user_charge', 'image_url', 'image_url_expires_at',
