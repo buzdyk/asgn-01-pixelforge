@@ -52,7 +52,7 @@ final class FailureMessage
     }
 
     /**
-     * The message for a rejected row, for the submit job to store.
+     * The message of a rejected row.
      */
     public static function rejected(?string $errorCode, ?string $errorMessage = null): string
     {

@@ -91,8 +91,8 @@ class HistoryRowResource extends JsonResource
     }
 
     /**
-     * The message of the error code, never the provider text (ADR 0017), and the note that failed
-     * work cost nothing (ADR 0005). Null unless the row failed or was rejected.
+     * The message of the status and error code (ADR 0017), and the note that failed work cost
+     * nothing (ADR 0005). Null unless the row failed or was rejected.
      *
      * @return array{message: string, note: string}|null
      */
