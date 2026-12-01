@@ -37,8 +37,11 @@ const usageByDate = computed(
         ),
 );
 
+// Only the days of the table: a late answer for another range can hold other days.
 const matching = computed(
-    () => [...usageByDate.value.values()].filter((day) => day.matches).length,
+    () =>
+        props.days.filter((day) => usageByDate.value.get(day.date)?.matches)
+            .length,
 );
 
 // A day differs only once the comparison is loaded.

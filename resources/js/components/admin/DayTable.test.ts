@@ -97,6 +97,20 @@ describe('DayTable', () => {
         ).toContain('bg-amber');
     });
 
+    it('counts only the days of the table as matching, not other days of the comparison', async () => {
+        const root = await mount({
+            days: [
+                usage('2026-10-01', 1, 1),
+                usage('2026-10-02', 1, 1),
+                usage('2026-11-01', 2, 2),
+            ],
+        });
+
+        expect(root.querySelector('tfoot')?.textContent).toContain(
+            '1 of 2 days match',
+        );
+    });
+
     it('shows a loading cell until the comparison arrives, and while it reloads', async () => {
         expect(rows(await mount(undefined))[0]).toContain('Loading…');
         app?.unmount();
