@@ -6,13 +6,10 @@ use Pest\Browser\Api\AwaitableWebpage;
 use Pest\Browser\Api\PendingAwaitablePage;
 
 /**
- * Holds the requests of the page that carry a given header until the test releases them. The
- * browser plugin has no request interception, so a small shim in the page patches
- * XMLHttpRequest, the one transport of Inertia 3: a matching send() waits in the page, and a
- * release sends it. An abort while held (Inertia cancels the requests of a page it leaves)
- * fires the abort of the request, and the release skips it.
- *
- * The shim lives in the window, so it holds across Inertia visits and is gone after a full load.
+ * Holds the page's requests that carry a given header until the test releases them. The browser
+ * plugin has no request interception, so a shim patches XMLHttpRequest, Inertia 3's one
+ * transport. A request aborted while held fires its abort, and the release skips it. The shim
+ * lives in the window: it holds across Inertia visits and is gone after a full load.
  */
 final class HeldRequests
 {
