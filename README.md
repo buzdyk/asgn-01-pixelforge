@@ -63,12 +63,14 @@ modules:
 const { chromium } = require('playwright');
 
 (async () => {
-  const [url, path] = process.argv.slice(2);
-  const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
-  await page.goto(url, { waitUntil: 'networkidle' });
-  await page.screenshot({ path, fullPage: true });
-  await browser.close();
+    const [url, path] = process.argv.slice(2);
+    const browser = await chromium.launch();
+    const page = await browser.newPage({
+        viewport: { width: 1280, height: 800 },
+    });
+    await page.goto(url, { waitUntil: 'networkidle' });
+    await page.screenshot({ path, fullPage: true });
+    await browser.close();
 })();
 ```
 
