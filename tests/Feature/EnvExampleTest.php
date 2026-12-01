@@ -14,8 +14,7 @@ class EnvExampleTest extends TestCase
 
         $keys = [];
         foreach (Finder::create()->files()->in(config_path())->name('*.php') as $file) {
-            preg_match_all("/\benv\(\s*'([A-Z0-9_]+)'/", $file->getContents(), $matches);
-            $keys = [...$keys, ...$matches[1]];
+            $keys = [...$keys, ...$this->keysRead($file->getContents())];
         }
 
         $this->assertNotEmpty($keys);
@@ -23,6 +22,13 @@ class EnvExampleTest extends TestCase
             // A commented line lists an optional key whose default fits the app.
             $this->assertMatchesRegularExpression("/^(# )?{$key}=/m", $example, "{$key} is not in .env.example");
         }
+    }
+
+    public function test_a_commented_out_env_call_reads_no_key(): void
+    {
+        $php = "'url' => env('DB_URL'),\n// 'encrypt' => env('DB_ENCRYPT', 'yes'),\n'path' => env(\n    'SESSION_PATH',\n),";
+
+        $this->assertSame(['DB_URL', 'SESSION_PATH'], $this->keysRead($php));
     }
 
     public function test_only_config_calls_env(): void
@@ -68,5 +74,14 @@ class EnvExampleTest extends TestCase
     public function test_tests_use_the_fake_pixelforge_driver(): void
     {
         $this->assertSame('fake', config('services.pixelforge.driver'));
+    }
+
+    /** @return list<string> */
+    private function keysRead(string $php): array
+    {
+        // A commented-out line reads nothing, so it needs no key.
+        preg_match_all("/^(?!\s*\/\/).*?\benv\(\s*'([A-Z0-9_]+)'/m", $php, $matches);
+
+        return $matches[1];
     }
 }
