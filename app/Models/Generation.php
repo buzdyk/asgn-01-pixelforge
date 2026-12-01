@@ -43,6 +43,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property CarbonImmutable|null $completed_at Succeeded or failed.
  * @property CarbonImmutable|null $rejected_at
  * @property CarbonImmutable|null $submit_outcome_unknown_at The first create of an unknown outcome: the row is never rejected after it.
+ * @property CarbonImmutable|null $create_sent_at Set before each create and cleared after its answer: set at the start of a job, the create got no recorded answer.
  * @property CarbonImmutable|null $waiting_since The start of the first slot wait (ADR 0014).
  * @property CarbonImmutable|null $poll_failing_since The first poll failure of the current run of failures (ADR 0016).
  * @property CarbonImmutable|null $poll_next_at No poll before this time (ADR 0016).
@@ -91,6 +92,7 @@ class Generation extends Model
             'completed_at' => 'datetime',
             'rejected_at' => 'datetime',
             'submit_outcome_unknown_at' => 'datetime',
+            'create_sent_at' => 'datetime',
             'waiting_since' => 'datetime',
             'poll_failing_since' => 'datetime',
             'poll_next_at' => 'datetime',

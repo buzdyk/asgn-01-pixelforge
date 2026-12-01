@@ -9,7 +9,7 @@
         "lint": "vp check",
         "format": "vp check --fix",
         "typecheck": "vue-tsc --noEmit",
-        "test": "vp test run"
+        "test": "LARAVEL_BYPASS_ENV_CHECK=1 vp test run"
     },
     "dependencies": {
         "@inertiajs/vite": "^3.0.0",

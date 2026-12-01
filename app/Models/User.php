@@ -28,6 +28,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property Carbon|null $anonymized_at
+ * @property bool $is_admin
  * @property-read Collection<int, Generation> $generations
  * @property-read Collection<int, Charge> $charges
  * @property-read Collection<int, CreditEntry> $creditEntries
@@ -38,6 +39,16 @@ class User extends Authenticatable implements PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
+
+    /**
+     * The default of the column, so a new model has it before a refresh. Not fillable: no form
+     * sets is_admin.
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'is_admin' => false,
+    ];
 
     /**
      * Get the attributes that should be cast.
@@ -51,6 +62,7 @@ class User extends Authenticatable implements PasskeyUser
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
             'anonymized_at' => 'datetime',
+            'is_admin' => 'boolean',
         ];
     }
 
