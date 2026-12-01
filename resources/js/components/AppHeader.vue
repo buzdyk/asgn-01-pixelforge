@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import { History, Menu, Shield, Sparkles } from '@lucide/vue';
+import { History, Menu, Shield, Sparkles, Wallet } from '@lucide/vue';
 import { computed } from 'vue';
 import AppLogo from '@/components/AppLogo.vue';
 import AppLogoIcon from '@/components/AppLogoIcon.vue';
@@ -183,8 +183,24 @@ const mainNavItems = computed<NavItem[]>(() => [
                 </div>
 
                 <div class="ml-auto flex items-center space-x-2">
-                    <!-- The balance badge (ASGN-36) goes here. -->
-                    <div data-slot="balance" class="flex items-center"></div>
+                    <div
+                        v-if="auth.balance !== null"
+                        data-slot="balance"
+                        class="flex items-center gap-x-1.5 rounded-md border border-sidebar-border/80 px-2 py-1 text-sm whitespace-nowrap"
+                    >
+                        <Wallet
+                            class="h-4 w-4 text-muted-foreground"
+                            aria-hidden="true"
+                        />
+                        <span
+                            class="sr-only text-muted-foreground sm:not-sr-only"
+                            >Balance</span
+                        >
+                        {{ ' ' }}
+                        <span class="font-medium tabular-nums">{{
+                            auth.balance
+                        }}</span>
+                    </div>
 
                     <DropdownMenu>
                         <DropdownMenuTrigger :as-child="true">

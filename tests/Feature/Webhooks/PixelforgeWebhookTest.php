@@ -5,6 +5,7 @@ use App\Enums\Pixelforge\Webhooks\EventOutcome;
 use App\Exceptions\Pricing\InvalidRateException;
 use App\Http\Middleware\VerifyPixelforgeSignature;
 use App\Models\Charge;
+use App\Models\CreditEntry;
 use App\Models\Generation;
 use App\Models\WebhookEvent;
 use App\Pixelforge\Webhooks\EventProcessor;
@@ -358,6 +359,7 @@ it('stores one event row and one charge for one event sent twice', function () {
 
     expect(WebhookEvent::query()->count())->toBe(1)
         ->and(Charge::query()->count())->toBe(1)
+        ->and(CreditEntry::query()->count())->toBe(1)
         ->and($generation->fresh()?->status)->toBe(GenerationStatus::Succeeded);
 });
 
@@ -382,6 +384,7 @@ it('keeps a succeeded generation succeeded when processing comes after it', func
 
     expect($generation->fresh()?->status)->toBe(GenerationStatus::Succeeded)
         ->and(Charge::query()->count())->toBe(1)
+        ->and(CreditEntry::query()->count())->toBe(1)
         ->and(WebhookEvent::query()->whereNotNull('processed_at')->count())->toBe(2);
 });
 
@@ -403,12 +406,14 @@ it('rolls back the event row when apply throws, so the next delivery applies it'
 
     expect(WebhookEvent::query()->count())->toBe(0)
         ->and(Charge::query()->count())->toBe(0)
+        ->and(CreditEntry::query()->count())->toBe(0)
         ->and($generation->fresh()?->getAttributes())->toBe($before);
 
     postSignedWebhook($this, $body)->assertOk();
 
     expect(WebhookEvent::query()->sole()->processed_at)->not->toBeNull()
         ->and(Charge::query()->count())->toBe(1)
+        ->and(CreditEntry::query()->count())->toBe(1)
         ->and($generation->fresh()?->status)->toBe(GenerationStatus::Succeeded);
 });
 
@@ -428,7 +433,8 @@ it('applies one of two deliveries of one event that race, and answers 200 to bot
 
     expect($other)->toBe(EventOutcome::Applied)
         ->and(WebhookEvent::query()->count())->toBe(1)
-        ->and(Charge::query()->count())->toBe(1);
+        ->and(Charge::query()->count())->toBe(1)
+        ->and(CreditEntry::query()->count())->toBe(1);
 });
 
 it('logs no payload, no prompt and no secret', function () {

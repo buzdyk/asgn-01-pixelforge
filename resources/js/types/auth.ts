@@ -13,6 +13,8 @@ export type User = {
 
 export type Auth = {
     user: User;
+    // Money::format() of the balance, e.g. "-$0.0461"; null for a guest.
+    balance: string | null;
 };
 
 export type Passkey = {

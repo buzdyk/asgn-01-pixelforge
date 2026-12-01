@@ -7,6 +7,7 @@ use App\Exceptions\Pixelforge\PixelforgeUnreachable;
 use App\Exceptions\Pixelforge\UnknownGeneration;
 use App\Jobs\SubmitGeneration;
 use App\Models\Charge;
+use App\Models\CreditEntry;
 use App\Models\Generation;
 use App\Pixelforge\RetryPolicy;
 use Illuminate\Console\Scheduling\Event as ScheduledEvent;
@@ -218,7 +219,8 @@ test('a stale row is fetched and applied', function (string $state, string $stat
 
     Http::assertSentCount(1);
     expect($generation->fresh()?->status)->toBe($to)
-        ->and(Charge::query()->where('generation_id', $generation->id)->count())->toBe($charges);
+        ->and(Charge::query()->where('generation_id', $generation->id)->count())->toBe($charges)
+        ->and(CreditEntry::query()->where('generation_id', $generation->id)->count())->toBe($charges);
 })->with([
     'queued to processing' => ['queued', 'processing', GenerationStatus::Processing, 0],
     'queued to succeeded' => ['queued', 'succeeded', GenerationStatus::Succeeded, 1],
@@ -624,6 +626,7 @@ test('a poll and a late webhook charge the generation once and never move it bac
 
     runPoll();
     $charge = Charge::query()->where('generation_id', $generation->id)->sole()->getAttributes();
+    $entry = CreditEntry::query()->where('generation_id', $generation->id)->sole()->getAttributes();
 
     foreach (['evt_poll_1' => 'succeeded', 'evt_poll_2' => 'processing'] as $eventId => $status) {
         $body = json_encode([
@@ -638,7 +641,8 @@ test('a poll and a late webhook charge the generation once and never move it bac
     }
 
     expect($generation->fresh()?->status)->toBe(GenerationStatus::Succeeded)
-        ->and(Charge::query()->where('generation_id', $generation->id)->sole()->getAttributes())->toBe($charge);
+        ->and(Charge::query()->where('generation_id', $generation->id)->sole()->getAttributes())->toBe($charge)
+        ->and(CreditEntry::query()->where('generation_id', $generation->id)->sole()->getAttributes())->toBe($entry);
 });
 
 test('a bad poll config is refused, and the run sends nothing', function (array $settings) {
