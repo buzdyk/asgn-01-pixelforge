@@ -37,15 +37,36 @@ const short = computed(
         estimate.value.kind === 'ready' && !estimate.value.estimate.affordable,
 );
 
+function clearCreditsError(): void {
+    form.clearErrors('credits' as keyof GenerateForm);
+}
+
 // A purchase changes the shared balance: ask again whether it covers the estimate.
 const page = usePage();
 watch(
     () => page.props.auth.balance,
     () => {
-        form.clearErrors('credits' as keyof GenerateForm);
+        clearCreditsError();
         refreshEstimate();
     },
 );
+
+// The refusal of the server holds for the inputs it refused, until an estimate says the
+// balance covers them.
+watch(
+    [
+        () => form.prompt,
+        () => form.size,
+        () => form.quality,
+        () => form.reference_images.length,
+    ],
+    clearCreditsError,
+);
+watch(estimate, (state) => {
+    if (state.kind === 'ready' && state.estimate.affordable) {
+        clearCreditsError();
+    }
+});
 
 // The server keys the error of a row by its index: reference_images.N.
 const errors = computed(
@@ -112,8 +133,13 @@ function submit(): void {
     let failed = false;
 
     form.submit(store(), {
-        onError: () => {
+        onError: (errors) => {
             failed = true;
+
+            // The balance did not cover the max: the estimate that let Generate on is stale.
+            if (errors.credits) {
+                refreshEstimate();
+            }
         },
         // Move focus to the first error, so a screen reader reads it. Not in onError: the add
         // button, a focus target, stays disabled until the request finishes.

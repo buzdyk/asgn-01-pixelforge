@@ -1,5 +1,7 @@
 import type { App, Ref } from 'vue';
 import { createApp, defineComponent, h, nextTick } from 'vue';
+import { router } from '@inertiajs/vue3';
+import type { VisitOptions } from '@inertiajs/core';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import type { Estimate } from '@/components/generate/types';
 import type { EstimateState } from '@/composables/useEstimate';
@@ -33,6 +35,7 @@ vi.mock('@inertiajs/vue3', async () => {
     return {
         useForm: actual.useForm,
         usePage: () => stubs.page,
+        router: actual.router,
         Head: vue.defineComponent({ render: () => null }),
     };
 });
@@ -81,7 +84,25 @@ function notEnough(): HTMLElement | null {
     return document.querySelector('[data-test=not-enough-credits]');
 }
 
+/** Click Generate; the server refuses it: the balance does not cover the max. */
+async function refuseForCredits(): Promise<void> {
+    let options: VisitOptions | undefined;
+    // No request leaves the test: the router keeps the options of the post.
+    vi.spyOn(router, 'post').mockImplementation(((
+        _url: string,
+        _data: unknown,
+        visit: VisitOptions,
+    ) => {
+        options = visit;
+    }) as typeof router.post);
+
+    generateButton().click();
+    options!.onError?.({ credits: 'Not enough credits.' });
+    await nextTick();
+}
+
 afterEach(() => {
+    vi.restoreAllMocks();
     app?.unmount();
     app = undefined;
     document.body.innerHTML = '';
@@ -134,5 +155,42 @@ describe('Generate and the balance', () => {
             document.querySelector('[data-test=available-balance]')
                 ?.textContent,
         ).toBe('$5.00');
+    });
+
+    it('asks for a new estimate when the server refuses Generate for credits', async () => {
+        await render(ready(true));
+
+        await refuseForCredits();
+
+        expect(stubs.refresh).toHaveBeenCalledTimes(1);
+        expect(notEnough()?.textContent).toContain('Not enough credits.');
+    });
+
+    it('drops the refusal for credits when a new estimate is affordable', async () => {
+        await render(ready(true));
+        await refuseForCredits();
+
+        stubs.estimate!.value = { kind: 'estimating' };
+        await nextTick();
+        expect(notEnough()).not.toBeNull();
+
+        stubs.estimate!.value = ready(true);
+        await nextTick();
+        expect(notEnough()).toBeNull();
+        expect(generateButton().disabled).toBe(false);
+    });
+
+    it('drops the refusal for credits when the inputs change', async () => {
+        await render(ready(true));
+        await refuseForCredits();
+
+        document
+            .querySelector<HTMLInputElement>(
+                'input[name="quality"][value="low"]',
+            )!
+            .click();
+        await nextTick();
+
+        expect(notEnough()).toBeNull();
     });
 });
