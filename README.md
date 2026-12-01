@@ -7,6 +7,13 @@ Generate images, see the cost before you submit, and pay only for what succeeds.
 A Laravel 13 app built from the official Vue starter kit: Inertia 3, Vue 3 with TypeScript,
 Tailwind, shadcn-vue and Fortify auth.
 
+## Architecture decisions
+
+The main decisions of the app are ADRs in [`docs/adrs/`](docs/adrs/), one file each: the stack,
+money in nanodollars, what the user pays, the credit ledger, the sync with Pixelforge, its errors
+and retries, the fake driver and the live status. Each ADR gives the context, the decision, the
+alternatives that lost with the reason, and the consequences. Read them first.
+
 ## Start the devcontainer
 
 The devcontainer is a docker-compose setup in `.devcontainer/`: an `app` service with PHP 8.4,
