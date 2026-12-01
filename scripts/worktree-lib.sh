@@ -42,8 +42,10 @@ worktree_root() {
 
 # Prints the name of each worktree of the repo $1 that git lists under $1/.worktrees/, one a line:
 # its path under .worktrees/, which may hold a /. Skips a worktree whose directory is gone.
+# Returns 1 when git fails, so that a caller never takes a failed list for no worktrees.
 worktree_names() {
-  git -C "$1" worktree list --porcelain | while IFS= read -r line; do
+  list=$(git -C "$1" worktree list --porcelain) || return 1
+  while IFS= read -r line; do
     case $line in
       "worktree $1/.worktrees/"*)
         if [ -d "${line#worktree }" ]; then
@@ -51,7 +53,9 @@ worktree_names() {
         fi
         ;;
     esac
-  done
+  done <<EOF
+$list
+EOF
 }
 
 worktree_pg() {

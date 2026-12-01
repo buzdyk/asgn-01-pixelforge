@@ -3,6 +3,7 @@
 namespace Tests\Unit;
 
 use Illuminate\Filesystem\Filesystem;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
 
@@ -332,6 +333,42 @@ class WorktreeScriptTest extends TestCase
         $this->assertDirectoryDoesNotExist("{$this->tmp}/.worktrees");
         $this->assertDirectoryDoesNotExist("{$this->repo}/.worktrees");
         $this->assertSame(['pixelforge', 'pixelforge_testing'], $this->databases());
+    }
+
+    /** @return array<string, array{int}> */
+    public static function gitListPasses(): array
+    {
+        return ['the clash check' => [0], 'the sweep' => [1]];
+    }
+
+    #[DataProvider('gitListPasses')]
+    public function test_a_failing_git_worktree_list_fails_and_keeps_the_databases_of_other_worktrees(int $passes): void
+    {
+        $this->assertSame(0, $this->worktree('a')->getExitCode());
+        // A fake git first on PATH: `worktree list` passes $passes times, then fails; the rest goes to git.
+        $git = trim((new Process(['sh', '-c', 'command -v git']))->mustRun()->getOutput());
+        file_put_contents("{$this->tmp}/bin/git", <<<SH
+            #!/bin/sh
+            prev=
+            for arg; do
+              if [ "\$prev \$arg" = 'worktree list' ]; then
+                n=\$(cat "\$FAKE_PG/git-list" 2>/dev/null || echo 0)
+                echo \$((n + 1)) >"\$FAKE_PG/git-list"
+                if [ "\$n" -ge {$passes} ]; then echo 'fake git: worktree list failed' >&2; exit 1; fi
+              fi
+              prev=\$arg
+            done
+            exec '{$git}' "\$@"
+            SH);
+        chmod("{$this->tmp}/bin/git", 0755);
+
+        $process = $this->worktree('b');
+
+        $this->assertNotSame(0, $process->getExitCode(), $process->getErrorOutput());
+        $this->assertStringContainsString('fake git: worktree list failed', $process->getErrorOutput());
+        $this->assertSame(['pixelforge', 'pixelforge_testing', 'pixelforge_a', 'pixelforge_a_test'], $this->databases());
+        $this->assertDirectoryExists("{$this->repo}/.worktrees/a");
+        $this->assertDirectoryDoesNotExist("{$this->repo}/.worktrees/b");
     }
 
     private function worktree(string $name, ?string $cwd = null): Process
