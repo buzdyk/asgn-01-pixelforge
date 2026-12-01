@@ -26,9 +26,11 @@ defineProps<{
 // A bad range in the link redirects here with no query and the errors in the
 // session: the page says so, above the charges of the default range.
 const page = usePage();
-// Each error names its date: both can carry the same message.
-const rangeErrors = computed((): { field: string; message: string }[] =>
-    (
+// With an error on both dates, each names its date: both can carry the same
+// message. A single error stays as the server wrote it, since the errors of
+// the whole range (order, length) are filed under the start date.
+const rangeErrors = computed((): { field: string; message: string }[] => {
+    const errors = (
         [
             ['from', 'Start date'],
             ['to', 'End date'],
@@ -37,10 +39,15 @@ const rangeErrors = computed((): { field: string; message: string }[] =>
         const error = page.props.errors[field];
 
         return typeof error === 'string' && error !== ''
-            ? [{ field, message: `${label}: ${error}` }]
+            ? [{ field, label, error }]
             : [];
-    }),
-);
+    });
+
+    return errors.map(({ field, label, error }) => ({
+        field,
+        message: errors.length > 1 ? `${label}: ${error}` : error,
+    }));
+});
 </script>
 
 <template>

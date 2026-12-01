@@ -94,6 +94,22 @@ describe('admin/ReportUser', () => {
         expect(lines).toContain('End date: Enter a date as YYYY-MM-DD.');
     });
 
+    it('shows a single error of the whole range as the server wrote it', async () => {
+        page.errors = {
+            from: 'A range can have at most 366 days. This one has 367.',
+        };
+
+        const root = await mount();
+        const lines = [...root.querySelectorAll('[role="alert"] p')].map((p) =>
+            p.textContent?.trim(),
+        );
+
+        expect(lines).toContain(
+            'A range can have at most 366 days. This one has 367.',
+        );
+        expect(lines.join(' ')).not.toContain('Start date:');
+    });
+
     it('shows no alert when the page has no error', async () => {
         const root = await mount();
 
