@@ -15,6 +15,7 @@ class WorktreeScriptTest extends TestCase
         # $1 is scripts/worktree-db.php, $2 the command, $3 the database.
         echo "$2${3:+ $3}" >>"$FAKE_PG/calls"
         if [ -e "$FAKE_PG/down" ]; then echo "worktree-db: cannot connect to Postgres" >&2; exit 3; fi
+        if [ -e "$FAKE_PG/fail-$2-$3" ]; then echo "worktree-db: $2 $3: permission denied" >&2; exit 1; fi
         case "$2" in
           list)
             [ ! -e "$FAKE_PG/term-on-list" ] || kill -TERM "$(cat "$FAKE_PG/pid")"
@@ -83,6 +84,19 @@ class WorktreeScriptTest extends TestCase
         $this->assertDirectoryExists("{$this->repo}/.worktrees/a");
         $this->assertSame($this->expectedEnv('pixelforge_a'), $this->env('a'));
         $this->assertSame(['pixelforge', 'pixelforge_testing'], $this->databases());
+    }
+
+    public function test_a_postgres_error_that_is_not_a_connect_fails_and_removes_what_it_made(): void
+    {
+        touch("{$this->pg}/fail-create-pixelforge_a_test");
+
+        $process = $this->worktree('a');
+
+        $this->assertSame(1, $process->getExitCode(), $process->getErrorOutput());
+        $this->assertStringContainsString('could not create database pixelforge_a_test', $process->getErrorOutput());
+        $this->assertSame(['pixelforge', 'pixelforge_testing'], $this->databases());
+        $this->assertDirectoryDoesNotExist("{$this->repo}/.worktrees/a");
+        $this->assertSame('', $this->git('branch', '--list', 'wt-a')->getOutput());
     }
 
     public function test_a_second_run_changes_nothing(): void
@@ -218,6 +232,19 @@ class WorktreeScriptTest extends TestCase
         $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
         $this->assertStringContainsString('warning: databases pixelforge_a and pixelforge_a_test were not dropped', $process->getErrorOutput());
         $this->assertDirectoryDoesNotExist("{$this->repo}/.worktrees/a");
+    }
+
+    public function test_remove_keeps_the_worktree_on_a_postgres_error_that_is_not_a_connect(): void
+    {
+        $this->worktree('a');
+        touch("{$this->pg}/fail-drop-pixelforge_a");
+
+        $process = $this->runScript('scripts/worktree-remove.sh', ['NAME' => 'a']);
+
+        $this->assertSame(1, $process->getExitCode(), $process->getErrorOutput());
+        $this->assertStringContainsString('could not drop database pixelforge_a', $process->getErrorOutput());
+        $this->assertDirectoryExists("{$this->repo}/.worktrees/a");
+        $this->assertSame(['pixelforge', 'pixelforge_testing', 'pixelforge_a', 'pixelforge_a_test'], $this->databases());
     }
 
     public function test_remove_keeps_a_worktree_with_uncommitted_changes_and_its_databases(): void

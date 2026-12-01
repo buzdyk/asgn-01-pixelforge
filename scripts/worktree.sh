@@ -8,7 +8,7 @@
 # The databases are pixelforge_<n> and pixelforge_<n>_test (see worktree_db in worktree-lib.sh),
 # written to the worktree's .env as DB_DATABASE and DB_TEST_DATABASE. Postgres is reached through
 # PHP PDO with DB_HOST, DB_PORT, DB_USERNAME and DB_PASSWORD; when it is unreachable, the script
-# warns and goes on. It also drops each pixelforge_* database that no worktree in .worktrees/ claims
+# warns and goes on, and on any other error of Postgres it fails. It also drops each pixelforge_* database that no worktree in .worktrees/ claims
 # (the sweep). A NAME may hold a /; one that nests in or around another worktree is refused.
 set -eu
 
@@ -111,10 +111,16 @@ set_env "$dir/.env" DB_TEST_DATABASE "$db_test"
 
 reachable=1
 for name in "$db" "$db_test"; do
-  if ! state=$(worktree_pg create "$name"); then
+  status=0
+  state=$(worktree_pg create "$name") || status=$?
+  if [ "$status" -eq 3 ]; then
     reachable=
     echo "worktree: warning: databases $db and $db_test were not created; create them when Postgres is up" >&2
     break
+  fi
+  if [ "$status" -ne 0 ]; then
+    echo "worktree: could not create database $name" >&2
+    exit 1
   fi
   [ "$state" != created ] || made_dbs="$made_dbs $name"
 done
