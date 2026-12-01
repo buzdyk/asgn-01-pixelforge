@@ -311,8 +311,28 @@ it('counts each kind of failed fetch as a failed fetch', function (Closure $fake
         return $pricing;
     }))),
     'no API key' => fn () => config(['services.pixelforge.api_key' => null]),
-    'the fake driver, not bound yet' => fn () => config(['services.pixelforge.driver' => 'fake']),
+    'the fake driver with no webhook secret' => fn () => config([
+        'services.pixelforge.driver' => 'fake',
+        'services.pixelforge.webhook_secret' => null,
+    ]),
 ]);
+
+it('fetches the price list of the fake driver with no HTTP call', function () {
+    $log = Log::spy();
+    config([
+        'services.pixelforge.driver' => 'fake',
+        'services.pixelforge.webhook_secret' => 'whsec_pricing_catalog_test',
+    ]);
+    Http::fake();
+
+    $priceList = catalog()->current();
+
+    expect($priceList->source)->toBe(PriceSource::Fresh)
+        ->and($priceList->fetchedAt?->toIso8601String())->toBe('2026-12-01T09:00:00+00:00')
+        ->and(priceListValues($priceList))->toBe(fixtureValues());
+    Http::assertNothingSent();
+    $log->shouldNotHaveReceived('warning');
+});
 
 it('refuses an invalid response and keeps the last good copy', function (Closure $change) {
     $log = Log::spy();
