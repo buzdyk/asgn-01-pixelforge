@@ -164,6 +164,34 @@ class WorktreeScriptTest extends TestCase
         $this->assertSame(['pixelforge', 'pixelforge_testing', 'pixelforge_feat', 'pixelforge_feat_test', 'pixelforge_fix_a', 'pixelforge_fix_a_test'], $this->databases());
     }
 
+    public function test_it_refuses_a_name_that_is_not_a_plain_relative_path(): void
+    {
+        foreach (['x/', 'a//b', '../out', './a', 'a/.', '/abs'] as $name) {
+            $process = $this->worktree($name);
+
+            $this->assertSame(1, $process->getExitCode(), $name);
+            $this->assertStringContainsString("NAME={$name} is not a plain relative path", $process->getErrorOutput());
+            $this->assertSame(['pixelforge', 'pixelforge_testing'], $this->databases(), $name);
+        }
+        $this->assertDirectoryDoesNotExist("{$this->repo}/.worktrees");
+        $this->assertDirectoryDoesNotExist("{$this->tmp}/out");
+        $this->assertStringNotContainsString('wt-', $this->git('branch', '--list')->getOutput());
+    }
+
+    public function test_remove_refuses_a_name_that_is_not_a_plain_relative_path(): void
+    {
+        $this->worktree('x');
+
+        foreach (['x/', 'a//b', '../repo/.worktrees/x', './x'] as $name) {
+            $process = $this->runScript('scripts/worktree-remove.sh', ['NAME' => $name]);
+
+            $this->assertSame(1, $process->getExitCode(), $name);
+            $this->assertStringContainsString("NAME={$name} is not a plain relative path", $process->getErrorOutput());
+        }
+        $this->assertSame(['pixelforge', 'pixelforge_testing', 'pixelforge_x', 'pixelforge_x_test'], $this->databases());
+        $this->assertDirectoryExists("{$this->repo}/.worktrees/x");
+    }
+
     public function test_sigterm_after_the_databases_drops_those_it_created(): void
     {
         $this->setDatabases(['pixelforge', 'pixelforge_testing', 'pixelforge_t_test']);

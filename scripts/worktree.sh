@@ -9,12 +9,14 @@
 # written to the worktree's .env as DB_DATABASE and DB_TEST_DATABASE. Postgres is reached through
 # PHP PDO with DB_HOST, DB_PORT, DB_USERNAME and DB_PASSWORD; when it is unreachable, the script
 # warns and goes on, and on any other error of Postgres it fails. It also drops each pixelforge_* database that no worktree in .worktrees/ claims
-# (the sweep). A NAME may hold a /; one that nests in or around another worktree is refused.
+# (the sweep). A NAME may hold a /; one that is not a plain relative path (a leading or trailing /,
+# an empty, . or .. part), or that nests in or around another worktree, is refused.
 set -eu
 
 : "${NAME:?NAME is required}" "${BRANCH:?BRANCH is required}" "${BASE:?BASE is required}"
 
 . "$(dirname "$0")/worktree-lib.sh"
+worktree_check_name "$NAME" worktree
 
 # The primary checkout, from any worktree of the repo.
 root=$(cd "$(git rev-parse --path-format=absolute --git-common-dir)/.." && pwd -P)

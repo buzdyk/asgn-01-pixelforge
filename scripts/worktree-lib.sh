@@ -15,6 +15,18 @@ worktree_db() {
   echo "pixelforge_$n"
 }
 
+# Exits 1 when the NAME $1 is not a plain relative path: one that starts or ends with /, or holds
+# an empty, . or .. part. $2 is the script name for the message. The sweep names a worktree by the
+# path that git stores, so only a plain NAME gives the same databases.
+worktree_check_name() {
+  case "/$1/" in
+    *//* | */./* | */../*)
+      echo "$2: NAME=$1 is not a plain relative path" >&2
+      exit 1
+      ;;
+  esac
+}
+
 # Prints the name of each worktree of the repo $1 that git lists under $1/.worktrees/, one a line:
 # its path under .worktrees/, which may hold a /. Skips a worktree whose directory is gone.
 worktree_names() {

@@ -28,6 +28,6 @@ Keep screenshots out of git.
 
 ## Worktrees
 
-`make worktree NAME=<name> BRANCH=<branch> BASE=<base>` creates `.worktrees/<name>` on `<branch>`, off `<base>`.
+`make worktree NAME=<name> BRANCH=<branch> BASE=<base>` creates `.worktrees/<name>` on `<branch>`, off `<base>`. `<name>` is a plain relative path: no leading or trailing `/`, no empty, `.` or `..` part.
 Set `WORKTREE_SKIP_FETCH=1` to skip the fetch.
 Each worktree has its own `pixelforge_<name>` and `pixelforge_<name>_test` databases; `make worktree-remove NAME=<name>` drops them and removes the worktree.
