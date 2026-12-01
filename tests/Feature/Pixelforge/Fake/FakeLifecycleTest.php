@@ -255,7 +255,7 @@ it('does nothing for an unknown generation', function () {
     Queue::assertNothingPushed();
 });
 
-it('dispatches the end before it sends generation.processing, so a send that throws leaves no row stuck', function () {
+it('dispatches the end even when the send of generation.processing throws, so no row is stuck', function () {
     $this->app->instance(FakeWebhookSender::class, new FakeWebhookSender(new class implements Kernel
     {
         public function bootstrap(): void {}
@@ -281,6 +281,19 @@ it('dispatches the end before it sends generation.processing, so a send that thr
 
     expect($generation->refresh()->status)->toBe(GenerationStatus::Processing)
         ->and(delayAfterCreate(pushedJob($generation->id, GenerationStatus::Succeeded), $generation))->toBeBetween(5, 10);
+});
+
+it('delivers generation.processing before the end on the sync queue, then resends it for [reorder]', function () {
+    config(['queue.default' => 'sync']);
+    Queue::fakeExcept([AdvanceFakeGeneration::class]);
+    $deliveries = WebhookDeliveries::record();
+
+    $generation = createFake('A lighthouse [succeed] [reorder]');
+
+    expect($generation->refresh()->status)->toBe(GenerationStatus::Succeeded)
+        ->and($deliveries->types())->toBe(['generation.processing', 'generation.succeeded', 'generation.processing'])
+        ->and($deliveries->all[2]['body'])->toBe($deliveries->all[0]['body'])
+        ->and(array_column($deliveries->all, 'status'))->toBe([200, 200, 200]);
 });
 
 it('logs a non-2xx answer with the event id, type and status, and does not retry', function () {

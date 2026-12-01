@@ -52,11 +52,16 @@ final class AdvanceFakeGeneration implements ShouldQueue
             return;
         }
 
-        // The end is dispatched before the send: a send that throws must not leave the row
-        // processing, where a retry of this job does nothing and the row holds a concurrency slot.
+        // The end is dispatched after the send, so it cannot run first on a sync queue or a second
+        // worker (only [reorder] reorders events), and in a finally: a send that throws must not
+        // leave the row processing, where a retry of this job does nothing and the row holds a
+        // concurrency slot.
         if ($this->target === GenerationStatus::Processing) {
-            $this->dispatchEnd($generation);
-            $sender->send($generation, FakeWebhookSender::PROCESSING);
+            try {
+                $sender->send($generation, FakeWebhookSender::PROCESSING);
+            } finally {
+                $this->dispatchEnd($generation);
+            }
 
             return;
         }
