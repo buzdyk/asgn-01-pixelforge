@@ -28,7 +28,7 @@ Rejected options:
 - A job that calls Pixelforge and can meet a full slot limit uses this wait, not the retry policy, for that case.
 - The local gate trusts our status columns. A row that stays `queued` or `processing` after its end at Pixelforge (a lost webhook) holds a local slot until the reconcile of ASGN-24 moves it.
 - A waiting row whose job died holds its place ahead of later rows until its time limit ends, so it can delay them by up to `max_seconds`.
-- Each waiting row reads the count of in-flight rows each 5 to 10 seconds. The `(status, updated_at)` index of `generations` serves the count.
+- Each waiting row reads the count of in-flight rows and of the waits ahead each 5 to 10 seconds. The `status` prefix of the `(status, updated_at)` index of `generations` serves both counts.
 - A resend of a `pending` row (ASGN-24) starts a fresh job with no error attempts, and the wait start of the row stays.
 - A change of a default is a change of this ADR.
 
