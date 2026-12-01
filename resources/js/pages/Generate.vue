@@ -81,9 +81,19 @@ function submit(): void {
         return;
     }
 
+    let failed = false;
+
     form.submit(store(), {
-        // Move focus to the first error, so a screen reader reads it.
-        onError: async () => {
+        onError: () => {
+            failed = true;
+        },
+        // Move focus to the first error, so a screen reader reads it. Not in onError: the add
+        // button, a focus target, stays disabled until the request finishes.
+        onFinish: async () => {
+            if (!failed) {
+                return;
+            }
+
             await nextTick();
             firstInvalidField()?.focus();
         },
@@ -118,6 +128,7 @@ function submit(): void {
                 v-model="form.reference_images"
                 :error="form.errors.reference_images"
                 :row-errors="rowErrors"
+                :processing="form.processing"
                 @removed="shiftErrors"
             />
 

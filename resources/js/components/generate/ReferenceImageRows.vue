@@ -12,6 +12,8 @@ defineProps<{
     error?: string;
     /** The error of each row by its index (reference_images.N). */
     rowErrors: (string | undefined)[];
+    /** A submit is in flight: a removal now would shift the rows under the errors of the response. */
+    processing?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -95,6 +97,7 @@ function update(index: number, value: string | number): void {
                         type="button"
                         variant="ghost"
                         size="icon"
+                        :disabled="processing"
                         :aria-label="`Remove reference image ${row.index + 1}`"
                         @click="remove(row.index)"
                     >
@@ -117,7 +120,7 @@ function update(index: number, value: string | number): void {
                 type="button"
                 aria-describedby="reference-images-error"
                 variant="outline"
-                :disabled="urls.length >= REFERENCE_IMAGES_MAX"
+                :disabled="processing || urls.length >= REFERENCE_IMAGES_MAX"
                 @click="add"
             >
                 <Plus />
