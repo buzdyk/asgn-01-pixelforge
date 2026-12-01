@@ -34,7 +34,7 @@ Rejected options:
 
 ## Consequences
 
-- An estimate can use prices up to one hour old, or older when Pixelforge is down. It is an estimate only, so this is acceptable. The `source` lets the screen say so (ASGN-27).
+- An estimate that the app stores can use prices up to one hour old, or older when Pixelforge is down. A shown estimate (`cached()`) can be older still, or the bundled copy, until a caller of `current()` fetches. It is an estimate only, so this is acceptable. The `source` lets the screen say so: the Generate form (ASGN-27) and the cost of "Try again" (ASGN-74).
 - When Pixelforge publishes new prices, `resources/pixelforge/pricing-fallback.json` must change with them. Until then, a fresh deploy with Pixelforge down estimates with the old values.
 - A price change that breaks the rules above is refused, and the app goes on with the last good copy. The warning in the log shows it.
 - A variance with more than 4 decimal places needs a new ADR.
