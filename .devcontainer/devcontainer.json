@@ -30,7 +30,6 @@
     "VITE_HOST": "0.0.0.0"
   },
 
-  // See post-create.sh.
   "postCreateCommand": "bash .devcontainer/post-create.sh",
 
   // Optional machine-local start hook (gitignored).
