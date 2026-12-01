@@ -1,4 +1,4 @@
-# 0003. The display format of money
+# 0004. The display format of money
 
 Status: accepted
 Date: 2026-12-01

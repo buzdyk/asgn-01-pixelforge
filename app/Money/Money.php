@@ -5,7 +5,7 @@ namespace App\Money;
 use JsonSerializable;
 
 /**
- * An amount of USD as an integer count of nanodollars (1e-9 USD). See ADR 0002 and ADR 0003.
+ * An amount of USD as an integer count of nanodollars (1e-9 USD). See ADR 0002 and ADR 0004.
  */
 final class Money implements JsonSerializable
 {
