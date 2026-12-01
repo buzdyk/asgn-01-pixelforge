@@ -63,7 +63,8 @@ return [
             'max_seconds' => (int) env('PIXELFORGE_SLOT_WAIT_MAX_SECONDS', 600),
         ],
         // The poll of stuck generations (ADR 0015). Seconds, except batch. A value below 1 is
-        // refused, and dead_pending_seconds must be more than retry.max_retry_after_seconds.
+        // refused, and dead_pending_seconds must be more than the larger of
+        // retry.max_retry_after_seconds and retry.cap_seconds.
         'poll' => [
             'stale_seconds' => (int) env('PIXELFORGE_POLL_STALE_SECONDS', 60),
             'dead_pending_seconds' => (int) env('PIXELFORGE_POLL_DEAD_PENDING_SECONDS', 660),

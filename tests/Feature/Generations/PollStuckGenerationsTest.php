@@ -294,12 +294,13 @@ test('dead_pending_seconds comes from the config', function () {
     Queue::fake();
     config([
         'services.pixelforge.retry.max_retry_after_seconds' => 100,
+        'services.pixelforge.retry.cap_seconds' => 100,
         'services.pixelforge.poll.dead_pending_seconds' => 120,
     ]);
     pollRow('pending', 100);
     $dead = pollRow('pending', 121);
 
-    runPoll();
+    expect(runPoll())->toBe(0);
 
     Queue::assertPushed(SubmitGeneration::class, 1);
     Queue::assertPushed(SubmitGeneration::class, fn (SubmitGeneration $job) => $job->generationId === $dead->id);
@@ -374,7 +375,7 @@ test('a poll and a late webhook charge the generation once and never move it bac
 
 test('a bad poll config is refused, and the run sends nothing', function (string $key, int $value) {
     Queue::fake();
-    config(["services.pixelforge.poll.{$key}" => $value]);
+    config(["services.pixelforge.{$key}" => $value]);
     pollRow('queued', 3600);
     pollRow('pending', 3600);
     fakeUnchangedPolls();
@@ -384,9 +385,11 @@ test('a bad poll config is refused, and the run sends nothing', function (string
     Http::assertNothingSent();
     Queue::assertNothingPushed();
 })->with([
-    'stale_seconds 0' => ['stale_seconds', 0],
-    'dead_pending_seconds -1' => ['dead_pending_seconds', -1],
-    'batch 0' => ['batch', 0],
-    'dead_pending_seconds at max_retry_after_seconds' => ['dead_pending_seconds', 600],
-    'dead_pending_seconds under max_retry_after_seconds' => ['dead_pending_seconds', 300],
+    'stale_seconds 0' => ['poll.stale_seconds', 0],
+    'dead_pending_seconds -1' => ['poll.dead_pending_seconds', -1],
+    'batch 0' => ['poll.batch', 0],
+    'dead_pending_seconds at max_retry_after_seconds' => ['poll.dead_pending_seconds', 600],
+    'dead_pending_seconds under max_retry_after_seconds' => ['poll.dead_pending_seconds', 300],
+    // The jitter of a release reaches cap_seconds, so 700 is over the default 660.
+    'dead_pending_seconds under cap_seconds' => ['retry.cap_seconds', 700],
 ]);
