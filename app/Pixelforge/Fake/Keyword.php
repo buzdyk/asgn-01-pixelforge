@@ -4,7 +4,7 @@ namespace App\Pixelforge\Fake;
 
 /**
  * A test keyword of a prompt, e.g. "[fail]" (https://pixelforge.promptedit.dev/docs#testing).
- * Reorder and Lost exist only in the fake (ADR 0009, ADR 0019).
+ * Reorder and Lost exist only in the fake (ADR 0009, ADR 0020).
  */
 enum Keyword: string
 {
