@@ -65,7 +65,7 @@ final class FakeWebhookSender
     {
         /** @var array{id: string, type: string} $event */
         $event = json_decode($body, true, flags: JSON_THROW_ON_ERROR);
-        $secret = config()->string('services.pixelforge.webhook_secret');
+        $secret = config('services.pixelforge.webhook_secret') ?? '';
         $t = now()->getTimestamp();
 
         $request = Request::create(route('webhooks.pixelforge'), 'POST', server: [

@@ -10,11 +10,14 @@ use App\Pixelforge\Fake\FakeWebhookSender;
 use App\Pixelforge\GenerationStatus;
 use App\Pixelforge\Webhooks\SignatureVerifier;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Lottery;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\Response;
 use Tests\Feature\Pixelforge\Fake\FakeRows;
 use Tests\Feature\Pixelforge\Fake\WebhookDeliveries;
 
@@ -250,6 +253,34 @@ it('does nothing for an unknown generation', function () {
 
     expect($deliveries->all)->toBe([]);
     Queue::assertNothingPushed();
+});
+
+it('dispatches the end before it sends generation.processing, so a send that throws leaves no row stuck', function () {
+    $this->app->instance(FakeWebhookSender::class, new FakeWebhookSender(new class implements Kernel
+    {
+        public function bootstrap(): void {}
+
+        public function handle($request): Response
+        {
+            throw $request->headers->get('Pixelforge-Event-Type') === 'generation.processing'
+                ? new RuntimeException('The delivery of generation.processing failed.')
+                : new LogicException('Only generation.processing is sent here.');
+        }
+
+        public function terminate($request, $response): void {}
+
+        public function getApplication(): Application
+        {
+            return app();
+        }
+    }));
+    $generation = createFake();
+
+    expect(fn () => runAtDelay(pushedJob($generation->id, GenerationStatus::Processing)))
+        ->toThrow(RuntimeException::class, 'The delivery of generation.processing failed.');
+
+    expect($generation->refresh()->status)->toBe(GenerationStatus::Processing)
+        ->and(delayAfterCreate(pushedJob($generation->id, GenerationStatus::Succeeded), $generation))->toBeBetween(5, 10);
 });
 
 it('logs a non-2xx answer with the event id, type and status, and does not retry', function () {
