@@ -483,6 +483,53 @@ test('the local gate counts queued and processing rows only, against the configu
     '1 of 1' => [1, 1, true],
 ]);
 
+test('a free slot goes to the oldest wait, not to a new submit', function () {
+    Queue::fake();
+    fillSlots(2);
+    $older = Generation::factory()->create(['waiting_since' => now()->subMinute()]);
+    $fresh = Generation::factory()->create();
+    fakeCreate($older);
+
+    $job = runSubmit($fresh);
+
+    Http::assertNothingSent();
+    expectSlotWait($job, $fresh, '2026-12-01 10:00:00', 0);
+
+    runSubmit($older);
+
+    Http::assertSentCount(1);
+    Http::assertSent(fn (Request $request) => $request->header('Idempotency-Key') === [$older->id]);
+    expect($older->fresh()?->status)->toBe(GenerationStatus::Queued);
+});
+
+test('the rows that wait ahead count against the limit', function (array $aheadOffsets, ?int $ownOffset, bool $waits) {
+    Queue::fake();
+    fillSlots(1);
+    foreach ($aheadOffsets as $offset) {
+        Generation::factory()->create(['waiting_since' => now()->subSeconds($offset)]);
+    }
+    $generation = Generation::factory()->create([
+        'waiting_since' => $ownOffset === null ? null : now()->subSeconds($ownOffset),
+    ]);
+    fakeCreate($generation);
+
+    runSubmit($generation);
+
+    if ($waits) {
+        Http::assertNothingSent();
+        Queue::assertPushed(SubmitGeneration::class, 1);
+    } else {
+        Http::assertSentCount(1);
+        Queue::assertNothingPushed();
+    }
+})->with([
+    'one wait ahead of a new row leaves a slot' => [[60], null, false],
+    'two waits ahead of a new row fill the slots' => [[60, 30], null, true],
+    'two waits ahead of a waiting row fill the slots' => [[60, 30], 10, true],
+    'later waits are behind the oldest row' => [[30, 10], 60, false],
+    'a wait past its time limit is not ahead' => [[600, 30], null, false],
+]);
+
 test('a 429 concurrency_limit_exceeded is a slot wait, with the delay from Retry-After', function (array $headers, int $min, int $max) {
     Queue::fake();
     $generation = Generation::factory()->create(['updated_at' => now()->subMinute()]);
