@@ -27,7 +27,7 @@ export type HistoryRow = {
     created_at: string;
 };
 
-/** A Laravel paginator of API resources. */
+/** A length-aware paginator of API resources, as the server sends it. */
 export type Paginated<T> = {
     data: T[];
     links: {

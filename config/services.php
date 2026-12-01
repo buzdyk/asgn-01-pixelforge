@@ -46,7 +46,8 @@ return [
         // Seconds that a fetched price list of GET /v1/pricing stays fresh (ADR 0006).
         'pricing_ttl' => 3600,
         'fake' => [
-            // A small share of creates answer 503 overloaded, as the real API does at random.
+            // A small share of creates answer 503 overloaded, and a small share of generations
+            // fail with internal_error, as the real API does at random.
             'random_failures' => (bool) env('PIXELFORGE_FAKE_RANDOM_FAILURES', false),
         ],
         // The retry of a failed call (ADR 0012). Seconds, except max_attempts.

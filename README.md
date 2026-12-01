@@ -1,4 +1,6 @@
-# PixelForge
+# PromptEdit
+
+Generate images, see the cost before you submit, and pay only for what succeeds.
 
 [![tests](https://github.com/buzdyk/asgn-01-pixelforge/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/buzdyk/asgn-01-pixelforge/actions/workflows/tests.yml?query=branch%3Amain)
 
@@ -58,6 +60,26 @@ inside the container only.
 
 Ports 8000 and 5173 must be free on the host, or `make shell` fails with "port is already
 allocated": stop the other devcontainer, app or dev server that uses them first.
+
+## The fake Pixelforge
+
+With `PIXELFORGE_DRIVER=fake` (the default), Pixelforge runs in the app (ADR 0009). The queue
+worker moves each generation to `processing` 1 to 3 s after the create, and to `succeeded` 5 to
+10 s after it. Each change sends a signed webhook through the real webhook route. A keyword
+anywhere in the prompt, in any case, triggers a behaviour:
+
+| Keyword        | Behaviour                                                                                 |
+| -------------- | ----------------------------------------------------------------------------------------- |
+| `[blocked]`    | The create answers 400 `content_policy_violation`.                                        |
+| `[overloaded]` | The create answers 503 `overloaded`.                                                      |
+| `[fail]`       | The generation ends `failed` with `generation_failed`.                                    |
+| `[succeed]`    | The generation never fails at random.                                                     |
+| `[slow]`       | The generation ends 60 to 90 s after the create.                                          |
+| `[duplicate]`  | Each webhook event is delivered twice.                                                    |
+| `[reorder]`    | Fake only: after `generation.succeeded`, the `generation.processing` event is sent again. |
+
+With `PIXELFORGE_FAKE_RANDOM_FAILURES=true`, about 1 create in 20 answers 503 `overloaded` and
+about 1 generation in 20 ends `failed` with `internal_error`.
 
 ## Email verification and password reset are off
 

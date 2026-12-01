@@ -2,9 +2,17 @@
 
 use App\Http\Controllers\GenerationController;
 use App\Http\Controllers\HistoryController;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
 
-Route::inertia('/', 'Welcome')->name('home');
+Route::get('/', function (Request $request) {
+    if ($request->user() !== null) {
+        return redirect()->route('generate');
+    }
+
+    return Inertia::render('Welcome');
+})->name('home');
 
 Route::middleware(['auth'])->group(function () {
     Route::inertia('generate', 'Generate')->name('generate');
