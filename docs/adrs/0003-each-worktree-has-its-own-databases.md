@@ -23,5 +23,6 @@ Rejected options:
 ## Consequences
 
 - A `pixelforge_*` database that is not `pixelforge` or `pixelforge_testing` belongs to a worktree. Do not create one by hand for other uses: the sweep drops it.
+- One Postgres service serves one clone of the repo. The sweep of a clone drops the `pixelforge_*` databases of each worktree that it does not have, so two clones on one service drop each other's worktree databases.
 - A worktree name whose databases would equal `pixelforge_testing` or those of another worktree is refused.
 - Code that needs the database name of a worktree calls `worktree_db`, or follows the rule above exactly.
