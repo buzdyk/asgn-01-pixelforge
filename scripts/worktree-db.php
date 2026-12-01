@@ -5,7 +5,32 @@
 //   php scripts/worktree-db.php create <name>  creates <name> unless it exists; prints "created" or "exists"
 //   php scripts/worktree-db.php drop <name>    drops <name> if it exists
 // Connects with DB_HOST, DB_PORT, DB_USERNAME and DB_PASSWORD from the environment.
-// Exits 3 when it cannot connect, 1 on any other error, with the reason on stderr.
+// Exits 3 when no server answered the connect (see worktree_db_unreachable), 1 on any other error,
+// a failed login too, with the reason on stderr.
+
+// Whether the message of a failed connect says that no server answered. pdo_pgsql reports SQLSTATE
+// 08006 for every connect failure, so only the libpq message tells the cases apart. A FATAL or a
+// fe_sendauth comes from a server that answered, and it wins over a Connection refused of another
+// address that libpq tried first. Since libpq 14 each message starts with "connection to server
+// at ... failed:", so it looks for a substring.
+function worktree_db_unreachable(string $message): bool
+{
+    if (str_contains($message, 'FATAL') || str_contains($message, 'fe_sendauth')) {
+        return false;
+    }
+    foreach (['Connection refused', 'could not translate host name', 'timeout expired', 'No such file or directory', 'Network is unreachable', 'No route to host'] as $sign) {
+        if (str_contains($message, $sign)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+// Stop here when another file requires this one for worktree_db_unreachable().
+if (get_included_files()[0] !== __FILE__) {
+    return;
+}
 
 $command = $argv[1] ?? '';
 $name = $argv[2] ?? null;
@@ -31,7 +56,7 @@ try {
     );
 } catch (PDOException $e) {
     fwrite(STDERR, "worktree-db: cannot connect to Postgres: {$e->getMessage()}\n");
-    exit(3);
+    exit(worktree_db_unreachable($e->getMessage()) ? 3 : 1);
 }
 
 try {

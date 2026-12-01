@@ -14,6 +14,7 @@ const props = defineProps<{
     status: string;
     waitingForSlot: boolean;
     stale: boolean;
+    failure?: { message: string; note: string } | null;
 }>();
 
 type Look = { label: string; icon: Component; class: string; spin?: boolean };
@@ -62,27 +63,39 @@ const look = computed(() =>
 </script>
 
 <template>
-    <span role="status" class="inline-flex flex-wrap items-center gap-1.5">
-        <span
-            :class="
-                cn(
-                    'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium whitespace-nowrap',
-                    look.class,
-                    stale && 'border-dashed opacity-70',
-                )
-            "
-            :data-stale="stale ? 'true' : undefined"
+    <!-- One region per row, always mounted: a screen reader announces a change to a region that
+         is already on the page, not a region that appears with its text. A poll that fails the
+         row changes the label and adds the reason here, in one step. -->
+    <div role="status" class="flex flex-col items-start gap-1.5">
+        <span class="inline-flex flex-wrap items-center gap-1.5">
+            <span
+                :class="
+                    cn(
+                        'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium whitespace-nowrap',
+                        look.class,
+                        stale && 'border-dashed opacity-70',
+                    )
+                "
+                :data-stale="stale ? 'true' : undefined"
+            >
+                <component
+                    :is="look.icon"
+                    class="size-3.5 shrink-0"
+                    :class="{ 'animate-spin': look.spin && !stale }"
+                    aria-hidden="true"
+                />
+                {{ look.label }}
+            </span>
+            <span v-if="stale" class="text-xs text-muted-foreground">
+                (not current)
+            </span>
+        </span>
+        <p
+            v-if="failure"
+            class="text-sm break-words text-red-900 dark:text-red-200"
         >
-            <component
-                :is="look.icon"
-                class="size-3.5 shrink-0"
-                :class="{ 'animate-spin': look.spin && !stale }"
-                aria-hidden="true"
-            />
-            {{ look.label }}
-        </span>
-        <span v-if="stale" class="text-xs text-muted-foreground">
-            (not current)
-        </span>
-    </span>
+            {{ failure.message }}
+            <span class="text-muted-foreground">{{ failure.note }}</span>
+        </p>
+    </div>
 </template>
