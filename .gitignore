@@ -12,6 +12,9 @@
 # The output of the proof skill: .walkthrough/<branch>/output.md. vp check follows .gitignore.
 /.walkthrough/
 
+# The screenshots that a failed browser test saves (Pest browser plugin).
+/tests/Browser/Screenshots/
+
 # The sqlite file a test run with DB_CONNECTION=sqlite leaves at the root, named after DB_TEST_DATABASE (pixelforge_* by default).
 /pixelforge_*
 
