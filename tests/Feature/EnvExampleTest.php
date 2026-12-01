@@ -63,6 +63,12 @@ test('pixelforge config from env example', function () {
         'connect_timeout' => 5,
         'timeout' => 15,
         'pricing_ttl' => 3600,
+        'retry' => [
+            'max_attempts' => 5,
+            'base_seconds' => 5,
+            'cap_seconds' => 120,
+            'max_retry_after_seconds' => 600,
+        ],
     ]);
 });
 

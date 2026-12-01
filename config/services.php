@@ -45,6 +45,13 @@ return [
         'timeout' => 15,
         // Seconds that a fetched price list of GET /v1/pricing stays fresh (ADR 0006).
         'pricing_ttl' => 3600,
+        // The retry of a failed call (ADR 0012). Seconds, except max_attempts.
+        'retry' => [
+            'max_attempts' => (int) env('PIXELFORGE_RETRY_MAX_ATTEMPTS', 5),
+            'base_seconds' => (int) env('PIXELFORGE_RETRY_BASE_SECONDS', 5),
+            'cap_seconds' => (int) env('PIXELFORGE_RETRY_CAP_SECONDS', 120),
+            'max_retry_after_seconds' => (int) env('PIXELFORGE_RETRY_MAX_RETRY_AFTER_SECONDS', 600),
+        ],
     ],
 
 ];
