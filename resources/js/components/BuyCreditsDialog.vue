@@ -17,7 +17,7 @@ import type { CreditPack } from '@/types';
 
 defineProps<{
     packs: CreditPack[];
-    /** A full-width label at every size, for a "Not enough credits" note; the header keeps an icon below sm. */
+    /** The label shows at every size; without it, the label is an icon below sm. */
     inline?: boolean;
 }>();
 
@@ -67,7 +67,7 @@ function buy(key: string): void {
 <template>
     <Dialog :open="open" @update:open="onOpenChange">
         <DialogTrigger :as-child="true">
-            <!-- type="button": the Generate form holds one, and a click must not submit it. -->
+            <!-- type="button": inside a form, a click must not submit it. -->
             <Button
                 type="button"
                 variant="outline"

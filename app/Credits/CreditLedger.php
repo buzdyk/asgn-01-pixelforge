@@ -68,8 +68,8 @@ final class CreditLedger
     }
 
     /**
-     * The hold of the estimate_max of a new generation (ADR 0011). Only the submit calls it, in the
-     * transaction that saved the pending row, with the row of the user locked.
+     * The hold of the estimate_max of a new generation (ADR 0011). Call it in the transaction that
+     * saves the pending row, with the row of the user locked.
      */
     public function postHold(Generation $generation): CreditEntry
     {
@@ -95,8 +95,8 @@ final class CreditLedger
     }
 
     /**
-     * The release of the full amount of a hold. Only GenerationSync calls it, in the transaction of
-     * the terminal transition: a second release for the generation fails at the unique index.
+     * The release of the full amount of a hold. Call it in the transaction of the terminal
+     * transition: a second release for the generation fails at the unique index.
      */
     public function postRelease(CreditEntry $hold): CreditEntry
     {
