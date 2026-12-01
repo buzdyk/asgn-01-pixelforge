@@ -26,12 +26,24 @@ beforeEach(function () {
     ]);
 
     Http::preventStrayRequests();
-
-    $this->logged = [];
-    Event::listen(MessageLogged::class, function (MessageLogged $event) {
-        $this->logged[] = $event;
-    });
 });
+
+/**
+ * Collects each log line written after the call. The returned closure gives the lines so far.
+ *
+ * @return Closure(): list<MessageLogged>
+ */
+function collectLogs(): Closure
+{
+    $logged = [];
+    Event::listen(MessageLogged::class, function (MessageLogged $event) use (&$logged) {
+        $logged[] = $event;
+    });
+
+    return function () use (&$logged): array {
+        return $logged;
+    };
+}
 
 function pixelforge(): Pixelforge
 {
@@ -69,21 +81,20 @@ it('creates a generation with only the documented keys and the idempotency key',
             'metadata' => ['order_id' => '1042'],
         ]);
 
-    expect($generation)
-        ->id->toBe('gen_01JC2Z8Q4N6V0M3H7X5T9R2B1K')
-        ->status->toBe(GenerationStatus::Queued)
-        ->prompt->toBe('A lighthouse on a cliff at dawn, oil painting')
-        ->size->toBe(Size::Landscape)
-        ->quality->toBe(Quality::High)
-        ->referenceImages->toBe(['https://example.com/style.png'])
-        ->metadata->toBe(['order_id' => '1042'])
-        ->imageUrl->toBeNull()
-        ->imageUrlExpiresAt->toBeNull()
-        ->usage->toBeNull()
-        ->error->toBeNull()
-        ->startedAt->toBeNull()
-        ->completedAt->toBeNull()
-        ->replayed->toBeFalse()
+    expect($generation->id)->toBe('gen_01JC2Z8Q4N6V0M3H7X5T9R2B1K')
+        ->and($generation->status)->toBe(GenerationStatus::Queued)
+        ->and($generation->prompt)->toBe('A lighthouse on a cliff at dawn, oil painting')
+        ->and($generation->size)->toBe(Size::Landscape)
+        ->and($generation->quality)->toBe(Quality::High)
+        ->and($generation->referenceImages)->toBe(['https://example.com/style.png'])
+        ->and($generation->metadata)->toBe(['order_id' => '1042'])
+        ->and($generation->imageUrl)->toBeNull()
+        ->and($generation->imageUrlExpiresAt)->toBeNull()
+        ->and($generation->usage)->toBeNull()
+        ->and($generation->error)->toBeNull()
+        ->and($generation->startedAt)->toBeNull()
+        ->and($generation->completedAt)->toBeNull()
+        ->and($generation->replayed)->toBeFalse()
         ->and($generation->createdAt->toIso8601ZuluString())->toBe('2026-11-04T14:03:11Z');
 });
 
@@ -108,9 +119,8 @@ it('marks a replayed create and returns the generation as it is now', function (
 
     Http::assertSent(fn (Request $request) => sentWithKey($request, 'POST', PIXELFORGE_BASE.'/generations')
         && $request->header('Idempotency-Key') === ['key-1']);
-    expect($generation)
-        ->replayed->toBeTrue()
-        ->status->toBe(GenerationStatus::Succeeded);
+    expect($generation->replayed)->toBeTrue()
+        ->and($generation->status)->toBe(GenerationStatus::Succeeded);
 });
 
 it('gets a succeeded generation', function () {
@@ -120,12 +130,11 @@ it('gets a succeeded generation', function () {
 
     Http::assertSent(fn (Request $request) => sentWithKey($request, 'GET', PIXELFORGE_BASE.'/generations/gen_01JC2Z8Q4N6V0M3H7X5T9R2B1K')
         && ! $request->hasHeader('Idempotency-Key'));
-    expect($generation)
-        ->status->toBe(GenerationStatus::Succeeded)
-        ->imageUrl->toBe('https://pixelforge.promptedit.dev/images/gen_01JC2Z8Q4N6V0M3H7X5T9R2B1K.png?expires=1762351409&signature=…')
-        ->usage->toEqual(new GenerationUsage(12, 765, 6450, 3184, 10411))
-        ->error->toBeNull()
-        ->replayed->toBeFalse()
+    expect($generation->status)->toBe(GenerationStatus::Succeeded)
+        ->and($generation->imageUrl)->toBe('https://pixelforge.promptedit.dev/images/gen_01JC2Z8Q4N6V0M3H7X5T9R2B1K.png?expires=1762351409&signature=…')
+        ->and($generation->usage)->toEqual(new GenerationUsage(12, 765, 6450, 3184, 10411))
+        ->and($generation->error)->toBeNull()
+        ->and($generation->replayed)->toBeFalse()
         ->and($generation->imageUrlExpiresAt?->toIso8601ZuluString())->toBe('2026-11-05T14:03:29Z')
         ->and($generation->startedAt?->toIso8601ZuluString())->toBe('2026-11-04T14:03:13Z')
         ->and($generation->completedAt?->toIso8601ZuluString())->toBe('2026-11-04T14:03:29Z');
@@ -136,10 +145,9 @@ it('gets a failed generation with its error', function () {
 
     $generation = pixelforge()->getGeneration('gen_01JC2Z8Q4N6V0M3H7X5T9R2B1K');
 
-    expect($generation)
-        ->status->toBe(GenerationStatus::Failed)
-        ->usage->toBeNull()
-        ->error->toEqual(new GenerationError(
+    expect($generation->status)->toBe(GenerationStatus::Failed)
+        ->and($generation->usage)->toBeNull()
+        ->and($generation->error)->toEqual(new GenerationError(
             'internal_error',
             'Something went wrong on our side while generating. You were not charged; please retry.',
         ));
@@ -151,10 +159,9 @@ it('lists generations with only the given query parameters', function (array $ar
     $page = pixelforge()->listGenerations(...$arguments);
 
     Http::assertSent(fn (Request $request) => sentWithKey($request, 'GET', PIXELFORGE_BASE.'/generations'.$query));
-    expect($page)
-        ->hasMore->toBeTrue()
-        ->nextCursor->toBe('eyJjcmVhdGVkX2F0Ijoi')
-        ->data->toHaveCount(2)
+    expect($page->hasMore)->toBeTrue()
+        ->and($page->nextCursor)->toBe('eyJjcmVhdGVkX2F0Ijoi')
+        ->and($page->data)->toHaveCount(2)
         ->and($page->data[0]->status)->toBe(GenerationStatus::Succeeded)
         ->and($page->data[1]->status)->toBe(GenerationStatus::Queued);
 })->with([
@@ -178,10 +185,9 @@ it('gets the pricing', function () {
     $pricing = pixelforge()->getPricing();
 
     Http::assertSent(fn (Request $request) => sentWithKey($request, 'GET', PIXELFORGE_BASE.'/pricing'));
-    expect($pricing)
-        ->currency->toBe('usd')
-        ->unit->toBe('per_1m_tokens')
-        ->tokens->toBe(pixelforgeFixture('pricing')['tokens']);
+    expect($pricing->currency)->toBe('usd')
+        ->and($pricing->unit)->toBe('per_1m_tokens')
+        ->and($pricing->tokens)->toBe(pixelforgeFixture('pricing')['tokens']);
 });
 
 it('gets the usage of a UTC date range', function () {
@@ -194,20 +200,19 @@ it('gets the usage of a UTC date range', function () {
     );
 
     Http::assertSent(fn (Request $request) => sentWithKey($request, 'GET', PIXELFORGE_BASE.'/usage?start_date=2026-11-01&end_date=2026-11-03'));
+    $day = $report->days[0];
     expect($report->days)->toHaveCount(2)
-        ->and($report->days[0])
-        ->date->toEqual(CarbonImmutable::parse('2026-11-01', 'UTC'))
-        ->generations->toBe(3)
-        ->inputTextTokens->toBe(41)
-        ->inputImageTokens->toBe(0)
-        ->outputTokens->toBe(3300)
-        ->reasoningTokens->toBe(2950)
-        ->costUsd->toBe('0.169080000')
+        ->and($day->date)->toEqual(CarbonImmutable::parse('2026-11-01', 'UTC'))
+        ->and($day->generations)->toBe(3)
+        ->and($day->inputTextTokens)->toBe(41)
+        ->and($day->inputImageTokens)->toBe(0)
+        ->and($day->outputTokens)->toBe(3300)
+        ->and($day->reasoningTokens)->toBe(2950)
+        ->and($day->costUsd)->toBe('0.169080000')
         ->and($report->days[1]->costUsd)->toBe('0.000000000')
-        ->and($report->total)
-        ->date->toBeNull()
-        ->generations->toBe(3)
-        ->costUsd->toBe('0.169080000');
+        ->and($report->total->date)->toBeNull()
+        ->and($report->total->generations)->toBe(3)
+        ->and($report->total->costUsd)->toBe('0.169080000');
 });
 
 it('keeps each rate and cost as the exact string of the fixture, never a float', function () {
@@ -292,7 +297,10 @@ it('throws PixelforgeRequestFailed on a non-2xx answer with no error envelope', 
     Http::fake([PIXELFORGE_BASE.'/pricing' => Http::response('Bad Gateway', 502)]);
 
     expect(fn () => pixelforge()->getPricing())->toThrow(function (PixelforgeRequestFailed $e) {
-        expect($e)->status->toBe(502)->errorCode->toBeNull()->type->toBeNull()->errors->toBe([]);
+        expect($e->status)->toBe(502)
+            ->and($e->errorCode)->toBeNull()
+            ->and($e->type)->toBeNull()
+            ->and($e->errors)->toBe([]);
     });
 });
 
@@ -321,13 +329,15 @@ it('logs the rate limit headers once per response, without the key', function ()
         pixelforgeFixture('generation-succeeded'), 200, ['X-RateLimit-Limit' => '60', 'X-RateLimit-Remaining' => '57'],
     )]);
 
+    $logged = collectLogs();
+
     pixelforge()->getGeneration('gen_01JC2Z8Q4N6V0M3H7X5T9R2B1K');
 
-    expect($this->logged)->toHaveCount(1)
-        ->and($this->logged[0])
-        ->level->toBe('debug')
-        ->message->toBe('Pixelforge rate limit')
-        ->context->toBe([
+    $lines = $logged();
+    expect($lines)->toHaveCount(1)
+        ->and($lines[0]->level)->toBe('debug')
+        ->and($lines[0]->message)->toBe('Pixelforge rate limit')
+        ->and($lines[0]->context)->toBe([
             'method' => 'GET',
             'path' => '/generations/gen_01JC2Z8Q4N6V0M3H7X5T9R2B1K',
             'limit' => '60',
@@ -338,9 +348,11 @@ it('logs the rate limit headers once per response, without the key', function ()
 it('logs nothing for a response with no rate limit headers', function () {
     Http::fake([PIXELFORGE_BASE.'/pricing' => Http::response(pixelforgeFixture('pricing'))]);
 
+    $logged = collectLogs();
+
     pixelforge()->getPricing();
 
-    expect($this->logged)->toBe([]);
+    expect($logged())->toBe([]);
 });
 
 it('puts the API key in no log line and no exception message', function () {
@@ -351,6 +363,7 @@ it('puts the API key in no log line and no exception message', function () {
         PIXELFORGE_BASE.'/usage*' => Http::failedConnection(),
     ]);
 
+    $logged = collectLogs();
     $messages = [];
     foreach ([
         fn () => pixelforge()->createGeneration(new CreateGenerationParams('A lighthouse'), 'key-1'),
@@ -365,7 +378,7 @@ it('puts the API key in no log line and no exception message', function () {
     }
 
     expect($messages)->toHaveCount(3)
-        ->and($this->logged)->toHaveCount(2)
-        ->and(json_encode([$messages, array_map(fn (MessageLogged $log) => [$log->message, $log->context], $this->logged)]))
+        ->and($logged())->toHaveCount(2)
+        ->and(json_encode([$messages, array_map(fn (MessageLogged $log) => [$log->message, $log->context], $logged())]))
         ->not->toContain(PIXELFORGE_KEY);
 });
