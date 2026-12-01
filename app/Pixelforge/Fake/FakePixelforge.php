@@ -2,12 +2,14 @@
 
 namespace App\Pixelforge\Fake;
 
+use App\Enums\Pixelforge\Fake\Keyword;
+use App\Enums\Pixelforge\GenerationStatus;
+use App\Models\FakeGeneration;
 use App\Pixelforge\Data\CreateGenerationParams;
 use App\Pixelforge\Data\Generation;
 use App\Pixelforge\Data\GenerationPage;
 use App\Pixelforge\Data\Pricing;
 use App\Pixelforge\Data\UsageReport;
-use App\Pixelforge\GenerationStatus;
 use App\Pixelforge\Pixelforge;
 use App\Pricing\CostCalculator;
 use Carbon\CarbonImmutable;

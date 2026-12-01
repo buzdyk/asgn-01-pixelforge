@@ -4,9 +4,9 @@ namespace Tests\Feature\Pixelforge\Fake;
 
 use App\Enums\GenerationQuality;
 use App\Enums\GenerationSize;
-use App\Pixelforge\Fake\FakeGeneration;
+use App\Enums\Pixelforge\GenerationStatus;
+use App\Models\FakeGeneration;
 use App\Pixelforge\Fake\FakePixelforge;
-use App\Pixelforge\GenerationStatus;
 use App\Pricing\CostCalculator;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;

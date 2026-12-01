@@ -2,12 +2,12 @@
 
 use App\Enums\GenerationQuality;
 use App\Enums\GenerationSize;
+use App\Enums\Pixelforge\GenerationStatus;
+use App\Models\FakeGeneration;
 use App\Pixelforge\Data\CreateGenerationParams;
 use App\Pixelforge\Fake\AdvanceFakeGeneration;
-use App\Pixelforge\Fake\FakeGeneration;
 use App\Pixelforge\Fake\FakePixelforge;
 use App\Pixelforge\Fake\FakeWebhookSender;
-use App\Pixelforge\GenerationStatus;
 use App\Pixelforge\Webhooks\SignatureVerifier;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Foundation\Application;

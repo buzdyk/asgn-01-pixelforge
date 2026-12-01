@@ -2,10 +2,10 @@
 
 use App\Enums\GenerationQuality;
 use App\Enums\GenerationSize;
+use App\Enums\Pricing\PriceSource;
+use App\Enums\Pricing\TokenType;
 use App\Pricing\PriceList;
-use App\Pricing\PriceSource;
 use App\Pricing\PricingCatalog;
-use App\Pricing\TokenType;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\ResponseSequence;

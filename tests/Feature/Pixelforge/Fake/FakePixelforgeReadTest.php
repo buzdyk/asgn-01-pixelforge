@@ -1,11 +1,11 @@
 <?php
 
+use App\Enums\Pixelforge\GenerationStatus;
+use App\Models\FakeGeneration;
 use App\Pixelforge\Data\Generation;
 use App\Pixelforge\Data\GenerationPage;
 use App\Pixelforge\Data\Pricing;
 use App\Pixelforge\Data\UsageReport;
-use App\Pixelforge\Fake\FakeGeneration;
-use App\Pixelforge\GenerationStatus;
 use Carbon\CarbonImmutable;
 use Tests\Feature\Pixelforge\Fake\FakeRows;
 

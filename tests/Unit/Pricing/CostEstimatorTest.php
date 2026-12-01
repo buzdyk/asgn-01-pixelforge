@@ -2,14 +2,14 @@
 
 use App\Enums\GenerationQuality;
 use App\Enums\GenerationSize;
+use App\Enums\Pricing\PriceSource;
+use App\Enums\Pricing\TokenType;
 use App\Money\Money;
 use App\Pricing\CostCalculator;
 use App\Pricing\CostEstimator;
 use App\Pricing\Estimate;
 use App\Pricing\PriceList;
-use App\Pricing\PriceSource;
 use App\Pricing\TokenRange;
-use App\Pricing\TokenType;
 use Carbon\CarbonImmutable;
 
 // The price list is the bundled fallback unless a test says otherwise.

@@ -2,10 +2,10 @@
 
 namespace App\Providers;
 
+use App\Exceptions\Pixelforge\PixelforgeNotConfigured;
 use App\Pixelforge\Fake\FakePixelforge;
 use App\Pixelforge\HttpPixelforge;
 use App\Pixelforge\Pixelforge;
-use App\Pixelforge\PixelforgeNotConfigured;
 use App\Pixelforge\RetryPolicy;
 use App\Pricing\CostCalculator;
 use App\Pricing\PricingCatalog;

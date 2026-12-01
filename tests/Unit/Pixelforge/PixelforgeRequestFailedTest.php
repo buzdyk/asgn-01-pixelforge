@@ -1,8 +1,8 @@
 <?php
 
-use App\Pixelforge\Errors\ConcurrencyLimitExceeded;
-use App\Pixelforge\Errors\ValidationFailed;
-use App\Pixelforge\PixelforgeRequestFailed;
+use App\Exceptions\Pixelforge\Errors\ConcurrencyLimitExceeded;
+use App\Exceptions\Pixelforge\Errors\ValidationFailed;
+use App\Exceptions\Pixelforge\PixelforgeRequestFailed;
 use GuzzleHttp\Psr7\Response as Psr7Response;
 use Illuminate\Http\Client\Response;
 

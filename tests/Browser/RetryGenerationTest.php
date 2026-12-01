@@ -1,10 +1,10 @@
 <?php
 
+use App\Enums\Pricing\PriceSource;
 use App\Http\Controllers\HistoryController;
 use App\Models\Generation;
 use App\Models\User;
 use App\Pricing\CostEstimator;
-use App\Pricing\PriceSource;
 use App\Pricing\PricingCatalog;
 use Tests\Browser\HeldRequests;
 

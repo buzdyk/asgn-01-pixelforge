@@ -2,13 +2,13 @@
 
 use App\Enums\GenerationQuality;
 use App\Enums\GenerationSize;
+use App\Enums\Pricing\TokenType;
 use App\Models\Generation;
 use App\Models\User;
 use App\Money\Money;
 use App\Pricing\CostEstimator;
 use App\Pricing\Estimate;
 use App\Pricing\PricingCatalog;
-use App\Pricing\TokenType;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 

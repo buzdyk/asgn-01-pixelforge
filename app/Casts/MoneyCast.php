@@ -2,7 +2,7 @@
 
 namespace App\Casts;
 
-use App\Money\InvalidMoney;
+use App\Exceptions\Money\InvalidMoney;
 use App\Money\Money;
 use Illuminate\Contracts\Database\Eloquent\CastsAttributes;
 use Illuminate\Database\Eloquent\Model;

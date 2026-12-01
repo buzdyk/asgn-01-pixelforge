@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
 import { RotateCcw } from '@lucide/vue';
-import { retry } from '@/actions/App/Http/Controllers/GenerationController';
+import RetryGenerationController from '@/actions/App/Http/Controllers/RetryGenerationController';
 import { estimateExact, estimateText } from '@/components/history/estimate';
 import HistoryAmount from '@/components/history/HistoryAmount.vue';
 import type { HistoryRow } from '@/components/history/types';
@@ -21,7 +21,7 @@ function tryAgain(): void {
         return;
     }
 
-    form.submit(retry(props.generationId));
+    form.submit(RetryGenerationController(props.generationId));
 }
 </script>
 

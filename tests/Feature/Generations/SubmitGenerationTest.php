@@ -1,16 +1,16 @@
 <?php
 
 use App\Enums\GenerationStatus;
+use App\Exceptions\Pixelforge\PixelforgeNotConfigured;
+use App\Exceptions\Pixelforge\UnknownGeneration;
+use App\Exceptions\Pricing\InvalidRateException;
 use App\Jobs\SubmitGeneration;
 use App\Models\Charge;
 use App\Models\Generation;
 use App\Pixelforge\Data\Generation as Snapshot;
 use App\Pixelforge\FailureMessage;
 use App\Pixelforge\GenerationSync;
-use App\Pixelforge\PixelforgeNotConfigured;
 use App\Pixelforge\RetryPolicy;
-use App\Pixelforge\UnknownGeneration;
-use App\Pricing\InvalidRateException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Queue\Jobs\FakeJob;

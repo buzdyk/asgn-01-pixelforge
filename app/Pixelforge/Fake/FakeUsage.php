@@ -2,11 +2,12 @@
 
 namespace App\Pixelforge\Fake;
 
+use App\Enums\Pixelforge\GenerationStatus;
+use App\Enums\Pricing\TokenType;
+use App\Models\FakeGeneration;
 use App\Money\Money;
-use App\Pixelforge\GenerationStatus;
 use App\Pricing\CostCalculator;
 use App\Pricing\Rates;
-use App\Pricing\TokenType;
 use App\Pricing\Usage;
 use Carbon\CarbonImmutable;
 
