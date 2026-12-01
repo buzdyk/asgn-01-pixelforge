@@ -18,6 +18,8 @@ checks=(
     "pnpm typecheck"
     "pnpm test"
     "composer test"
+    "composer audit"
+    "pnpm audit --prod"
 )
 
 failed=()
