@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# The one list of CI checks. `composer ci:check` runs it locally and the CI workflow runs it, so
+# the two cannot drift. Each check runs even when an earlier one fails, so one run shows every
+# failure. Exits non-zero when any check fails.
+set -uo pipefail
+
+if [ "$#" -ne 0 ]; then
+    echo "usage: scripts/ci-check (no arguments)" >&2
+    exit 2
+fi
+
+cd "$(dirname "$0")/.."
+
+checks=(
+    "composer lint"
+    "composer analyse"
+    "pnpm lint"
+    "pnpm typecheck"
+    "composer test"
+)
+
+failed=()
+
+for check in "${checks[@]}"; do
+    echo
+    echo "==> $check"
+    # The words of a check are its command and arguments.
+    # shellcheck disable=SC2086
+    if ! $check; then
+        failed+=("$check")
+    fi
+done
+
+echo
+echo "ci:check summary"
+for check in "${checks[@]}"; do
+    status="passed"
+    for f in "${failed[@]+"${failed[@]}"}"; do
+        if [ "$f" = "$check" ]; then
+            status="FAILED"
+        fi
+    done
+    printf '  %-6s  %s\n' "$status" "$check"
+done
+
+if [ "${#failed[@]}" -ne 0 ]; then
+    echo
+    echo "${#failed[@]} of ${#checks[@]} checks failed:"
+    for f in "${failed[@]}"; do
+        echo "  - $f"
+    done
+    exit 1
+fi
+
+echo
+echo "All ${#checks[@]} checks passed."

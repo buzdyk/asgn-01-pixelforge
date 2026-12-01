@@ -89,23 +89,7 @@ jobs:
           php artisan key:generate
           pnpm build
 
-      # Each check runs even when an earlier check fails, so one run shows every failure.
-      - name: Pint
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: composer lint
-
-      - name: Larastan
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: composer analyse
-
-      - name: ESLint
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: pnpm lint
-
-      - name: vue-tsc
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: pnpm typecheck
-
-      - name: Pest
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: composer test
+      # scripts/ci-check is the one list of checks; it runs each check even when an earlier one
+      # fails, and its summary names each failed check.
+      - name: Checks
+        run: composer ci:check
