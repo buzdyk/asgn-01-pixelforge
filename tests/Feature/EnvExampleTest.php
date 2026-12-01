@@ -70,6 +70,10 @@ test('pixelforge config from env example', function () {
             'cap_seconds' => 120,
             'max_retry_after_seconds' => 600,
         ],
+        'slot_wait' => [
+            'limit' => 3,
+            'max_seconds' => 600,
+        ],
     ]);
 });
 

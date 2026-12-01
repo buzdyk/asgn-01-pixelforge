@@ -12,6 +12,7 @@ export type HistoryRow = {
         | 'failed'
         | 'rejected';
     is_terminal: boolean;
+    waiting_for_slot: boolean;
     image: { url: string | null; expired: boolean };
     estimate: {
         min: string;

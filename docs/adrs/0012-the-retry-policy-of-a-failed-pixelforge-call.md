@@ -3,6 +3,8 @@
 Status: accepted
 Date: 2026-12-01
 
+Note: [0014](0014-a-full-slot-limit-is-a-wait-with-its-own-budget.md) takes `concurrency_limit_exceeded` out of this policy: a full slot limit is a wait with its own budget and time limit.
+
 ## Context
 
 ADR [0008](0008-pixelforge-errors-retries-and-limits.md) says which errors are retryable, that a retry happens in the job with a `release()` delay, and that it honors `Retry-After` and has a cap. It leaves the numbers open. The [Pixelforge docs](https://pixelforge.promptedit.dev/docs) only say to honor `Retry-After` (in seconds), to back off further each time, and to stop after a few attempts. Each retry counts toward the 60 requests per minute of the account. A `Retry-After` of a few seconds, waited exactly each time, would retry fast and spend that budget.
@@ -37,7 +39,7 @@ Rejected options:
 ## Consequences
 
 - The submit job (ASGN-21) and each later job that calls Pixelforge use the bound `RetryPolicy` for its `release()` delay, not a fixed delay of its own. On `null`, the give-up rule of ADR 0008 applies.
-- The slot wait of `concurrency_limit_exceeded` goes through this policy until ASGN-22 gives it its own budget and time limit.
+- The slot wait of `concurrency_limit_exceeded` does not go through this policy ([0014](0014-a-full-slot-limit-is-a-wait-with-its-own-budget.md)).
 - A change of a default is a change of this ADR.
 
 ## Related

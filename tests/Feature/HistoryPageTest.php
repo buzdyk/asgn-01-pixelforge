@@ -120,7 +120,7 @@ test('a row has the fields of the contract', function () {
 
     $row = historyRow($this, $generation);
 
-    expect(array_keys($row))->toBe(['id', 'prompt', 'size', 'quality', 'status', 'is_terminal', 'image', 'estimate', 'charge', 'created_at'])
+    expect(array_keys($row))->toBe(['id', 'prompt', 'size', 'quality', 'status', 'is_terminal', 'waiting_for_slot', 'image', 'estimate', 'charge', 'created_at'])
         ->and($row['prompt'])->toBe($generation->prompt)
         ->and($row['size'])->toBe($generation->size->value)
         ->and($row['quality'])->toBe($generation->quality->value)
@@ -220,4 +220,29 @@ test('a partial reload of generations returns generations only', function () {
     $response->assertOk()->assertHeader('X-Inertia', 'true');
     expect(array_keys($response->json('props')))->toEqualCanonicalizing(['errors', 'generations'])
         ->and($response->json('props.generations.data'))->toHaveCount(1);
+});
+
+test('a pending row that waits for a free slot says so', function (string $state, bool $waiting, bool $expected) {
+    $generation = Generation::factory()->{$state}()->create(['waiting_since' => $waiting ? now()->subMinute() : null]);
+
+    expect(historyRow($this, $generation)['waiting_for_slot'])->toBe($expected);
+})->with([
+    'pending, waiting' => ['pending', true, true],
+    'pending, not waiting' => ['pending', false, false],
+    // The wait start stays as a record after the row moves on.
+    'queued after a wait' => ['queued', true, false],
+    'succeeded after a wait' => ['succeeded', true, false],
+    'rejected after a wait' => ['rejected', true, false],
+]);
+
+test('the History page gets the slot wait of a waiting row', function () {
+    $generation = Generation::factory()->create(['waiting_since' => now()->subMinute()]);
+
+    $this->actingAs($generation->user)
+        ->get(route('history'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('History')
+            ->where('generations.data.0.status', 'pending')
+            ->where('generations.data.0.waiting_for_slot', true));
 });
