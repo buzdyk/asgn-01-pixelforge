@@ -101,8 +101,9 @@ copy_repo() {
     fi
 }
 
+# The pnpm of the ci job (pnpm/action-setup in .github/workflows/tests.yml); keep the two equal.
 install_pnpm() {
-    prod npm install --global --prefix "$tmp/npm" --no-audit --no-fund pnpm@12 || return 1
+    prod npm install --global --prefix "$tmp/npm" --no-audit --no-fund pnpm@12.23.0 || return 1
     prod pnpm --version
 }
 
@@ -189,7 +190,7 @@ lists_poll() {
 
 step "a throwaway copy of the repo (git worktree)" copy_repo
 step "composer install --no-dev --optimize-autoloader" prod composer install --no-dev --optimize-autoloader --no-interaction --no-progress
-step "npm install --global pnpm@12" install_pnpm
+step "npm install --global pnpm@12.23.0" install_pnpm
 step "pnpm install --frozen-lockfile" prod pnpm install --frozen-lockfile
 step "pnpm run build (no database)" build_without_database
 step "no env() outside config/" no_env_outside_config
