@@ -101,8 +101,9 @@ it('says why Money refused a rate', function (mixed $rate, string $message) {
     expect(fn () => Rates::fromArray(docsRates(['input_text_tokens' => $rate])))
         ->toThrow(fn (InvalidRateException $e) => expect($e->getMessage())->toBe($message));
 })->with([
-    'malformed' => ['abc', 'The rate "input_text_tokens" of "abc" is refused: it is not a decimal string.'],
-    'int' => [5, 'The rate "input_text_tokens" of int is refused: it is not a decimal string.'],
+    'malformed' => ['abc', 'The rate "input_text_tokens" of "abc" is refused: it is not a decimal string with at most 9 decimal places.'],
+    'int' => [5, 'The rate "input_text_tokens" of int is refused: it is not a decimal string with at most 9 decimal places.'],
+    'too many decimal places' => ['5.0000000000', 'The rate "input_text_tokens" of "5.0000000000" is refused: it is not a decimal string with at most 9 decimal places.'],
     'past the range of Money' => ['99999999999.00', 'The rate "input_text_tokens" of "99999999999.00" is refused: it is past the range of Money.'],
 ]);
 

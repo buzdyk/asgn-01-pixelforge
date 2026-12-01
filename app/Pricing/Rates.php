@@ -50,7 +50,7 @@ final class Rates
         try {
             $perMillion = Money::parse($value)->nanos();
         } catch (InvalidMoney $e) {
-            throw InvalidRateException::invalid($type, $value, 'it is not a decimal string', $e);
+            throw InvalidRateException::invalid($type, $value, 'it is not a decimal string with at most 9 decimal places', $e);
         } catch (MoneyOverflow $e) {
             throw InvalidRateException::invalid($type, $value, 'it is past the range of Money', $e);
         }
