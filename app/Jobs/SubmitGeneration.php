@@ -30,6 +30,11 @@ use UnexpectedValueException;
  * proves Pixelforge created nothing (ADR 0008): after an unknown outcome it stays pending, for a
  * resend with the same key.
  *
+ * The row records each create in flight: create_sent_at is set before the call and cleared after
+ * its answer. A job that finds it set knows that a worker died during an earlier create, which is
+ * an unknown outcome (ADR 0008): the answer to the retry may be a 401, a 429 or a 503 checked
+ * before the replay, so it proves nothing.
+ *
  * A full slot limit of the account is a wait, not an error (ADR 0014): our own in-flight rows and
  * the waits ahead of this one at the limit (the local gate), or a 429 concurrency_limit_exceeded.
  * The row stays pending, and a fresh job with the error attempts so far tries again, so a slot
@@ -76,6 +81,11 @@ final class SubmitGeneration implements ShouldQueue
             return;
         }
 
+        if ($generation->create_sent_at !== null) {
+            // An earlier create got no recorded answer: it may have created the generation.
+            self::recordAnswer($generation, outcomeUnknown: true);
+        }
+
         $params = new CreateGenerationParams(
             prompt: $generation->prompt,
             size: $generation->size,
@@ -90,21 +100,23 @@ final class SubmitGeneration implements ShouldQueue
             return;
         }
 
+        $generation->create_sent_at = now();
+        $generation->save();
+
         try {
             $snapshot = $pixelforge->createGeneration($params, $generation->id);
         } catch (UnexpectedValueException $e) {
             // A 2xx that does not map: Pixelforge created the generation.
-            self::markOutcomeUnknown($generation);
+            self::recordAnswer($generation, outcomeUnknown: true);
 
             throw $e;
         } catch (ConcurrencyLimitExceeded $e) {
+            self::recordAnswer($generation, outcomeUnknown: false);
             $this->waitForSlot($generation, $sync, $e->retryAfter);
 
             return;
         } catch (PixelforgeException $e) {
-            if (self::outcomeUnknown($e)) {
-                self::markOutcomeUnknown($generation);
-            }
+            self::recordAnswer($generation, self::outcomeUnknown($e));
 
             $delay = $policy->delay($e, $this->priorErrorAttempts + $this->attempts());
 
@@ -124,10 +136,13 @@ final class SubmitGeneration implements ShouldQueue
         } catch (Throwable $e) {
             // A 2xx that the app cannot apply to the row (no known row, a refused rate, a deadlock):
             // Pixelforge created the generation.
-            self::markOutcomeUnknown($generation);
+            self::recordAnswer($generation, outcomeUnknown: true);
 
             throw $e;
         }
+
+        // Cleared only now: a worker that dies before the 2xx is applied leaves the marker set.
+        self::recordAnswer($generation, outcomeUnknown: false);
     }
 
     /**
@@ -251,14 +266,18 @@ final class SubmitGeneration implements ShouldQueue
     }
 
     /**
-     * Records the first create of the row that may have created the generation (ADR 0008).
+     * Clears the create in flight, and records the first create of the row that may have created
+     * the generation (ADR 0008), in one save, so no crash between the two loses the unknown outcome.
      */
-    private static function markOutcomeUnknown(Generation $generation): void
+    private static function recordAnswer(Generation $generation, bool $outcomeUnknown): void
     {
-        if ($generation->submit_outcome_unknown_at === null) {
-            $generation->submit_outcome_unknown_at = now();
-            $generation->save();
+        $generation->create_sent_at = null;
+
+        if ($outcomeUnknown) {
+            $generation->submit_outcome_unknown_at ??= now();
         }
+
+        $generation->save();
     }
 
     /**
