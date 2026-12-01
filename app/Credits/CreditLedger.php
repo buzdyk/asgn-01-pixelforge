@@ -24,9 +24,8 @@ final class CreditLedger
     }
 
     /**
-     * The balance that a page shows, read once per request and kept on it: the nav and each
-     * "Try again" of a History page share one query. Never for a write: the submit reads the
-     * balance with the row of the user locked.
+     * The balance that a page shows, read once per request and kept on it. Never for a write: the
+     * submit reads the balance with the row of the user locked.
      */
     public function shownBalance(Request $request, int $userId): Money
     {
@@ -41,10 +40,7 @@ final class CreditLedger
         return $balance;
     }
 
-    /**
-     * Whether a balance pays for work with this estimate max (ADR 0011): the one rule of the
-     * submit, of the affordable flag of the live estimate and of the flag of "Try again".
-     */
+    /** Whether a balance pays for work with this estimate max (ADR 0011). */
     public function covers(Money $balance, Money $estimateMax): bool
     {
         return $balance->compare($estimateMax) >= 0;

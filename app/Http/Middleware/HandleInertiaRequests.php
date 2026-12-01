@@ -46,8 +46,7 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $user,
                 // The display string of the balance (ADR 0004), never a number (ADR 0002). A closure,
-                // so a partial reload that leaves it out runs no query; the read is shared with the
-                // "Try again" flag of the rows.
+                // so a partial reload that leaves it out runs no query. One read per request (shownBalance).
                 'balance' => fn (): ?string => $user instanceof User ? app(CreditLedger::class)->shownBalance($request, $user->id)->format() : null,
             ],
             // A constant: no query.
