@@ -47,7 +47,7 @@ final class CostCalculator
      * Multiplies two counts of 0 or more. Checked before the operation: an int overflow in PHP
      * silently becomes a float.
      */
-    private static function multiply(int $a, int $b): int
+    public static function multiply(int $a, int $b): int
     {
         if ($b !== 0 && $a > intdiv(PHP_INT_MAX, $b)) {
             throw new OverflowException('The cost is past the range of Money.');
