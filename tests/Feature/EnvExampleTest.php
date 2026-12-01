@@ -75,6 +75,7 @@ test('pixelforge config from env example', function () {
             'max_seconds' => 600,
         ],
         'poll' => [
+            'every_seconds' => 60,
             'stale_seconds' => 60,
             'dead_pending_seconds' => 660,
             'batch' => 10,
