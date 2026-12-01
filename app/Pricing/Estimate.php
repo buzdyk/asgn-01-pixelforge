@@ -15,6 +15,9 @@ final readonly class Estimate
      * @param  Money  $userMax  what goes into generations.estimate_max, and the hold
      * @param  array<string, TokenRange>  $tokens  keyed by TokenType value
      * @param  PriceSource  $source  of the price list, so the screen can say "stale" or "fallback"
+     * @param  array<string, Money>  $userMinParts  the user amount of each token type at the min, keyed by
+     *                                              TokenType value in TokenType order; they add up to $userMin
+     * @param  array<string, Money>  $userMaxParts  the same at the max; they add up to $userMax
      */
     public function __construct(
         public Money $providerMin,
@@ -23,5 +26,7 @@ final readonly class Estimate
         public Money $userMax,
         public array $tokens,
         public PriceSource $source,
+        public array $userMinParts,
+        public array $userMaxParts,
     ) {}
 }

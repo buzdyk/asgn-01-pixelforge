@@ -2,6 +2,7 @@
 
 use App\Enums\GenerationQuality;
 use App\Enums\GenerationSize;
+use App\Money\Money;
 use App\Pricing\CostCalculator;
 use App\Pricing\CostEstimator;
 use App\Pricing\Estimate;
@@ -102,6 +103,61 @@ it('estimates each quality and size', function (GenerationQuality $quality, Gene
     'high 1024x1024' => [GenerationQuality::High, GenerationSize::Square, 4_300, [184_605_000, 272_145_000], [230_756_250, 340_181_250]],
     'high 1536x1024' => [GenerationQuality::High, GenerationSize::Landscape, 6_450, [270_605_000, 358_145_000], [338_256_250, 447_681_250]],
     'high 1024x1536' => [GenerationQuality::High, GenerationSize::Portrait, 6_450, [270_605_000, 358_145_000], [338_256_250, 447_681_250]],
+]);
+
+/**
+ * Each part as [min, max] in nanodollars, keyed by TokenType value.
+ *
+ * @return array<string, array{int, int}>
+ */
+function userParts(Estimate $estimate): array
+{
+    $parts = [];
+
+    foreach ($estimate->userMinParts as $type => $min) {
+        $parts[$type] = [$min->nanos(), $estimate->userMaxParts[$type]->nanos()];
+    }
+
+    return $parts;
+}
+
+function sumOf(Money ...$amounts): int
+{
+    return array_reduce($amounts, fn (Money $sum, Money $amount) => $sum->add($amount), Money::zero())->nanos();
+}
+
+// The rates of ADR 0002: text 5,000, image 10,000, output 40,000, reasoning 12,500 nanodollars
+// per token. Each part is the token count times the rate, times 5/4.
+it('estimates the user amount of each part, and the parts add up to the totals', function (string $prompt, GenerationSize $size, GenerationQuality $quality, int $referenceImageCount, array $parts, array $user) {
+    $estimate = estimateOf($prompt, $size, $quality, $referenceImageCount);
+
+    expect(array_keys($estimate->userMinParts))->toBe(array_column(TokenType::cases(), 'value'))
+        ->and(array_keys($estimate->userMaxParts))->toBe(array_column(TokenType::cases(), 'value'))
+        ->and(userParts($estimate))->toBe($parts)
+        ->and(sumOf(...array_values($estimate->userMinParts)))->toBe($estimate->userMin->nanos())
+        ->and(sumOf(...array_values($estimate->userMaxParts)))->toBe($estimate->userMax->nanos())
+        ->and([$estimate->userMin->nanos(), $estimate->userMax->nanos()])->toBe($user);
+
+    expectConsistent($estimate);
+})->with([
+    'the contract example' => [str_repeat('a', 100), GenerationSize::Square, GenerationQuality::Medium, 0, [
+        TokenType::InputText->value => [131_250, 181_250],
+        TokenType::InputImage->value => [0, 0],
+        TokenType::Output->value => [55_000_000, 55_000_000],
+        TokenType::Reasoning->value => [3_125_000, 31_250_000],
+    ], [58_256_250, 86_431_250]],
+    'high 1536x1024 with 4 refs' => [str_repeat('a', 100), GenerationSize::Landscape, GenerationQuality::High, 4, [
+        TokenType::InputText->value => [131_250, 181_250],
+        TokenType::InputImage->value => [38_250_000, 38_250_000],
+        TokenType::Output->value => [322_500_000, 322_500_000],
+        TokenType::Reasoning->value => [15_625_000, 125_000_000],
+    ], [376_506_250, 485_931_250]],
+    'low 1024x1024 with an empty prompt' => ['', GenerationSize::Square, GenerationQuality::Low, 0, [
+        TokenType::InputText->value => [0, 0],
+        TokenType::InputImage->value => [0, 0],
+        TokenType::Output->value => [14_000_000, 14_000_000],
+        TokenType::Reasoning->value => [0, 7_812_500],
+    ], [14_000_000, 21_812_500]],
 ]);
 
 it('estimates the text tokens from characters, not bytes', function (string $prompt, array $text) {
