@@ -32,9 +32,10 @@ export default defineConfig({
         }),
     ]),
     server: {
-        // Listen on all interfaces so the port published by the devcontainer
-        // reaches Vite; the browser loads assets from localhost.
-        host: '0.0.0.0',
+        // The devcontainer sets VITE_HOST=0.0.0.0 so its published port
+        // reaches Vite; elsewhere Vite stays on localhost. The browser loads
+        // assets from localhost either way.
+        host: process.env.VITE_HOST ?? 'localhost',
         port: 5173,
         strictPort: true,
         hmr: {
