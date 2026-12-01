@@ -40,7 +40,7 @@ function rowsJson(array $rows): string
 }
 
 beforeEach(function () {
-    // Now, not a fixed date: the browser keeps its real clock (ADR 0015).
+    // Now, not a fixed date: the browser keeps its real clock (ADR 0017).
     $this->freezeSecond();
 });
 
