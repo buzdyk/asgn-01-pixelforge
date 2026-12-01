@@ -3,7 +3,6 @@ import { Check, TriangleAlert } from '@lucide/vue';
 import type { UsageDay } from '@/components/admin/types';
 
 // The Pixelforge cell of a day: the state in words, then Pixelforge's figures.
-// While the comparison loads or after it failed, the cell says so.
 defineProps<{
     day: UsageDay | undefined;
     state: 'loading' | 'failed' | 'loaded';

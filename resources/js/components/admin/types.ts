@@ -33,12 +33,9 @@ export type ReportCharge = {
     profit: string;
 };
 
-/**
- * Our charges of one UTC day next to GET /v1/usage of Pixelforge (ASGN-40).
- * diff is ours minus theirs, signed.
- */
 export type UsageFigures = { generations: number; cost: string };
 
+/** Our charges of one UTC day next to Pixelforge's GET /v1/usage. diff is ours minus theirs, signed. */
 export type UsageDay = {
     date: string;
     matches: boolean;

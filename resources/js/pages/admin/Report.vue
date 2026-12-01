@@ -38,7 +38,6 @@ const error = computed(() =>
         : null,
 );
 
-// Reloads only the comparison: the rest of the report stays as it is.
 function retry(): void {
     router.reload({
         only: ['usageComparison'],
