@@ -14,6 +14,7 @@ use App\Pricing\PricingCatalog;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\Events\RetrievingKey;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
@@ -184,11 +185,11 @@ test('the detail page of the source can retry until it has its copy', function (
 
 /**
  * The cost of "Try again" on a retrySource row: the estimate of its copy at the current prices,
- * as the server formats it (ADR 0004).
+ * as the server formats it (ADR 0004), with the source of the prices that the page reads.
  *
- * @return array{min: string, max: string, min_exact: string, max_exact: string}
+ * @return array{min: string, max: string, min_exact: string, max_exact: string, source: string}
  */
-function retryCostNow(): array
+function retryCostNow(PriceSource $source = PriceSource::Fresh): array
 {
     $estimate = retrySourceEstimateNow();
 
@@ -197,6 +198,7 @@ function retryCostNow(): array
         'max' => $estimate->userMax->format(),
         'min_exact' => $estimate->userMin->formatFull(),
         'max_exact' => $estimate->userMax->formatFull(),
+        'source' => $source->value,
     ];
 }
 
@@ -232,7 +234,7 @@ test('History reads the price list once for all the rows that can retry, not onc
 test('History and the detail page make no Pixelforge call for the cost of Try again once the price list is past its TTL', function (bool $detail) {
     $user = User::factory()->create();
     $source = retrySource($user);
-    $cost = retryCostNow();
+    $cost = retryCostNow(PriceSource::Stale);
     $this->travel(config()->integer('services.pixelforge.pricing_ttl') + 1)->seconds();
 
     $failure = $detail
@@ -269,7 +271,7 @@ test('the History row and the detail page show the cost of Try again at the curr
 
     expect($row['failure']['retry_estimate'])->toBe($cost)
         ->and($detail['failure']['retry_estimate'])->toBe($cost)
-        ->and($cost)->not->toBe($row['estimate'])
+        ->and(Arr::except($cost, 'source'))->not->toBe($row['estimate'])
         ->and($row['estimate']['max_exact'])->toBe($old->userMax->formatFull());
 
     $this->actingAs($user)->post(route('generations.retry', $source))->assertRedirect(route('history'));

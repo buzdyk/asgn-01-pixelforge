@@ -177,8 +177,8 @@ test('the retry estimate is the estimate of the copy at the cached prices, not t
 
     $row = ($detail ? new GenerationDetailResource($source) : new HistoryRowResource($source))->toArray(Request::create('/'));
 
-    expect($row['failure']['retry_estimate'] ?? null)->toBe(resourceRange($new))
-        ->and($row['failure']['retry_estimate'] ?? null)->not->toBe($row['estimate'])
+    expect($row['failure']['retry_estimate'] ?? null)->toBe([...resourceRange($new), 'source' => 'fresh'])
+        ->and(Arr::except($row['failure']['retry_estimate'] ?? [], 'source'))->not->toBe($row['estimate'])
         ->and($row['estimate'])->toBe(resourceRange($old))
         ->and($new->userMax->nanos())->toBeGreaterThan($old->userMax->nanos());
     // The two fetches of the old and the new prices: the row makes none.
@@ -188,13 +188,13 @@ test('the retry estimate is the estimate of the copy at the cached prices, not t
     'detail page' => true,
 ]);
 
-test('the retry estimate of a row past the TTL uses the stale copy and fetches nothing', function (bool $detail) {
+test('the retry estimate of a row past the TTL uses the stale copy, says so, and fetches nothing', function (bool $detail) {
     [$source, $old] = sourceAtOldPrices($this);
     $source->loadExists('retry');
 
     $row = ($detail ? new GenerationDetailResource($source) : new HistoryRowResource($source))->toArray(Request::create('/'));
 
-    expect($row['failure']['retry_estimate'] ?? null)->toBe(resourceRange($old));
+    expect($row['failure']['retry_estimate'] ?? null)->toBe([...resourceRange($old), 'source' => 'stale']);
     // Only the fetch of the old prices in sourceAtOldPrices.
     Http::assertSentCount(1);
 })->with([

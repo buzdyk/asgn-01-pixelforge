@@ -45,7 +45,7 @@ function tryAgain(): void {
                     <Spinner v-if="form.processing" />
                     Try again
                 </Button>
-                <!-- The cost before the click (ui.md §1): an estimate at the current prices. -->
+                <!-- The cost before the click (ui.md §1): an estimate at the cached prices. -->
                 <dl v-if="failure.retry_estimate" data-test="retry-estimate">
                     <HistoryAmount
                         label="Estimate"
@@ -55,13 +55,23 @@ function tryAgain(): void {
                     />
                 </dl>
             </div>
-            <p
+            <div
                 v-if="failure.retry_estimate"
-                class="text-xs text-muted-foreground"
+                class="grid gap-1 text-xs text-muted-foreground"
             >
-                At current prices. The final price depends on how much the model
-                reasons. You pay the actual cost.
-            </p>
+                <!-- The same note as the estimate of the Generate form (EstimatePanel). -->
+                <p
+                    v-if="failure.retry_estimate.source !== 'fresh'"
+                    class="font-medium text-foreground"
+                    data-test="retry-estimate-out-of-date"
+                >
+                    Prices may be out of date.
+                </p>
+                <p>
+                    The final price depends on how much the model reasons. You
+                    pay the actual cost.
+                </p>
+            </div>
         </template>
     </div>
 </template>
