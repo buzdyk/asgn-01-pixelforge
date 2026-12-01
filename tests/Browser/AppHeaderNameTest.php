@@ -32,7 +32,7 @@ test('at 390 px the header shows the app name in full, and the badge keeps its l
         ->resize(390, 844)
         ->assertSeeIn('[data-slot=balance]', '-$0.0805')
         ->assertScript(appNameScript(), 'full')
-        ->assertScript("document.querySelector('[data-slot=balance]').textContent.trim().split(/\\s+/)", ['Balance', '-$0.0805'])
+        ->assertScript("document.querySelector('[data-slot=balance]').innerText.trim().split(/\\s+/)", ['Balance', '-$0.0805'])
         ->assertNoJavaScriptErrors();
 });
 
