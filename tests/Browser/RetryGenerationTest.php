@@ -173,7 +173,7 @@ test('Try again with too few credits is off and says why before the click, and a
 
     $page = visit(route('generations.show', $source));
 
-    // The refusal of the submit after a click is a feature test (Feature/Generations/RetryGenerationTest).
+    // The refusal of the submit after a click is a feature test (Feature/Generations/HoldAtSubmitTest).
     $page->assertSeeIn('[data-test=not-enough-credits][role=alert]', 'Not enough credits.')
         ->assertSeeIn('[data-test=available-balance]', '$0.00')
         ->assertDisabled('@retry-button');
