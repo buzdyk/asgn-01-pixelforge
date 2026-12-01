@@ -12,8 +12,14 @@ variables of the container environment and `DB_DATABASE` of `.env`; the tests us
 In a new worktree, run `composer run setup` first (it builds the frontend; the tests need
 `public/build/manifest.json` and the type check needs the generated Wayfinder routes).
 
-Each check runs one tool, only checks, and exits non-zero on any finding. CI runs each as its
-own step.
+Before each push, run `composer ci:check` and fix each failure, also in files the PR did not
+touch. A PR with red CI is not merged.
+
+`composer ci:check` runs `scripts/ci-check`, the one list of checks: the CI workflow runs the
+same command. It runs every check below even when one fails, then prints a summary that names
+each failed check, and exits non-zero when any check failed.
+
+Each check runs one tool, only checks, and exits non-zero on any finding.
 
 - `composer test`: Pest on the `pgsql` connection (`config:clear` first). A run on another
   driver fails `tests/Feature/TestDatabaseTest.php`.
