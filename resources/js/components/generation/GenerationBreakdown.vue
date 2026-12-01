@@ -28,7 +28,7 @@ const count = new Intl.NumberFormat();
         <table class="w-full text-sm">
             <caption class="pb-2 text-left text-xs text-muted-foreground">
                 What made up the charge: the tokens of each type times your
-                rate. Hover an amount for its exact value.
+                rate. Hover or focus an amount for its exact value.
             </caption>
             <thead>
                 <tr class="border-b text-left text-muted-foreground">
