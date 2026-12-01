@@ -6,12 +6,9 @@ use App\Enums\GenerationStatus;
 use App\Models\Generation;
 use App\Pixelforge\Data\CreateGenerationParams;
 use App\Pixelforge\Errors\ConcurrencyLimitExceeded;
-use App\Pixelforge\Errors\ContentPolicyViolation;
-use App\Pixelforge\Errors\DailyLimitExceeded;
 use App\Pixelforge\Errors\IdempotencyKeyReused;
 use App\Pixelforge\Errors\Overloaded;
-use App\Pixelforge\Errors\RateLimitExceeded;
-use App\Pixelforge\Errors\ValidationFailed;
+use App\Pixelforge\FailureMessage;
 use App\Pixelforge\GenerationSync;
 use App\Pixelforge\Pixelforge;
 use App\Pixelforge\PixelforgeException;
@@ -42,14 +39,6 @@ use UnexpectedValueException;
 final class SubmitGeneration implements ShouldQueue
 {
     use Queueable;
-
-    public const BUSY = 'The provider is busy. Try again in a minute.';
-
-    public const CONTENT_POLICY = "This prompt was blocked by the provider's content policy.";
-
-    public const DAILY_LIMIT = 'Daily limit reached. Try again after 00:00 UTC.';
-
-    public const GENERIC = 'Something went wrong on our side. You were not charged.';
 
     /** The error code of a row that waited too long for a free slot. */
     public const SLOT_WAIT_CODE = 'concurrency_limit_exceeded';
@@ -231,7 +220,7 @@ final class SubmitGeneration implements ShouldQueue
             return;
         }
 
-        $sync->reject($generation, self::BUSY, self::SLOT_WAIT_CODE);
+        $sync->reject($generation, FailureMessage::rejected(self::SLOT_WAIT_CODE), self::SLOT_WAIT_CODE);
     }
 
     /**
@@ -257,7 +246,8 @@ final class SubmitGeneration implements ShouldQueue
             ]);
         }
 
-        $sync->reject($generation, self::reason($e), $e->errorCode);
+        // The user reads the message of the code when the row is read; ours is stored as a record (ADR 0018).
+        $sync->reject($generation, FailureMessage::rejected($e->errorCode, $e->errorMessage), $e->errorCode);
     }
 
     /**
@@ -285,16 +275,5 @@ final class SubmitGeneration implements ShouldQueue
     private static function createdNothing(PixelforgeRequestFailed $e): bool
     {
         return $e instanceof Overloaded || ($e->status >= 400 && $e->status < 500);
-    }
-
-    private static function reason(PixelforgeRequestFailed $e): string
-    {
-        return match (true) {
-            $e instanceof ContentPolicyViolation => self::CONTENT_POLICY,
-            $e instanceof ValidationFailed => $e->errorMessage ?? self::GENERIC,
-            $e instanceof DailyLimitExceeded => self::DAILY_LIMIT,
-            $e instanceof RateLimitExceeded, $e instanceof Overloaded => self::BUSY,
-            default => self::GENERIC,
-        };
     }
 }

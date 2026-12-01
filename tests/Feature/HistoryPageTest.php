@@ -120,7 +120,7 @@ test('a row has the fields of the contract', function () {
 
     $row = historyRow($this, $generation);
 
-    expect(array_keys($row))->toBe(['id', 'prompt', 'size', 'quality', 'status', 'is_terminal', 'waiting_for_slot', 'image', 'estimate', 'charge', 'created_at'])
+    expect(array_keys($row))->toBe(['id', 'prompt', 'size', 'quality', 'status', 'is_terminal', 'waiting_for_slot', 'image', 'estimate', 'charge', 'failure', 'created_at'])
         ->and($row['prompt'])->toBe($generation->prompt)
         ->and($row['size'])->toBe($generation->size->value)
         ->and($row['quality'])->toBe($generation->quality->value)
