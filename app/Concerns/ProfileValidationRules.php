@@ -44,6 +44,8 @@ trait ProfileValidationRules
             'string',
             'email',
             'max:255',
+            // The reserved .invalid TLD (RFC 2606) holds the placeholders of deleted accounts.
+            'not_regex:/@(.+\.)?invalid$/i',
             $userId === null
                 ? Rule::unique(User::class)
                 : Rule::unique(User::class)->ignore($userId),
