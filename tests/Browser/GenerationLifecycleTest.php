@@ -37,9 +37,10 @@ function submitFromNewAccount(string $prompt): PendingAwaitablePage
 
 /**
  * Work the submit, then each move of the fake: to processing at most 3 s after the create, to the
- * end at most 10 s after it. History shows each status in turn.
+ * end at most 10 s after it. History shows each status in turn. $beforeEnd runs while the row is
+ * processing.
  */
-function runFakeLifecycle(TestCase $test, PendingAwaitablePage $page, string $end): void
+function runFakeLifecycle(TestCase $test, PendingAwaitablePage $page, string $end, ?Closure $beforeEnd = null): void
 {
     workQueueAt($test, now());
     $page->assertSeeIn('[role=status]', 'Queued');
@@ -48,6 +49,10 @@ function runFakeLifecycle(TestCase $test, PendingAwaitablePage $page, string $en
 
     workQueueAt($test, $createdAt->addSeconds(3));
     $page->assertSeeIn('[role=status]', 'Processing');
+
+    if ($beforeEnd !== null) {
+        $beforeEnd();
+    }
 
     workQueueAt($test, $createdAt->addSeconds(10));
     $page->assertSeeIn('[role=status]', $end);
@@ -86,21 +91,13 @@ test('a plain prompt shows queued, processing, then succeeded with the image and
 test('a [fail] prompt shows failed and no charge', function () {
     $page = submitFromNewAccount('[fail] A lighthouse on a cliff at dawn');
 
-    workQueueAt($this, now());
-    $page->assertSeeIn('[role=status]', 'Queued');
-
-    $createdAt = FakeGeneration::query()->sole()->created_at;
-
-    workQueueAt($this, $createdAt->addSeconds(3));
-    $page->assertSeeIn('[role=status]', 'Processing');
-
     // A screen reader announces a change to a region already on the page, not a new one: the poll
     // that fails the row must change the text of the region it had while processing.
-    $page->script("window.statusRegion = document.querySelector('li [role=status]')");
+    runFakeLifecycle($this, $page, 'Failed', function () use ($page) {
+        $page->script("window.statusRegion = document.querySelector('li [role=status]')");
+    });
 
-    workQueueAt($this, $createdAt->addSeconds(10));
-    $page->assertSeeIn('[role=status]', 'Failed')
-        ->assertScript('window.statusRegion.isConnected', true)
+    $page->assertScript('window.statusRegion.isConnected', true)
         ->assertScript("document.querySelector('li [role=status]') === window.statusRegion", true)
         ->assertScript("window.statusRegion.textContent.includes('Failed')", true)
         ->assertScript('window.statusRegion.textContent.includes('.json_encode(FailureMessage::GENERATION_FAILED).')', true)
