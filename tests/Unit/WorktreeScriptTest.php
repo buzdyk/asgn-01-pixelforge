@@ -233,18 +233,51 @@ class WorktreeScriptTest extends TestCase
         $this->assertSame(['pixelforge', 'pixelforge_testing', 'pixelforge_a', 'pixelforge_a_test'], $this->databases());
     }
 
-    private function worktree(string $name): Process
+    public function test_run_from_inside_a_worktree_it_works_on_the_primary_checkout(): void
+    {
+        $this->worktree('b');
+
+        $process = $this->worktree('c', "{$this->repo}/.worktrees/b/scripts");
+
+        $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        $this->assertStringContainsString("WORKTREE={$this->repo}/.worktrees/c\n", $process->getOutput());
+        $this->assertDirectoryExists("{$this->repo}/.worktrees/c");
+        $this->assertDirectoryDoesNotExist("{$this->repo}/.worktrees/b/.worktrees");
+        $this->assertSame(['pixelforge', 'pixelforge_testing', 'pixelforge_b', 'pixelforge_b_test', 'pixelforge_c', 'pixelforge_c_test'], $this->databases());
+    }
+
+    public function test_remove_run_from_inside_another_worktree_works_on_the_primary_checkout(): void
+    {
+        $this->worktree('b');
+        $this->worktree('c');
+        file_put_contents("{$this->repo}/.worktrees/b/new.txt", 'work');
+
+        $dirty = $this->runScript('scripts/worktree-remove.sh', ['NAME' => 'b'], "{$this->repo}/.worktrees/c");
+        unlink("{$this->repo}/.worktrees/b/new.txt");
+        $clean = $this->runScript('scripts/worktree-remove.sh', ['NAME' => 'b'], "{$this->repo}/.worktrees/c");
+
+        $this->assertSame(1, $dirty->getExitCode());
+        $this->assertStringContainsString("{$this->repo}/.worktrees/b has uncommitted changes", $dirty->getErrorOutput());
+        $this->assertSame(0, $clean->getExitCode(), $clean->getErrorOutput());
+        $this->assertDirectoryDoesNotExist("{$this->repo}/.worktrees/b");
+        $this->assertSame(['pixelforge', 'pixelforge_testing', 'pixelforge_c', 'pixelforge_c_test'], $this->databases());
+    }
+
+    private function worktree(string $name, ?string $cwd = null): Process
     {
         return $this->runScript('scripts/worktree.sh', [
             'NAME' => $name, 'BRANCH' => "wt-{$name}", 'BASE' => 'main', 'WORKTREE_SKIP_FETCH' => '1',
-        ]);
+        ], $cwd);
     }
 
-    /** @param array<string, string> $env */
-    private function runScript(string $script, array $env): Process
+    /**
+     * @param  array<string, string>  $env
+     * @param  string|null  $cwd  where it runs: the primary checkout by default
+     */
+    private function runScript(string $script, array $env, ?string $cwd = null): Process
     {
         // The fake php sends SIGTERM to the pid in $FAKE_PG/pid; exec keeps that pid for the script.
-        $process = new Process(['sh', '-c', 'echo $$ >"$FAKE_PG/pid"; exec sh "$0"', $script], $this->repo, [
+        $process = new Process(['sh', '-c', 'echo $$ >"$FAKE_PG/pid"; exec sh "$0"', "{$this->repo}/{$script}"], $cwd ?? $this->repo, [
             ...$env,
             'FAKE_PG' => $this->pg,
             'PATH' => "{$this->tmp}/bin:".getenv('PATH'),
