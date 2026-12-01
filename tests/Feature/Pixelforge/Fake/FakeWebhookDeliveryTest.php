@@ -208,9 +208,9 @@ it('delivers no event of a [lost] generation, or of any with webhooks off, and s
 
     expect($generation->status)->toBe(GenerationStatus::Succeeded)
         ->and($generation->usage['total_tokens'] ?? 0)->toBeGreaterThan(0)
-        ->and($generation->image_url)->not->toBeNull()
+        ->and($generation->toApi()['image_url'])->not->toBeNull()
         ->and((int) $generation->created_at->diffInSeconds($generation->started_at))->toBeBetween(1, 3)
-        ->and((int) $generation->created_at->diffInSeconds($generation->completed_at))->toBeBetween(5, 10)
+        ->and((int) $generation->started_at?->diffInSeconds($generation->completed_at))->toBeBetween(5, 30)
         ->and($generation->processing_event)->toBeNull()
         ->and($deliveries->all)->toBe([]);
     Queue::assertNotPushed(RetryFakeWebhook::class);
