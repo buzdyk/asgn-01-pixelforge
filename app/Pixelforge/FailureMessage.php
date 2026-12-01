@@ -6,7 +6,7 @@ use App\Enums\GenerationStatus;
 
 /**
  * The one message a user reads for a failed or rejected generation, chosen by its status and its
- * error_code when the row is read, never taken from the provider text (ADR 0017). error_message
+ * error_code when the row is read, never taken from the provider text (ADR 0018). error_message
  * stays a record for us; only the field error of a validation_failed rejection is shown.
  */
 final class FailureMessage
@@ -26,6 +26,9 @@ final class FailureMessage
     /** Each failed or rejected row cost nothing (ADR 0005). */
     public const NOTE = 'You were not charged.';
 
+    /** The generic text that the submit job stored before ADR 0018; an old row may still hold it. */
+    private const OLD_GENERIC = 'Something went wrong on our side. You were not charged.';
+
     /**
      * Null while the row is in flight or succeeded.
      */
@@ -41,7 +44,7 @@ final class FailureMessage
                 'content_policy_violation' => self::CONTENT_POLICY,
                 'rate_limit_exceeded', 'overloaded', 'concurrency_limit_exceeded' => self::BUSY,
                 'daily_limit_exceeded' => self::DAILY_LIMIT,
-                'validation_failed' => $errorMessage !== null && $errorMessage !== '' ? $errorMessage : self::GENERIC,
+                'validation_failed' => in_array($errorMessage, [null, '', self::OLD_GENERIC], true) ? self::GENERIC : $errorMessage,
                 default => self::GENERIC,
             },
             GenerationStatus::Pending, GenerationStatus::Queued, GenerationStatus::Processing, GenerationStatus::Succeeded => null,
@@ -49,7 +52,7 @@ final class FailureMessage
     }
 
     /**
-     * The message for a rejected row, for the submit job to store.
+     * The message of a rejected row.
      */
     public static function rejected(?string $errorCode, ?string $errorMessage = null): string
     {

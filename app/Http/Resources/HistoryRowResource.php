@@ -13,7 +13,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 /**
  * One row of the History page. The server decides all that the row shows: the money strings
  * (ADR 0004), the amount kind (ADR 0005), whether the status is terminal, whether the image
- * has expired, and the failure message of the error code (ADR 0017). Never the provider cost,
+ * has expired, and the failure message of the error code (ADR 0018). Never the provider cost,
  * the usage or the rates.
  *
  * @mixin Generation
@@ -87,9 +87,9 @@ class HistoryRowResource extends JsonResource
     }
 
     /**
-     * The message of the error code, never the provider text (ADR 0017), and the note that failed
-     * work cost nothing (ADR 0005). Null unless the row failed or was rejected. can_retry is true
-     * for an internal_error failure with no "Try again" copy yet: the query loads retry_exists.
+     * The message of the status and error code (ADR 0018), and the note that failed work cost
+     * nothing (ADR 0005). Null unless the row failed or was rejected. can_retry is true for an
+     * internal_error failure with no "Try again" copy yet: the query loads retry_exists.
      * retry_estimate is the cost of "Try again" before the click (ui.md §1): the estimate of the
      * copy at the cached price list, not the stored estimate of the row. It makes no Pixelforge
      * call, so the poll stays cheap (ADR 0010). Its source says when the prices may be out of date

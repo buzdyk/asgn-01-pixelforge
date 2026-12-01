@@ -8,7 +8,7 @@ use App\Models\Generation;
  */
 
 beforeEach(function () {
-    // Now, not a fixed date: the browser keeps its real clock (ADR 0016).
+    // Now, not a fixed date: the browser keeps its real clock (ADR 0017).
     $this->freezeSecond();
 });
 
@@ -22,20 +22,20 @@ test('the detail page of a pending row that waits for a slot shows the wait', fu
         ->assertNoJavaScriptErrors();
 });
 
-test('a failed row shows the message of its code and the note, on History and the detail page', function () {
+test('a failed row shows the message of its code and the note in a status region, on History and the detail page', function () {
     $generation = Generation::factory()->failed()->create();
 
     $this->actingAs($generation->user);
 
     visit(route('history'))
-        ->assertSee('Provider error. Retrying usually works.')
-        ->assertSee('You were not charged.')
+        ->assertSeeIn('[role=status]', 'Provider error. Retrying usually works.')
+        ->assertSeeIn('[role=status]', 'You were not charged.')
         ->assertDontSee('please retry')
         ->assertNoJavaScriptErrors();
 
     visit(route('generations.show', $generation))
-        ->assertSee('Provider error. Retrying usually works.')
-        ->assertSee('You were not charged.')
+        ->assertSeeIn('[role=status]', 'Provider error. Retrying usually works.')
+        ->assertSeeIn('[role=status]', 'You were not charged.')
         ->assertDontSee('please retry')
         ->assertNoJavaScriptErrors();
 });

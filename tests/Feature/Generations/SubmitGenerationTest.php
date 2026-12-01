@@ -273,10 +273,15 @@ test('an invalid API key rejects the row with the generic message and logs one e
     runSubmit($generation)->assertNotReleased();
 
     expectRejected($generation, FailureMessage::GENERIC, 'invalid_api_key');
-    $log->shouldHaveReceived('error')->once()->withArgs(
-        fn (string $message, array $context) => str_contains($message, 'API key')
-            && ! str_contains($message.json_encode($context), 'pf_test_1e4c7a2b9d5f8e3a'),
-    );
+    $log->shouldHaveReceived('error')->once();
+    $log->shouldHaveReceived('error')->withArgs(fn (string $message) => str_contains($message, 'API key'));
+
+    foreach (['emergency', 'alert', 'critical', 'error', 'warning', 'notice', 'info', 'debug', 'log'] as $level) {
+        $log->shouldNotHaveReceived(
+            $level,
+            fn (mixed ...$args) => str_contains((string) json_encode($args), 'pf_test_1e4c7a2b9d5f8e3a'),
+        );
+    }
 });
 
 test('a retryable error releases the job with the delay of the policy and the row stays pending', function (Closure $fake) {
@@ -497,6 +502,46 @@ test('the local gate counts queued and processing rows only, against the configu
     '3 of 4' => [4, 3, false],
     '1 of 1' => [1, 1, true],
 ]);
+
+test('a row whose poll has failed for give_up_seconds holds no local slot; the waits ahead count as before', function (int $failingFor, int $waitsAhead, bool $waits) {
+    Queue::fake();
+    fillSlots(1);
+    Generation::factory()->processing()->create([
+        'poll_failing_since' => now()->subSeconds($failingFor),
+        'poll_next_at' => now()->addHour(),
+    ]);
+    Generation::factory()->count($waitsAhead)->create(['waiting_since' => now()->subMinute()]);
+    $generation = Generation::factory()->create(['waiting_since' => now()]);
+    fakeCreate($generation);
+
+    runSubmit($generation);
+
+    if ($waits) {
+        Http::assertNothingSent();
+        Queue::assertPushed(SubmitGeneration::class, 1);
+    } else {
+        Http::assertSentCount(1);
+        expect($generation->fresh()?->status)->toBe(GenerationStatus::Queued);
+    }
+})->with([
+    'failing 599 s, 1 wait ahead' => [599, 1, true],
+    'failing 600 s, 1 wait ahead' => [600, 1, false],
+    'failing a day, 1 wait ahead' => [86400, 1, false],
+    'failing a day, 2 waits ahead' => [86400, 2, true],
+]);
+
+test('give_up_seconds of the gate comes from the config', function () {
+    Queue::fake();
+    config(['services.pixelforge.poll.give_up_seconds' => 120]);
+    fillSlots(2);
+    Generation::factory()->queued()->create(['poll_failing_since' => now()->subSeconds(120)]);
+    $generation = Generation::factory()->create();
+    fakeCreate($generation);
+
+    runSubmit($generation);
+
+    Http::assertSentCount(1);
+});
 
 test('a free slot goes to the oldest wait, not to a new submit', function () {
     Queue::fake();
