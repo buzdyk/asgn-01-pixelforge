@@ -10,11 +10,12 @@ use App\Pixelforge\Data\UsageReport;
 use Carbon\CarbonImmutable;
 
 /**
- * The Pixelforge API (https://pixelforge.promptedit.dev/docs). Each method throws a
- * PixelforgeException, and retryable() says whether a retry can help: on a non-2xx answer the
+ * The Pixelforge API (https://pixelforge.promptedit.dev/docs). A call that Pixelforge fails throws
+ * a PixelforgeException, and retryable() says whether a retry can help: on a non-2xx answer the
  * PixelforgeRequestFailed subclass of its error code (App\Pixelforge\Errors), or the base class for
  * an unknown code; on a connection error or a timeout PixelforgeUnreachable (GenerationOutcomeUnknown
- * on createGeneration). A response that it cannot map throws UnexpectedValueException.
+ * on createGeneration). A 2xx body that the client cannot map throws UnexpectedValueException;
+ * listGenerations throws InvalidArgumentException for a limit outside 1 to 100.
  */
 interface Pixelforge
 {
