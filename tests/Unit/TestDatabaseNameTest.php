@@ -18,7 +18,10 @@ class TestDatabaseNameTest extends TestCase
 
     protected function tearDown(): void
     {
-        @unlink($this->envFile);
+        // The "no .env" case deletes it already; Pest counts an @-suppressed unlink warning anyway.
+        if (is_file($this->envFile)) {
+            unlink($this->envFile);
+        }
     }
 
     /** @return array<string, array{?string, array<string, string>, string}> */
