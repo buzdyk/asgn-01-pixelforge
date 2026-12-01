@@ -52,8 +52,8 @@ class GenerationFactory extends Factory
             'size' => fake()->randomElement(GenerationSize::cases()),
             'quality' => fake()->randomElement(GenerationQuality::cases()),
             'reference_images' => [],
-            'estimate_min' => self::userCharge(self::ESTIMATED_PROVIDER_COST_MIN),
-            'estimate_max' => self::userCharge(self::ESTIMATED_PROVIDER_COST_MAX),
+            'estimate_min' => CostCalculator::markUp(Money::ofNanos(self::ESTIMATED_PROVIDER_COST_MIN)),
+            'estimate_max' => CostCalculator::markUp(Money::ofNanos(self::ESTIMATED_PROVIDER_COST_MAX)),
             'rates' => null,
             'usage' => null,
             'provider_cost' => null,
@@ -136,11 +136,5 @@ class GenerationFactory extends Factory
             'error_message' => 'The selected size is invalid.',
             'rejected_at' => now()->subMinutes(9),
         ]);
-    }
-
-    /** The user charge of a provider cost: the cost plus 25% (ADR 0002). */
-    private static function userCharge(int $providerCostNanos): Money
-    {
-        return Money::ofNanos(intdiv($providerCostNanos * 5, 4));
     }
 }

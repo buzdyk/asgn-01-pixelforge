@@ -6,6 +6,7 @@ use App\Enums\GenerationStatus;
 use App\Models\Generation;
 use App\Models\User;
 use App\Money\Money;
+use App\Pricing\CostCalculator;
 use Database\Factories\GenerationFactory;
 use Illuminate\Database\Eloquent\MassAssignmentException;
 use Illuminate\Database\QueryException;
@@ -58,6 +59,7 @@ test('the factory estimate is the user charge of a provider cost range: the cost
 
     expect($generation->estimate_min->nanos())->toBe(intdiv(GenerationFactory::ESTIMATED_PROVIDER_COST_MIN * 5, 4))
         ->and($generation->estimate_max->nanos())->toBe(intdiv(GenerationFactory::ESTIMATED_PROVIDER_COST_MAX * 5, 4))
+        ->and($generation->estimate_min->nanos())->toBe(CostCalculator::markUp(Money::ofNanos(GenerationFactory::ESTIMATED_PROVIDER_COST_MIN))->nanos())
         ->and(GenerationFactory::ESTIMATED_PROVIDER_COST_MIN)->toBeLessThan(GenerationFactory::ESTIMATED_PROVIDER_COST_MAX);
 });
 
