@@ -18,7 +18,6 @@ function tryAgain(): void {
         return;
     }
 
-    // The server makes the copy; it redirects to History.
     form.submit(retry(props.generationId));
 }
 </script>
