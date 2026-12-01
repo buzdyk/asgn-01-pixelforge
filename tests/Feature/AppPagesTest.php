@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use Illuminate\Support\Facades\Vite;
 use Inertia\Testing\AssertableInertia as Assert;
 
 $pages = [
@@ -47,4 +48,17 @@ test('the pages share no sidebar state', function () {
     $this->withUnencryptedCookie('sidebar_state', 'false')
         ->get(route('generate'))
         ->assertInertia(fn (Assert $page) => $page->missing('sidebarOpen'));
+});
+
+test('a page renders while the vite dev server runs', function () {
+    $hot = tempnam(sys_get_temp_dir(), 'hot');
+    file_put_contents($hot, 'http://localhost:5173');
+    Vite::useHotFile($hot);
+    $this->actingAs(User::factory()->create());
+
+    try {
+        $this->get(route('generate'))->assertOk();
+    } finally {
+        unlink($hot);
+    }
 });
