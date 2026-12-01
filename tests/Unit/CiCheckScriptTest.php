@@ -52,7 +52,7 @@ function ciCheckScratch(): string
     mkdir("{$dir}/scripts", 0777, true);
     mkdir("{$dir}/bin");
     copy("{$root}/scripts/ci-check", "{$dir}/scripts/ci-check");
-    // Keep the mode of the checkout: composer runs the script by its path.
+    // Keep the mode of the checkout: the test runs the script by its path.
     chmod("{$dir}/scripts/ci-check", fileperms("{$root}/scripts/ci-check") & 0777);
     foreach (['composer', 'pnpm'] as $tool) {
         file_put_contents("{$dir}/bin/{$tool}", CI_CHECK_FAKE_TOOL);
