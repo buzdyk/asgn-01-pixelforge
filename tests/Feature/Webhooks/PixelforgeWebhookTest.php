@@ -166,7 +166,7 @@ it('answers 200 to a verified ping with no write and no dispatch', function () {
     Bus::assertNothingDispatched();
 });
 
-it('treats the Pixelforge-Event-Type header as the type when the body has none', function () {
+it('answers 200 with no write to a body with no type and a Pixelforge-Event-Type header', function () {
     Queue::fake();
     recordQueries();
     $body = '{}';

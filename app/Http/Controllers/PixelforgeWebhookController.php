@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Pixelforge\Webhooks\EventType;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
@@ -12,7 +13,7 @@ class PixelforgeWebhookController extends Controller
      */
     public function __invoke(Request $request): Response
     {
-        $type = $request->json('type') ?? $request->header('Pixelforge-Event-Type');
+        $type = EventType::resolve($request->json('type'), $request->header('Pixelforge-Event-Type'));
 
         if ($type === 'ping') {
             return response('OK');
