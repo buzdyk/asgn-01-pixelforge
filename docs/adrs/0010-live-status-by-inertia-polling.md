@@ -21,7 +21,7 @@ The page polls the server with Inertia's `usePoll` and reloads only the `generat
 - `mode: 'rest'` waits for the response before it waits for the next tick, so slow requests do not pile up.
 - The page keeps the default `background: 'throttle'`, so a hidden tab polls less often.
 - The server is the only source of the status. The browser never sets or guesses a status, and it never moves one on by a timer. It only shows what the last good response sent, under the forward-only rule of ADR 0007.
-- A failed poll calls `onHttpException` or `onNetworkError` ([Inertia docs: manual visits](https://inertiajs.com/docs/v3/the-basics/manual-visits.md)). Both return `false`, so Inertia shows no error modal. Then the page shows a "Status not current" notice with the time of the last good update. It does not show the old badges as live. The poll keeps running, and the next good response clears the notice.
+- A failed poll calls `onHttpException` or `onNetworkError` ([Inertia docs: manual visits](https://inertiajs.com/docs/v3/the-basics/manual-visits.md)). Both go in the second argument of `usePoll`, next to `only`, and both return `false`, so Inertia shows no error modal. Then the page shows a "Status not current" notice with the time of the last good update. It does not show the old badges as live. The poll keeps running, and the next good response clears the notice.
 
 Rejected options:
 
@@ -33,7 +33,7 @@ Rejected options:
 
 - Each poll is one authorized GET of the page with a partial reload of `generations`. The page's controller must stay cheap: one paginated query.
 - The page must tell the terminal statuses apart from the in-flight ones, to know when to start and stop the poll.
-- A status reaches the page up to about 2 s after the server writes it, and later in a hidden tab.
+- A status reaches the page up to 2 s plus the time of one request after the server writes it, and later in a hidden tab.
 - A failed poll never shows an old status as live, and the page recovers by itself on the next good response.
 
 ## Related
