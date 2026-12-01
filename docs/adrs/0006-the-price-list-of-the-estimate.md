@@ -5,7 +5,7 @@ Date: 2026-12-01
 
 ## Context
 
-The estimate (ASGN-11) needs the current rates and token tables of Pixelforge. `GET /v1/pricing` returns them. The values change rarely, and the estimate must still work when Pixelforge is slow, down or not configured, for example on a fresh deploy. A charge never uses this list: it uses the `rates` of the generation itself (ADR 0005).
+The estimate (ASGN-11) needs the current rates and token tables of Pixelforge. `GET /v1/pricing` returns them. The values change rarely, and the estimate must still work when Pixelforge is slow, down or not configured, for example on a fresh deploy. A charge never uses this list: it uses the `rates` of the generation itself (ASGN-47).
 
 The API sends `tokens.text_token_variance` as a JSON number, for example `0.15`. PHP decodes it as a float. ADR 0002 rules out a float in the math of an amount of money, and the estimate is an amount of money.
 
