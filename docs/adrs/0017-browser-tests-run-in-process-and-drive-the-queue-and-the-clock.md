@@ -5,7 +5,7 @@ Date: 2026-12-01
 
 ## Context
 
-A generation moves through its statuses in the background. The submit is a queued job (ADR 0008). The fake driver moves each generation to processing 1–3 s after the create, and to its end 5–10 s after it, by delayed jobs that send each webhook through the HTTP kernel (ADR 0009). The History page shows each status by a 2 s poll (ADR 0010). A browser test of this lifecycle needs a worker to run the jobs and needs time to pass for the delays.
+A generation moves through its statuses in the background. The submit is a queued job (ADR 0008). The fake driver moves each generation to processing 1–3 s after the create, and to its end 5–30 s after that (ASGN-78), by delayed jobs that send each webhook through the HTTP kernel (ADR 0009). The History page shows each status by a 2 s poll (ADR 0010). A browser test of this lifecycle needs a worker to run the jobs and needs time to pass for the delays.
 
 The Pest browser plugin (`pestphp/pest-plugin-browser`) drives the Chromium of Playwright. It serves the app from an HTTP server in the PHP process of the test, and it starts no queue worker. The server answers the browser only while the test waits in a call of the page, such as an assertion.
 
@@ -13,7 +13,7 @@ The Pest browser plugin (`pestphp/pest-plugin-browser`) drives the Chromium of P
 
 - Browser tests use the Pest browser plugin, in the `Browser` suite of `phpunit.xml`, with `RefreshDatabase`. They run in `composer test`, so CI runs them.
 - The test is the worker. The browser tests set the queue to `database`. A helper moves the clock to a given time, checks that a job is due, and runs `queue:work --once` in the test's process.
-- The test moves the clock with `travelTo` past each delay of the fake: to the create plus 3 s for processing, to the create plus 10 s for the end. The clock starts frozen at the real time, since the browser keeps its real clock and a session cookie set at a past time expires at once.
+- The test moves the clock with `travelTo` past each delay of the fake: to the create plus 3 s for processing, to the create plus 33 s for the end. The clock starts frozen at the real time, since the browser keeps its real clock and a session cookie set at a past time expires at once.
 - No sleep. An assertion of the page waits, with the timeout of the plugin, for the poll of the page to show the status.
 - Each webhook reaches the app as the fake sends it: through the HTTP kernel, the signature middleware and the controller. A test does not call the webhook service directly.
 - The fake keeps its delays. A test does not configure them.
