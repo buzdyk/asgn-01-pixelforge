@@ -170,4 +170,5 @@ it('refuses a bad input', function (string $prompt, int $referenceImageCount, st
     'negative reference count' => ['a cat', -1, 'The reference image count must be 0 or more, got -1.'],
     'prompt not valid UTF-8' => ["a cat \xff", 0, 'The prompt is not valid UTF-8.'],
     'reference count past the int range' => ['a cat', PHP_INT_MAX, 'is too large to estimate'],
+    'reference count past the money range' => ['a cat', 10 ** 12, 'The inputs are too large to estimate.'],
 ]);

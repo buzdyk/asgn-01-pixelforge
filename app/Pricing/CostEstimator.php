@@ -5,6 +5,7 @@ namespace App\Pricing;
 use App\Enums\GenerationQuality;
 use App\Enums\GenerationSize;
 use InvalidArgumentException;
+use OverflowException;
 
 /**
  * Turns a prompt, a size, a quality and a reference image count into the min/max cost of a
@@ -41,8 +42,12 @@ final class CostEstimator
             TokenType::Reasoning->value => $prices->reasoningTokens($quality),
         ];
 
-        $min = $this->calculator->calculate(Usage::fromArray(array_map(fn (TokenRange $range) => $range->min, $tokens)), $prices->rates);
-        $max = $this->calculator->calculate(Usage::fromArray(array_map(fn (TokenRange $range) => $range->max, $tokens)), $prices->rates);
+        try {
+            $min = $this->calculator->calculate(Usage::fromArray(array_map(fn (TokenRange $range) => $range->min, $tokens)), $prices->rates);
+            $max = $this->calculator->calculate(Usage::fromArray(array_map(fn (TokenRange $range) => $range->max, $tokens)), $prices->rates);
+        } catch (OverflowException $e) {
+            throw new InvalidArgumentException('The inputs are too large to estimate.', previous: $e);
+        }
 
         return new Estimate(
             providerMin: $min->providerCost,
