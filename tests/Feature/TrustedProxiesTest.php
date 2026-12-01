@@ -30,9 +30,9 @@ test('the login page builds https asset URLs behind the proxy', function () {
     expect($body)->toMatch('#<link rel="stylesheet" href="https://[^"]+/build/assets/app-[^"]+\.css"#');
 });
 
-test('the login form posts to a path, so it keeps the https of the page', function () {
-    // The page renders in the browser: the form action is the Wayfinder path of login.store, which
-    // resolves against the https URL of the page.
+test('login.store is a relative path, and /login renders the login page behind the proxy', function () {
+    // resources/js/pages/auth/Login.test.ts pins the form action of the page: the Wayfinder path of
+    // login.store, which the browser resolves against the https URL of the page.
     expect(route('login.store', absolute: false))->toBe('/login');
 
     $this->get('/login', ['X-Forwarded-Proto' => 'https'])
