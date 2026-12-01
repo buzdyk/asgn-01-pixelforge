@@ -57,9 +57,11 @@ test('without the header the URLs stay http', function () {
 test('an absolute URL in the page props is https behind the proxy', function () {
     Inertia::share('probe', fn () => url('/x'));
 
-    // The plain request first: the URL generator keeps the scheme of the first request it sees.
-    $plain = (string) $this->get('/login')->assertOk()->getContent();
     $https = (string) $this->get('/login', ['X-Forwarded-Proto' => 'https'])->assertOk()->getContent();
+    // A full http URI: the test client builds a relative one with url(), which still holds the
+    // https root of the request before.
+    $plainUri = preg_replace('#^https?://#', 'http://', config()->string('app.url')).'/login';
+    $plain = (string) $this->get($plainUri)->assertOk()->getContent();
 
     // The page JSON escapes the slashes, so only the escaped form of the check sees the prop.
     $probe = preg_match('#"probe":"(http:[^"]*)"#', $plain, $match) ? $match[1] : null;
