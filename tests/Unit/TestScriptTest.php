@@ -3,17 +3,18 @@
 use Illuminate\Filesystem\Filesystem;
 use Symfony\Component\Process\Process;
 
-// Runs scripts/test in a scratch directory. A fake `php` on PATH logs each call and fails when
-// the scratch directory has a file fail-<artisan command>.
+// Runs scripts/test in a scratch directory. A fake `php` on PATH logs each call under its file
+// name and fails when the scratch directory has a file fail-<artisan command>.
 
 const TEST_SCRIPT_FAKE_PHP = <<<'SH'
     #!/bin/sh
-    echo "php $*" >>"$TEST_SCRIPT_CALLS"
+    echo "$(basename "$0") $*" >>"$TEST_SCRIPT_CALLS"
     if [ -e "$TEST_SCRIPT_DIR/fail-$2" ]; then echo "php $2: failed" >&2; exit 1; fi
     SH;
 
 /**
- * A scratch directory with a copy of scripts/test and the fake php in bin/.
+ * A scratch directory with a copy of scripts/test, the fake php in bin/ and a copy of it,
+ * composer-php, that is not on PATH.
  */
 function testScriptScratch(): string
 {
@@ -27,6 +28,8 @@ function testScriptScratch(): string
     chmod("{$dir}/scripts/test", fileperms("{$root}/scripts/test") & 0777);
     file_put_contents("{$dir}/bin/php", TEST_SCRIPT_FAKE_PHP);
     chmod("{$dir}/bin/php", 0755);
+    file_put_contents("{$dir}/composer-php", TEST_SCRIPT_FAKE_PHP);
+    chmod("{$dir}/composer-php", 0755);
 
     return $dir;
 }
@@ -35,7 +38,7 @@ function testScriptScratch(): string
  * @param  list<string>  $args
  * @return array{Process, list<string>}
  */
-function runTestScript(array $args = [], bool $failConfigClear = false): array
+function runTestScript(array $args = [], bool $failConfigClear = false, bool $phpBinary = false): array
 {
     $dir = testScriptScratch();
     if ($failConfigClear) {
@@ -47,6 +50,7 @@ function runTestScript(array $args = [], bool $failConfigClear = false): array
             'PATH' => "{$dir}/bin:".getenv('PATH'),
             'TEST_SCRIPT_DIR' => $dir,
             'TEST_SCRIPT_CALLS' => "{$dir}/calls",
+            'PHP_BINARY' => $phpBinary ? "{$dir}/composer-php" : false,
         ]);
         $process->run();
         $calls = is_file("{$dir}/calls") ? file("{$dir}/calls", FILE_IGNORE_NEW_LINES) ?: [] : [];
@@ -79,4 +83,14 @@ it('runs no test when config:clear fails', function () {
 
     expect($process->getExitCode())->not->toBe(0)
         ->and($calls)->toBe(['php artisan config:clear --ansi']);
+});
+
+it('runs artisan with the php of PHP_BINARY', function () {
+    [$process, $calls] = runTestScript(['--filter=duplicate'], phpBinary: true);
+
+    expect($process->getExitCode())->toBe(0, $process->getErrorOutput())
+        ->and($calls)->toBe([
+            'composer-php artisan config:clear --ansi',
+            'composer-php artisan test --filter=duplicate',
+        ]);
 });
