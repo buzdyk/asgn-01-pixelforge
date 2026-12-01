@@ -1,7 +1,7 @@
 <?php
 
 // Pest types $this in a test closure as its TestCall, so Larastan does not see the methods of
-// Tests\TestCase (get, actingAs, assertGuest...). tests/Pest.php binds the closures of Feature
+// Tests\TestCase (get, actingAs, assertGuest...). tests/Pest.php binds the closures of all
 // tests to Tests\TestCase; this stub tells Larastan the same. PHPStan takes only the PHPDoc of
 // a stub; the empty classes are here because it checks a stub against the stubs alone.
 
