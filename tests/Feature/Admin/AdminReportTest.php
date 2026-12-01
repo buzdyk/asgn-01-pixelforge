@@ -91,6 +91,21 @@ test('a bad range is a 422 for a JSON request', function () {
         ->assertJsonValidationErrors(['from' => 'Enter a date as YYYY-MM-DD.']);
 });
 
+test('the report and its validation build no Pixelforge driver: only the deferred comparison does', function () {
+    // As in CI, where .env comes from .env.example: the fake driver throws with no secret.
+    config(['services.pixelforge.driver' => 'fake', 'services.pixelforge.webhook_secret' => '']);
+
+    $this->actingAs(reportAdmin())
+        ->get(route('admin.report'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->has('days', 30)->missing('usageComparison'));
+
+    $this->actingAs(reportAdmin())
+        ->get(route('admin.report', ['from' => '2026-11-1']))
+        ->assertRedirect(route('admin.report'))
+        ->assertSessionHasErrors(['from' => 'Enter a date as YYYY-MM-DD.']);
+});
+
 test('a range of 366 days is allowed', function () {
     $this->actingAs(reportAdmin())
         ->get(route('admin.report', ['from' => '2025-12-01', 'to' => '2026-12-01']))
