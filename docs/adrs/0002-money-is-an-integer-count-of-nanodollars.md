@@ -28,6 +28,6 @@ Rejected options:
 
 - A PHP `float` or a JS `number` that holds an amount of money is a defect.
 - A new money column is a `bigint` with the `MoneyCast` cast.
-- A new provider rate that is not a whole number of nanodollars per token, or not a multiple of 4 nanodollars per token, makes the cost code throw when it loads the rate, before any charge. A person then decides the rounding rule in a new ADR.
+- A new provider rate that is not a whole multiple of 4 nanodollars per token makes the cost code throw when it loads the rate, before the user is charged. A person then decides the rounding rule in a new ADR.
 - The display rounding affects only the screen. It never changes a stored or charged amount.
 - An API response sends money to the browser as a string: the display string from `format()` for a user, the exact 9-place decimal for the admin. The browser never parses either into a `number`.
