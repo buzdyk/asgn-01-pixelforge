@@ -23,7 +23,7 @@ The app uses Postgres only, no SQLite. The container sets `DB_CONNECTION=pgsql` 
 database is `pixelforge`. The tests use `pixelforge_testing` on the same service (`phpunit.xml`), so
 `php artisan test` leaves the dev database as it was. The postgres image creates
 `pixelforge_testing` on its first start with an empty volume
-(`.devcontainer/postgres-init/`). A volume from before that script lacks it; create it once:
+(`.devcontainer/postgres-init/`). A volume that already had data when the script was added lacks it; create it once:
 
 ```bash
 php artisan tinker --execute "DB::statement('CREATE DATABASE pixelforge_testing')"
