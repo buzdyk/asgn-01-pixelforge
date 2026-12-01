@@ -23,7 +23,7 @@ test('the password reset urls are gone', function (string $method, string $uri) 
     ['POST', '/reset-password'],
 ]);
 
-test('the login page hides the forgot password link', function () {
+test('the login page sends canResetPassword as false', function () {
     $this->get(route('login'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
