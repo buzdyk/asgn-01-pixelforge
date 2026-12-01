@@ -11,8 +11,7 @@ set -eu
 . "$(dirname "$0")/worktree-lib.sh"
 worktree_check_name "$NAME" worktree-remove
 
-# The primary checkout, from any worktree of the repo.
-root=$(cd "$(git rev-parse --path-format=absolute --git-common-dir)/.." && pwd -P)
+root=$(worktree_root worktree-remove)
 dir=$root/.worktrees/$NAME
 
 if [ -d "$dir" ] && [ -n "$(git -C "$dir" status --porcelain)" ]; then

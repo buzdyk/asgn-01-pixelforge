@@ -18,8 +18,7 @@ set -eu
 . "$(dirname "$0")/worktree-lib.sh"
 worktree_check_name "$NAME" worktree
 
-# The primary checkout, from any worktree of the repo.
-root=$(cd "$(git rev-parse --path-format=absolute --git-common-dir)/.." && pwd -P)
+root=$(worktree_root worktree)
 dir=$root/.worktrees/$NAME
 
 if [ -d "$dir" ] && [ "$(git -C "$dir" rev-parse --abbrev-ref HEAD 2>/dev/null)" = "$BRANCH" ]; then

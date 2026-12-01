@@ -318,6 +318,22 @@ class WorktreeScriptTest extends TestCase
         $this->assertSame(['pixelforge', 'pixelforge_testing', 'pixelforge_c', 'pixelforge_c_test'], $this->databases());
     }
 
+    public function test_it_refuses_a_repo_whose_git_dir_is_not_its_dot_git(): void
+    {
+        $this->git('init', '--quiet', '--separate-git-dir', "{$this->tmp}/repo.git");
+
+        $process = $this->worktree('a');
+        $remove = $this->runScript('scripts/worktree-remove.sh', ['NAME' => 'a']);
+
+        $this->assertSame(1, $process->getExitCode(), $process->getErrorOutput());
+        $this->assertStringContainsString("the git dir {$this->tmp}/repo.git is not the .git of a checkout", $process->getErrorOutput());
+        $this->assertSame(1, $remove->getExitCode(), $remove->getErrorOutput());
+        $this->assertStringContainsString("the git dir {$this->tmp}/repo.git is not the .git of a checkout", $remove->getErrorOutput());
+        $this->assertDirectoryDoesNotExist("{$this->tmp}/.worktrees");
+        $this->assertDirectoryDoesNotExist("{$this->repo}/.worktrees");
+        $this->assertSame(['pixelforge', 'pixelforge_testing'], $this->databases());
+    }
+
     private function worktree(string $name, ?string $cwd = null): Process
     {
         return $this->runScript('scripts/worktree.sh', [
