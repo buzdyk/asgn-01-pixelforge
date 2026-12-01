@@ -34,7 +34,7 @@ test('a poll of page 1 in flight when the user clicks Next does not land on page
     $page->assertSee('Page one, in flight')
         ->assertSee('Page 1 of 2');
 
-    $poll = HeldRequests::withHeader($page, 'X-Inertia-Partial-Data', 'generations')
+    $poll = HeldRequests::withHeader($page, 'X-Inertia-Partial-Data', 'generations,auth.balance')
         ->assertHeld(1);
 
     $page->click('Next')

@@ -31,6 +31,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property bool $is_admin
  * @property-read Collection<int, Generation> $generations
  * @property-read Collection<int, Charge> $charges
+ * @property-read Collection<int, CreditEntry> $creditEntries
  */
 #[Fillable(['name', 'email', 'password'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
@@ -79,5 +80,13 @@ class User extends Authenticatable implements PasskeyUser
     public function charges(): HasMany
     {
         return $this->hasMany(Charge::class);
+    }
+
+    /**
+     * @return HasMany<CreditEntry, $this>
+     */
+    public function creditEntries(): HasMany
+    {
+        return $this->hasMany(CreditEntry::class);
     }
 }

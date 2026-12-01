@@ -2,6 +2,7 @@
 
 namespace App\Pixelforge;
 
+use App\Credits\CreditLedger;
 use App\Enums\GenerationStatus as LocalStatus;
 use App\Exceptions\Pixelforge\UnknownGeneration;
 use App\Exceptions\Pricing\InvalidRateException;
@@ -17,13 +18,16 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 /**
- * The one writer of the status of a generation and of its charge (ADR 0007, ADR 0005). Each call
- * locks the row in one transaction and moves it only forward, so a replay, a duplicate or an
- * older snapshot changes nothing, and a generation is charged at most once.
+ * The one writer of the status of a generation, of its charge and of its charge entry (ADR 0007,
+ * ADR 0005, ADR 0011). Each call locks the row in one transaction and moves it only forward, so a
+ * replay, a duplicate or an older snapshot changes nothing, and a generation is charged at most once.
  */
 final class GenerationSync
 {
-    public function __construct(private readonly CostCalculator $calculator) {}
+    public function __construct(
+        private readonly CostCalculator $calculator,
+        private readonly CreditLedger $ledger,
+    ) {}
 
     /**
      * Brings the local row up to date from a Pixelforge generation.
@@ -133,7 +137,8 @@ final class GenerationSync
     }
 
     /**
-     * The usage, the image and the cost of the snapshot, and the one charge of the generation.
+     * The usage, the image and the cost of the snapshot, and the one charge of the generation with
+     * its charge entry in the ledger.
      */
     private function succeed(Generation $generation, Snapshot $snapshot): void
     {
@@ -168,6 +173,8 @@ final class GenerationSync
         $charge->user_charge = $cost->userCharge;
         $charge->completed_at = $snapshot->completedAt;
         $charge->save();
+
+        $this->ledger->postCharge($charge);
     }
 
     /**

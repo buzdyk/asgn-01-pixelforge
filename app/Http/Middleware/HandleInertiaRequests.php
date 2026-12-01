@@ -2,6 +2,8 @@
 
 namespace App\Http\Middleware;
 
+use App\Credits\CreditLedger;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -35,11 +37,16 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
+        $user = $request->user();
+
         return [
             ...parent::share($request),
             'name' => config('app.name'),
             'auth' => [
-                'user' => $request->user(),
+                'user' => $user,
+                // The display string of the balance (ADR 0004), never a number (ADR 0002). A closure,
+                // so a partial reload that leaves it out runs no query.
+                'balance' => fn (): ?string => $user instanceof User ? app(CreditLedger::class)->balance($user)->format() : null,
             ],
         ];
     }
