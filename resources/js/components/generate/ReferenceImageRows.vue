@@ -20,7 +20,7 @@ const emit = defineEmits<{
     removed: [index: number];
 }>();
 
-// Bound, not static: vue-tsc 3.3 reads the // of a static attribute as a comment.
+// vue-tsc 3.3.14 reads `//` in a static attribute as a comment, so the value is bound.
 const placeholder = 'https://example.com/image.png';
 
 const urls = defineModel<string[]>({ required: true });
