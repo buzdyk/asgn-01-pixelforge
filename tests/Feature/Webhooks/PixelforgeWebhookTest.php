@@ -27,9 +27,9 @@ const WEBHOOK_PIXELFORGE_ID = 'gen_01JC2Z8Q4N6V0M3H7X5T9R2B1K';
 /**
  * The raw body of a Pixelforge event of the given type, in the shape of the Pixelforge docs.
  *
- * @param  array<string, mixed>|null  $object  data.object; the succeeded fixture by default
+ * @param  array<string, mixed>|string|null  $object  data.object; the succeeded fixture by default
  */
-function webhookEventBody(string $type = 'generation.succeeded', ?array $object = null, string $id = 'evt_123'): string
+function webhookEventBody(string $type = 'generation.succeeded', array|string|null $object = null, string $id = 'evt_123'): string
 {
     return json_encode([
         'id' => $id,
@@ -343,7 +343,7 @@ it('answers 500, rolls back and logs the event_id when processing throws', funct
         ->and($logged[0]['context']['event_id'])->toBe('evt_123')
         ->and($logged[0]['context']['exception'])->toBe($exception);
 })->with([
-    'data.object is not an object' => [fn (string $id): array => [], UnexpectedValueException::class],
+    'data.object is not an object' => [fn (string $id): string => 'gen_1', UnexpectedValueException::class],
     'data.object misses a field' => [fn (string $id): array => ['id' => WEBHOOK_PIXELFORGE_ID], UnexpectedValueException::class],
     'a succeeded generation with no usage' => [fn (string $id): array => webhookGeneration('generation-succeeded', $id, ['usage' => null]), InvalidArgumentException::class],
     'a bad rate' => [fn (string $id): array => webhookGeneration('generation-succeeded', $id, ['rates' => ['input_text_tokens' => 'five', 'input_image_tokens' => '10.00', 'output_tokens' => '40.00', 'reasoning_tokens' => '12.50']]), InvalidRateException::class],
