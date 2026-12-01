@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { Head } from '@inertiajs/vue3';
+import { Head, Link } from '@inertiajs/vue3';
 import Heading from '@/components/Heading.vue';
+import { report } from '@/routes/admin';
 </script>
 
 <template>
@@ -12,8 +13,19 @@ import Heading from '@/components/Heading.vue';
             description="Pages for operators. Only admins see them."
         />
 
-        <p class="text-sm text-muted-foreground">
-            The usage report comes here. There is nothing to show yet.
-        </p>
+        <ul class="flex flex-col gap-2 text-sm">
+            <li>
+                <Link
+                    :href="report()"
+                    class="font-medium underline underline-offset-4"
+                >
+                    Charges and profit
+                </Link>
+                <span class="text-muted-foreground">
+                    : what users were charged, what Pixelforge charged us, and
+                    the profit, per day and per user.
+                </span>
+            </li>
+        </ul>
     </div>
 </template>

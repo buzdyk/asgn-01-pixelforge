@@ -30,12 +30,24 @@ test('a second call with the same key leaves one row, also for another pack', fu
     $user = User::factory()->create();
     $key = (string) Str::uuid();
 
-    app(PurchaseCredits::class)->handle($user, CreditPack::Usd5, $key);
-    app(PurchaseCredits::class)->handle($user, CreditPack::Usd5, $key);
-    app(PurchaseCredits::class)->handle($user, CreditPack::Usd25, $key);
+    $first = app(PurchaseCredits::class)->handle($user, CreditPack::Usd5, $key);
+    $again = app(PurchaseCredits::class)->handle($user, CreditPack::Usd5, $key);
+    $other = app(PurchaseCredits::class)->handle($user, CreditPack::Usd25, $key);
 
-    expect(CreditEntry::query()->count())->toBe(1)
+    expect($first?->nanos())->toBe(5_000_000_000)
+        ->and($again?->nanos())->toBe(5_000_000_000)
+        ->and($other?->nanos())->toBe(5_000_000_000)
+        ->and(CreditEntry::query()->count())->toBe(1)
         ->and(app(CreditLedger::class)->balance($user)->nanos())->toBe(5_000_000_000);
+});
+
+test('the key of another user returns null and writes nothing', function () {
+    $key = (string) Str::uuid();
+    app(PurchaseCredits::class)->handle(User::factory()->create(), CreditPack::Usd5, $key);
+    $second = User::factory()->create();
+
+    expect(app(PurchaseCredits::class)->handle($second, CreditPack::Usd25, $key))->toBeNull()
+        ->and(CreditEntry::query()->where('user_id', $second->id)->count())->toBe(0);
 });
 
 test('two keys buy twice', function () {

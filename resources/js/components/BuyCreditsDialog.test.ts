@@ -101,9 +101,19 @@ describe('BuyCreditsDialog', () => {
             true,
             true,
         ]);
+    });
 
-        // A second click in flight sends nothing.
+    it('sends nothing on a second click in flight, before the buttons render disabled', async () => {
+        await render();
+        await openDialog();
+
+        packButton('usd_10').click();
+        await nextTick();
+        posts[0]!.options.onStart?.({} as never);
+        // No nextTick: the buttons are not disabled yet, so only the guard of buy() stops it.
+        expect(packButton('usd_25').disabled).toBe(false);
         packButton('usd_25').click();
+
         expect(posts).toHaveLength(1);
     });
 

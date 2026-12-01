@@ -69,10 +69,28 @@ test('the same key with another pack writes nothing: the first purchase stands',
     $this->actingAs($user)->post(route('credits.purchase'), purchaseForm(['pack' => 'usd_5', 'idempotency_key' => $key]));
     $this->actingAs($user)->post(route('credits.purchase'), purchaseForm(['pack' => 'usd_25', 'idempotency_key' => $key]))
         ->assertStatus(303)
-        ->assertSessionHasNoErrors();
+        ->assertSessionHasNoErrors()
+        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Added $5.00 to your balance.']);
 
     expect(CreditEntry::query()->count())->toBe(1)
         ->and(app(CreditLedger::class)->balance($user)->format())->toBe('$5.00');
+});
+
+test('the key of another user is a 422 on idempotency_key and writes nothing for the second user', function () {
+    $first = User::factory()->create();
+    $second = User::factory()->create();
+    $key = (string) Str::uuid();
+
+    $this->actingAs($first)->post(route('credits.purchase'), purchaseForm(['pack' => 'usd_5', 'idempotency_key' => $key]));
+    $this->actingAs($second)
+        ->postJson(route('credits.purchase'), purchaseForm(['pack' => 'usd_25', 'idempotency_key' => $key]))
+        ->assertUnprocessable()
+        ->assertOnlyJsonValidationErrors(['idempotency_key'])
+        ->assertJsonValidationErrors(['idempotency_key' => 'Close the dialog and open it again.']);
+
+    expect(CreditEntry::query()->where('user_id', $second->id)->count())->toBe(0)
+        ->and(CreditEntry::query()->count())->toBe(1)
+        ->and(app(CreditLedger::class)->balance($second)->format())->toBe('$0.00');
 });
 
 test('an unknown pack, or an amount in the body, is a 422 on pack and writes nothing', function (array $form) {
