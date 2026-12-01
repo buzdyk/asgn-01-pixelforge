@@ -45,25 +45,23 @@ function submit(): void {
             class="flex flex-col gap-3 sm:flex-row sm:items-start"
             @submit.prevent="submit"
         >
-            <div class="grid gap-1.5">
+            <div class="grid gap-1.5 sm:w-44">
                 <Label for="report-from">From (UTC date)</Label>
                 <Input
                     id="report-from"
                     v-model="form.from"
                     type="date"
-                    class="sm:w-44"
                     :aria-invalid="form.errors.from ? true : undefined"
                     aria-describedby="report-range-hint"
                 />
                 <InputError :message="form.errors.from" />
             </div>
-            <div class="grid gap-1.5">
+            <div class="grid gap-1.5 sm:w-44">
                 <Label for="report-to">To (UTC date)</Label>
                 <Input
                     id="report-to"
                     v-model="form.to"
                     type="date"
-                    class="sm:w-44"
                     :aria-invalid="form.errors.to ? true : undefined"
                     aria-describedby="report-range-hint"
                 />
