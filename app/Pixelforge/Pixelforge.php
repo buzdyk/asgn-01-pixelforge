@@ -11,13 +11,10 @@ use Carbon\CarbonImmutable;
 
 /**
  * The Pixelforge API (https://pixelforge.promptedit.dev/docs). Each method throws a
- * PixelforgeException: on a non-2xx answer the PixelforgeRequestFailed subclass of the error
- * code (App\Pixelforge\Errors: InvalidApiKey, ValidationFailed, ContentPolicyViolation,
- * NotFound, IdempotencyKeyReused, RateLimitExceeded, ConcurrencyLimitExceeded,
- * DailyLimitExceeded, Overloaded, DateRangeTooLong), or PixelforgeRequestFailed itself for an
- * unknown code; on a connection error or a timeout PixelforgeUnreachable, which is
- * GenerationOutcomeUnknown on createGeneration. retryable() says whether a retry can help. A
- * response that it cannot map throws UnexpectedValueException.
+ * PixelforgeException, and retryable() says whether a retry can help: on a non-2xx answer the
+ * PixelforgeRequestFailed subclass of its error code (App\Pixelforge\Errors), or the base class for
+ * an unknown code; on a connection error or a timeout PixelforgeUnreachable (GenerationOutcomeUnknown
+ * on createGeneration). A response that it cannot map throws UnexpectedValueException.
  */
 interface Pixelforge
 {
