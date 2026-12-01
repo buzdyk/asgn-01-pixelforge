@@ -1,0 +1,182 @@
+<?php
+
+namespace App\Pixelforge;
+
+use App\Enums\GenerationStatus as LocalStatus;
+use App\Models\Charge;
+use App\Models\Generation;
+use App\Pixelforge\Data\Generation as Snapshot;
+use App\Pricing\CostCalculator;
+use App\Pricing\InvalidRateException;
+use App\Pricing\Rates;
+use App\Pricing\Usage;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
+use InvalidArgumentException;
+
+/**
+ * The one writer of the status of a generation and of its charge (ADR 0007, ADR 0005). Each call
+ * locks the row in one transaction and moves it only forward, so a replay, a duplicate or an
+ * older snapshot changes nothing, and a generation is charged at most once.
+ */
+final class GenerationSync
+{
+    public function __construct(private readonly CostCalculator $calculator) {}
+
+    /**
+     * Brings the local row up to date from a Pixelforge generation.
+     *
+     * @return Generation the locked, updated row
+     *
+     * @throws UnknownGeneration
+     * @throws InvalidRateException
+     * @throws InvalidArgumentException
+     */
+    public function apply(Snapshot $snapshot): Generation
+    {
+        return DB::transaction(function () use ($snapshot): Generation {
+            $generation = $this->lockRow($snapshot);
+            $to = $snapshot->status->toLocal();
+
+            if ($generation->status === LocalStatus::Rejected && $to === LocalStatus::Succeeded) {
+                Log::error('Pixelforge finished a generation that we rejected: its work is billed to us and not charged.', [
+                    'generation_id' => $generation->id,
+                    'pixelforge_id' => $snapshot->id,
+                ]);
+
+                return $generation;
+            }
+
+            $generation->pixelforge_id ??= $snapshot->id;
+
+            if ($generation->status->canTransitionTo($to)) {
+                $this->move($generation, $snapshot, $to);
+            }
+
+            $generation->save();
+
+            return $generation;
+        });
+    }
+
+    /**
+     * Makes a pending generation rejected: Pixelforge surely created nothing.
+     *
+     * @return bool true when the row moved
+     */
+    public function reject(Generation $generation, string $reason): bool
+    {
+        $moved = DB::transaction(function () use ($generation, $reason): bool {
+            $locked = Generation::query()->whereKey($generation->getKey())->lockForUpdate()->firstOrFail();
+
+            if (! $locked->status->canTransitionTo(LocalStatus::Rejected)) {
+                return false;
+            }
+
+            $locked->status = LocalStatus::Rejected;
+            $locked->rejected_at = now();
+            $locked->error_message = $reason;
+            $locked->save();
+
+            return true;
+        });
+
+        if ($moved) {
+            $generation->refresh();
+        }
+
+        return $moved;
+    }
+
+    /**
+     * The row of metadata.local_id when it is a UUID, else the row of the Pixelforge id.
+     */
+    private function lockRow(Snapshot $snapshot): Generation
+    {
+        $localId = $snapshot->metadata['local_id'] ?? null;
+        $localId = is_string($localId) && Str::isUuid($localId) ? $localId : null;
+
+        $query = Generation::query()->lockForUpdate();
+        $generation = $localId !== null
+            ? $query->whereKey($localId)->first()
+            : $query->where('pixelforge_id', $snapshot->id)->first();
+
+        if ($generation === null) {
+            throw UnknownGeneration::for($snapshot->id, $localId);
+        }
+
+        if ($generation->pixelforge_id !== null && $generation->pixelforge_id !== $snapshot->id) {
+            throw UnknownGeneration::claimedByAnother($snapshot->id, $generation->id, $generation->pixelforge_id);
+        }
+
+        return $generation;
+    }
+
+    private function move(Generation $generation, Snapshot $snapshot, LocalStatus $to): void
+    {
+        $generation->status = $to;
+        $generation->rates = self::rates($snapshot);
+        $generation->queued_at = $snapshot->createdAt;
+        $generation->started_at = $snapshot->startedAt;
+
+        if ($to === LocalStatus::Succeeded) {
+            $this->succeed($generation, $snapshot);
+        } elseif ($to === LocalStatus::Failed) {
+            $generation->error_code = $snapshot->error?->code;
+            $generation->error_message = $snapshot->error?->message;
+            $generation->completed_at = $snapshot->completedAt;
+        }
+    }
+
+    /**
+     * The usage, the image and the cost of the snapshot, and the one charge of the generation.
+     */
+    private function succeed(Generation $generation, Snapshot $snapshot): void
+    {
+        if ($snapshot->usage === null) {
+            throw new InvalidArgumentException("The succeeded Pixelforge generation \"{$snapshot->id}\" has no usage.");
+        }
+
+        if ($snapshot->completedAt === null) {
+            throw new InvalidArgumentException("The succeeded Pixelforge generation \"{$snapshot->id}\" has no completed_at.");
+        }
+
+        $usage = [
+            'input_text_tokens' => $snapshot->usage->inputTextTokens,
+            'input_image_tokens' => $snapshot->usage->inputImageTokens,
+            'output_tokens' => $snapshot->usage->outputTokens,
+            'reasoning_tokens' => $snapshot->usage->reasoningTokens,
+            'total_tokens' => $snapshot->usage->totalTokens,
+        ];
+        $cost = $this->calculator->calculate(Usage::fromArray($usage), Rates::fromArray(self::rates($snapshot)));
+
+        $generation->usage = $usage;
+        $generation->image_url = $snapshot->imageUrl;
+        $generation->image_url_expires_at = $snapshot->imageUrlExpiresAt;
+        $generation->completed_at = $snapshot->completedAt;
+        $generation->provider_cost = $cost->providerCost;
+        $generation->user_charge = $cost->userCharge;
+
+        $charge = new Charge;
+        $charge->generation_id = $generation->id;
+        $charge->user_id = $generation->user_id;
+        $charge->provider_cost = $cost->providerCost;
+        $charge->user_charge = $cost->userCharge;
+        $charge->completed_at = $snapshot->completedAt;
+        $charge->save();
+    }
+
+    /**
+     * @return array<string, string> USD per 1M tokens, the decimal strings as received
+     */
+    private static function rates(Snapshot $snapshot): array
+    {
+        return [
+            'input_text_tokens' => $snapshot->rates->inputText,
+            'input_image_tokens' => $snapshot->rates->inputImage,
+            'output_tokens' => $snapshot->rates->output,
+            'reasoning_tokens' => $snapshot->rates->reasoning,
+        ];
+    }
+}
