@@ -34,7 +34,7 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * 120 estimates a minute per user: one per 300 ms pause in the edits, with room to spare.
+     * 120 estimates a minute per user; the form asks once per 300 ms pause in the edits.
      */
     protected function configureRateLimits(): void
     {
