@@ -10,6 +10,7 @@ Route::middleware(['auth'])->group(function () {
     Route::inertia('generate', 'Generate')->name('generate');
     Route::get('history', [HistoryController::class, 'index'])->name('history');
     Route::post('generations', [GenerationController::class, 'store'])->name('generations.store');
+    Route::get('generations/{generation}', [GenerationController::class, 'show'])->name('generations.show');
 });
 
 require __DIR__.'/settings.php';
