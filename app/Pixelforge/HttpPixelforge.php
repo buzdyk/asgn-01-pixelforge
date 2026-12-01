@@ -7,7 +7,9 @@ use App\Pixelforge\Data\Generation;
 use App\Pixelforge\Data\GenerationPage;
 use App\Pixelforge\Data\Pricing;
 use App\Pixelforge\Data\UsageReport;
+use App\Pixelforge\Errors\InvalidApiKey;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
@@ -16,8 +18,11 @@ use InvalidArgumentException;
 use UnexpectedValueException;
 
 /**
- * The only class that calls Pixelforge over HTTP. A connection error or a timeout throws
- * Laravel's ConnectionException unchanged.
+ * The only class that calls Pixelforge over HTTP. A non-2xx answer throws the
+ * PixelforgeRequestFailed subclass of its error code (App\Pixelforge\Errors), and an
+ * invalid_api_key is also logged at error level. A connection error or a timeout throws
+ * PixelforgeUnreachable, or GenerationOutcomeUnknown on create, with the ConnectionException as
+ * its previous exception.
  */
 final class HttpPixelforge implements Pixelforge
 {
@@ -30,7 +35,7 @@ final class HttpPixelforge implements Pixelforge
 
     public function createGeneration(CreateGenerationParams $params, string $idempotencyKey): Generation
     {
-        $response = $this->send('POST', 'generations', $params->toBody(), ['Idempotency-Key' => $idempotencyKey]);
+        $response = $this->send('POST', 'generations', $params->toBody(), $idempotencyKey);
 
         return Generation::fromArray($this->json($response), $response->header('Idempotent-Replayed') === 'true');
     }
@@ -71,18 +76,36 @@ final class HttpPixelforge implements Pixelforge
 
     /**
      * @param  array<string, mixed>  $data  The query of a GET, the JSON body of a POST.
-     * @param  array<string, string>  $headers
+     * @param  ?string  $idempotencyKey  Only on create: a connection error then has an unknown outcome.
      */
-    private function send(string $method, string $path, array $data = [], array $headers = []): Response
+    private function send(string $method, string $path, array $data = [], ?string $idempotencyKey = null): Response
     {
-        $response = $this->request()->withHeaders($headers)->send($method, $path, [
-            $method === 'GET' ? 'query' : 'json' => $data,
-        ]);
+        $headers = $idempotencyKey === null ? [] : ['Idempotency-Key' => $idempotencyKey];
+
+        try {
+            $response = $this->request()->withHeaders($headers)->send($method, $path, [
+                $method === 'GET' ? 'query' : 'json' => $data,
+            ]);
+        } catch (ConnectionException $e) {
+            throw $idempotencyKey === null
+                ? new PixelforgeUnreachable($method, '/'.$path, $e)
+                : new GenerationOutcomeUnknown($idempotencyKey, $e);
+        }
 
         $this->logRateLimit($method, $path, $response);
 
         if (! $response->successful()) {
-            throw PixelforgeRequestFailed::fromResponse($method, '/'.$path, $response);
+            $exception = PixelforgeRequestFailed::fromResponse($method, '/'.$path, $response);
+
+            if ($exception instanceof InvalidApiKey) {
+                Log::error('Pixelforge rejected the API key. Check PIXELFORGE_API_KEY.', [
+                    'method' => $method,
+                    'path' => '/'.$path,
+                    'status' => $response->status(),
+                ]);
+            }
+
+            throw $exception;
         }
 
         return $response;

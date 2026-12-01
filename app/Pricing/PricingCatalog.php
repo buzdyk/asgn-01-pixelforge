@@ -4,6 +4,7 @@ namespace App\Pricing;
 
 use App\Pixelforge\Data\Pricing;
 use App\Pixelforge\Pixelforge;
+use App\Pixelforge\PixelforgeException;
 use App\Pixelforge\PixelforgeNotConfigured;
 use App\Pixelforge\PixelforgeRequestFailed;
 use Carbon\CarbonImmutable;
@@ -80,7 +81,7 @@ final class PricingCatalog
 
         try {
             return $this->fetch();
-        } catch (PixelforgeNotConfigured|PixelforgeRequestFailed|HttpClientException|UnexpectedValueException|InvalidRateException $e) {
+        } catch (PixelforgeNotConfigured|PixelforgeException|HttpClientException|UnexpectedValueException|InvalidRateException $e) {
             $retryAfter = $e instanceof PixelforgeRequestFailed ? ($e->retryAfter ?? 0) : 0;
             $this->cache->put(self::FAILED_KEY, true, min(max(self::RETRY_SECONDS, $retryAfter), self::MAX_PAUSE_SECONDS));
             $priceList = $lastGood ?? $this->fallback();

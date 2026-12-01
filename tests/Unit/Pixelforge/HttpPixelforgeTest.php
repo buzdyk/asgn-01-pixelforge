@@ -5,9 +5,22 @@ use App\Enums\GenerationSize;
 use App\Pixelforge\Data\CreateGenerationParams;
 use App\Pixelforge\Data\GenerationError;
 use App\Pixelforge\Data\GenerationUsage;
+use App\Pixelforge\Errors\ConcurrencyLimitExceeded;
+use App\Pixelforge\Errors\ContentPolicyViolation;
+use App\Pixelforge\Errors\DailyLimitExceeded;
+use App\Pixelforge\Errors\DateRangeTooLong;
+use App\Pixelforge\Errors\IdempotencyKeyReused;
+use App\Pixelforge\Errors\InvalidApiKey;
+use App\Pixelforge\Errors\NotFound;
+use App\Pixelforge\Errors\Overloaded;
+use App\Pixelforge\Errors\RateLimitExceeded;
+use App\Pixelforge\Errors\ValidationFailed;
+use App\Pixelforge\GenerationOutcomeUnknown;
 use App\Pixelforge\GenerationStatus;
 use App\Pixelforge\Pixelforge;
+use App\Pixelforge\PixelforgeException;
 use App\Pixelforge\PixelforgeRequestFailed;
+use App\Pixelforge\PixelforgeUnreachable;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
@@ -316,11 +329,120 @@ it('throws PixelforgeRequestFailed on a non-2xx answer with no error envelope', 
     });
 });
 
-it('lets a connection error pass through unchanged', function () {
-    Http::fake([PIXELFORGE_BASE.'/*' => Http::failedConnection('cURL error 28: Operation timed out')]);
+$create = fn () => pixelforge()->createGeneration(new CreateGenerationParams('A lighthouse'), 'key-1');
+$get = fn () => pixelforge()->getGeneration('gen_1');
+$usage = fn () => pixelforge()->getUsage(CarbonImmutable::parse('2026-01-01'), CarbonImmutable::parse('2026-11-01'));
 
-    expect(fn () => pixelforge()->getGeneration('gen_1'))
-        ->toThrow(ConnectionException::class, 'cURL error 28: Operation timed out');
+it('throws one typed exception per error code, chosen by the code', function (
+    ?int $status, string|array|null $body, array $headers, Closure $call, array $expected,
+) {
+    // 22:30 in New York is 03:30 UTC of the next day, so the next UTC midnight is 2026-11-06.
+    $this->travelTo(CarbonImmutable::parse('2026-11-04T22:30:00-05:00'));
+    Http::fake([PIXELFORGE_BASE.'/*' => $status === null
+        ? Http::failedConnection('cURL error 28: Operation timed out')
+        : Http::response($body, $status, $headers)]);
+
+    try {
+        $call();
+        $this->fail('No exception was thrown.');
+    } catch (PixelforgeException $e) {
+        $actual = [
+            'class' => $e::class,
+            'retryable' => $e->retryable(),
+            'retryAfter' => $e instanceof PixelforgeRequestFailed ? $e->retryAfter : null,
+        ];
+        if ($e instanceof ValidationFailed) {
+            $actual += ['param' => $e->param, 'errors' => $e->errors];
+        }
+        if ($e instanceof DailyLimitExceeded) {
+            $actual += ['resetsAt' => $e->resetsAt->format('Y-m-d\TH:i:sP')];
+        }
+        if ($e instanceof PixelforgeUnreachable) {
+            $actual += ['previous' => $e->getPrevious() instanceof ConnectionException];
+        }
+        if ($e instanceof GenerationOutcomeUnknown) {
+            $actual += ['idempotencyKey' => $e->idempotencyKey];
+        }
+
+        expect($actual)->toBe($expected);
+    }
+})->with([
+    '401 invalid_api_key' => [401, pixelforgeFixture('error-invalid-api-key'), [], $get, [
+        'class' => InvalidApiKey::class, 'retryable' => false, 'retryAfter' => null,
+    ]],
+    '422 validation_failed' => [422, pixelforgeFixture('error-validation-failed'), [], $create, [
+        'class' => ValidationFailed::class, 'retryable' => false, 'retryAfter' => null,
+        'param' => 'size',
+        'errors' => ['size' => ['The size must be one of: 1024x1024, 1536x1024, 1024x1536.']],
+    ]],
+    '400 content_policy_violation' => [400, pixelforgeFixture('error-content-policy-violation'), [], $create, [
+        'class' => ContentPolicyViolation::class, 'retryable' => false, 'retryAfter' => null,
+    ]],
+    '404 not_found' => [404, pixelforgeFixture('error-not-found'), [], $get, [
+        'class' => NotFound::class, 'retryable' => false, 'retryAfter' => null,
+    ]],
+    '409 idempotency_key_reused' => [409, pixelforgeFixture('error-idempotency-key-reused'), [], $create, [
+        'class' => IdempotencyKeyReused::class, 'retryable' => false, 'retryAfter' => null,
+    ]],
+    '429 rate_limit_exceeded' => [429, pixelforgeFixture('error-rate-limit-exceeded'), ['Retry-After' => '30'], $create, [
+        'class' => RateLimitExceeded::class, 'retryable' => true, 'retryAfter' => 30,
+    ]],
+    '429 rate_limit_exceeded, Retry-After not whole seconds' => [429, pixelforgeFixture('error-rate-limit-exceeded'), ['Retry-After' => '1.5'], $get, [
+        'class' => RateLimitExceeded::class, 'retryable' => true, 'retryAfter' => null,
+    ]],
+    '429 concurrency_limit_exceeded' => [429, pixelforgeFixture('error-concurrency-limit-exceeded'), ['Retry-After' => '5'], $create, [
+        'class' => ConcurrencyLimitExceeded::class, 'retryable' => true, 'retryAfter' => 5,
+    ]],
+    '429 concurrency_limit_exceeded, no Retry-After' => [429, pixelforgeFixture('error-concurrency-limit-exceeded'), [], $create, [
+        'class' => ConcurrencyLimitExceeded::class, 'retryable' => true, 'retryAfter' => null,
+    ]],
+    '429 daily_limit_exceeded' => [429, pixelforgeFixture('error-daily-limit-exceeded'), [], $create, [
+        'class' => DailyLimitExceeded::class, 'retryable' => false, 'retryAfter' => null,
+        'resetsAt' => '2026-11-06T00:00:00+00:00',
+    ]],
+    '503 overloaded' => [503, pixelforgeFixture('error-overloaded'), ['Retry-After' => '2'], $create, [
+        'class' => Overloaded::class, 'retryable' => true, 'retryAfter' => 2,
+    ]],
+    '422 date_range_too_long' => [422, pixelforgeFixture('error-date-range-too-long'), [], $usage, [
+        'class' => DateRangeTooLong::class, 'retryable' => false, 'retryAfter' => null,
+    ]],
+    'a known code under another status' => [503, pixelforgeFixture('error-not-found'), [], $get, [
+        'class' => NotFound::class, 'retryable' => false, 'retryAfter' => null,
+    ]],
+    'unknown code, 4xx' => [400, pixelforgeFixture('error-unknown-code'), [], $create, [
+        'class' => PixelforgeRequestFailed::class, 'retryable' => false, 'retryAfter' => null,
+    ]],
+    'unknown code, 5xx' => [500, pixelforgeFixture('error-unknown-code'), ['Retry-After' => '7'], $create, [
+        'class' => PixelforgeRequestFailed::class, 'retryable' => true, 'retryAfter' => 7,
+    ]],
+    'no error envelope, 5xx' => [502, 'Bad Gateway', [], $get, [
+        'class' => PixelforgeRequestFailed::class, 'retryable' => true, 'retryAfter' => null,
+    ]],
+    'no error envelope, 4xx' => [403, 'Forbidden', [], $get, [
+        'class' => PixelforgeRequestFailed::class, 'retryable' => false, 'retryAfter' => null,
+    ]],
+    'connection error or timeout on a GET' => [null, null, [], $get, [
+        'class' => PixelforgeUnreachable::class, 'retryable' => true, 'retryAfter' => null,
+        'previous' => true,
+    ]],
+    'connection error or timeout on create' => [null, null, [], $create, [
+        'class' => GenerationOutcomeUnknown::class, 'retryable' => true, 'retryAfter' => null,
+        'previous' => true, 'idempotencyKey' => 'key-1',
+    ]],
+]);
+
+it('logs an invalid API key at error level, without the key', function () {
+    Http::fake([PIXELFORGE_BASE.'/pricing' => Http::response(pixelforgeFixture('error-invalid-api-key'), 401)]);
+
+    $logged = collectLogs();
+
+    expect(fn () => pixelforge()->getPricing())->toThrow(InvalidApiKey::class);
+
+    $lines = $logged();
+    expect($lines)->toHaveCount(1)
+        ->and($lines[0]->level)->toBe('error')
+        ->and($lines[0]->context)->toBe(['method' => 'GET', 'path' => '/pricing', 'status' => 401])
+        ->and(json_encode([$lines[0]->message, $lines[0]->context]))->not->toContain(PIXELFORGE_KEY);
 });
 
 it('refuses an unknown status, size or quality', function (string $field, string $value) {
@@ -414,7 +536,7 @@ it('puts the API key in no log line and no exception message', function () {
     }
 
     expect($messages)->toHaveCount(3)
-        ->and($logged())->toHaveCount(2)
+        ->and($logged())->toHaveCount(3)
         ->and(json_encode([$messages, array_map(fn (MessageLogged $log) => [$log->message, $log->context], $logged())]))
         ->not->toContain(PIXELFORGE_KEY);
 });
