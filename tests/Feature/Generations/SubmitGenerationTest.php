@@ -11,9 +11,11 @@ use App\Pixelforge\RetryPolicy;
 use App\Pixelforge\UnknownGeneration;
 use App\Pricing\InvalidRateException;
 use Illuminate\Http\Client\Request;
+use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Queue\Jobs\FakeJob;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
@@ -629,6 +631,25 @@ test('the tries of the queue do not end a slot wait', function () {
     expect(DB::table('failed_jobs')->count())->toBe(0)
         ->and(DB::table('jobs')->count())->toBe(1)
         ->and(DB::table('jobs')->value('attempts'))->toBe(0);
+    expectStillPending($generation);
+    expect($generation->fresh()?->waiting_since?->toDateTimeString())->toBe('2026-12-01 10:00:00');
+});
+
+test('a slot wait on the sync queue ends the job, with no nested run', function () {
+    // With a wait limit of 0, a nested run would end the wait at once, so the test ends either way.
+    config(['queue.default' => 'sync', 'services.pixelforge.slot_wait.max_seconds' => 0]);
+    fillSlots();
+    $generation = Generation::factory()->create();
+    Http::fake();
+    $runs = 0;
+    Event::listen(JobProcessing::class, function () use (&$runs) {
+        $runs++;
+    });
+
+    SubmitGeneration::dispatch($generation->id);
+
+    expect($runs)->toBe(1);
+    Http::assertNothingSent();
     expectStillPending($generation);
     expect($generation->fresh()?->waiting_since?->toDateTimeString())->toBe('2026-12-01 10:00:00');
 });

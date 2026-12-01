@@ -19,6 +19,7 @@ use App\Pixelforge\PixelforgeRequestFailed;
 use App\Pixelforge\RetryPolicy;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Queue\Jobs\SyncJob;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 use UnexpectedValueException;
@@ -160,7 +161,8 @@ final class SubmitGeneration implements ShouldQueue
 
     /**
      * Tries again in a fresh job that carries the error attempts so far, or ends the wait after
-     * max_seconds since its start.
+     * max_seconds since its start. The sync queue ignores a delay, so there the fresh job would run
+     * at once inside this one: the job is released, which ends it with no retry.
      */
     private function waitForSlot(Generation $generation, GenerationSync $sync, ?int $retryAfter): void
     {
@@ -177,6 +179,12 @@ final class SubmitGeneration implements ShouldQueue
 
         $maxRetryAfter = config()->integer('services.pixelforge.retry.max_retry_after_seconds');
         $delay = max(min($retryAfter ?? 5, $maxRetryAfter), random_int(5, 10));
+
+        if ($this->job instanceof SyncJob) {
+            $this->release($delay);
+
+            return;
+        }
 
         // This try was a slot wait, not an error.
         self::dispatch($generation->id, $this->priorErrorAttempts + $this->attempts() - 1)
