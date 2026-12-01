@@ -273,10 +273,15 @@ test('an invalid API key rejects the row with the generic message and logs one e
     runSubmit($generation)->assertNotReleased();
 
     expectRejected($generation, FailureMessage::GENERIC, 'invalid_api_key');
-    $log->shouldHaveReceived('error')->once()->withArgs(
-        fn (string $message, array $context) => str_contains($message, 'API key')
-            && ! str_contains($message.json_encode($context), 'pf_test_1e4c7a2b9d5f8e3a'),
-    );
+    $log->shouldHaveReceived('error')->once();
+    $log->shouldHaveReceived('error')->withArgs(fn (string $message) => str_contains($message, 'API key'));
+
+    foreach (['emergency', 'alert', 'critical', 'error', 'warning', 'notice', 'info', 'debug', 'log'] as $level) {
+        $log->shouldNotHaveReceived(
+            $level,
+            fn (mixed ...$args) => str_contains((string) json_encode($args), 'pf_test_1e4c7a2b9d5f8e3a'),
+        );
+    }
 });
 
 test('a retryable error releases the job with the delay of the policy and the row stays pending', function (Closure $fake) {
