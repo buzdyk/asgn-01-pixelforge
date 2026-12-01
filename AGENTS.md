@@ -37,6 +37,12 @@ Each check runs one tool, only checks, and exits non-zero on any finding.
   no watch (ADR 0019). The script sets `LARAVEL_BYPASS_ENV_CHECK=1`: laravel-vite-plugin refuses
   to start under `CI=true` otherwise. `pnpm test <file>` runs the test files whose path contains
   `<file>`.
+- `composer audit`: the Composer advisories, and abandoned packages, of the installed packages.
+  An accepted advisory goes in `config.audit.ignore` of `composer.json`, with its reason.
+- `pnpm audit --prod`: the npm advisories of the production dependencies. An accepted advisory
+  goes in `audit.ignore` of `pnpm-workspace.yaml`, with its reason.
+
+The two audits need network access: each one fetches the advisories of its registry.
 
 The fix scripts rewrite files:
 

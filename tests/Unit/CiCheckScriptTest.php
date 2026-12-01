@@ -20,6 +20,8 @@ const CI_CHECK_ORDER = [
     'pnpm typecheck',
     'pnpm test',
     'composer test',
+    'composer audit',
+    'pnpm audit --prod',
 ];
 
 /**
@@ -92,7 +94,7 @@ afterEach(function () {
     }
 });
 
-it('runs the six checks in order and exits 0 when each passes', function () {
+it('runs the eight checks in order and exits 0 when each passes', function () {
     $dir = ciCheckScratch();
     $process = runCiCheck($dir);
 
@@ -101,14 +103,16 @@ it('runs the six checks in order and exits 0 when each passes', function () {
     foreach (CI_CHECK_ORDER as $check) {
         expect($process->getOutput())->toMatch('/^  passed  '.preg_quote($check, '/').'$/m');
     }
-    expect($process->getOutput())->toContain('All 6 checks passed.')
+    expect($process->getOutput())->toContain('All 8 checks passed.')
         ->and(str_contains($process->getOutput(), 'FAILED'))->toBeFalse();
 });
 
 it('runs every check when some fail, names each failed one and exits non-zero', function (array $failing) {
     $dir = ciCheckScratch();
     foreach ($failing as $check) {
-        touch("{$dir}/fail-".str_replace(' ', '-', $check));
+        // The fake tool fails on its tool and first argument: `pnpm audit --prod` is fail-pnpm-audit.
+        [$tool, $script] = explode(' ', $check);
+        touch("{$dir}/fail-{$tool}-{$script}");
     }
 
     $process = runCiCheck($dir);
@@ -119,11 +123,12 @@ it('runs every check when some fail, names each failed one and exits non-zero', 
         $status = in_array($check, $failing, true) ? 'FAILED' : 'passed';
         expect($process->getOutput())->toMatch('/^  '.$status.'  '.preg_quote($check, '/').'$/m');
     }
-    expect($process->getOutput())->toContain(count($failing).' of 6 checks failed:')
-        ->and(str_contains($process->getOutput(), 'All 6 checks passed.'))->toBeFalse();
+    expect($process->getOutput())->toContain(count($failing).' of 8 checks failed:')
+        ->and(str_contains($process->getOutput(), 'All 8 checks passed.'))->toBeFalse();
 })->with([
     'the first' => [['composer lint']],
-    'the last' => [['composer test']],
+    'the last' => [['pnpm audit --prod']],
+    'an audit' => [['composer audit']],
     'two' => [['composer analyse', 'pnpm typecheck']],
     'all' => [CI_CHECK_ORDER],
 ]);

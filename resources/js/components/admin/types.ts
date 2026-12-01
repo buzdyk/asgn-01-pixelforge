@@ -32,3 +32,17 @@ export type ReportCharge = {
     providerCost: string;
     profit: string;
 };
+
+export type UsageFigures = { generations: number; cost: string };
+
+/** Our charges of one UTC day next to Pixelforge's GET /v1/usage. diff is ours minus theirs, signed. */
+export type UsageDay = {
+    date: string;
+    matches: boolean;
+    ours: UsageFigures;
+    theirs: UsageFigures;
+    diff: UsageFigures;
+};
+
+/** The deferred prop: undefined until it loads. */
+export type UsageComparison = { days: UsageDay[] } | { error: string };

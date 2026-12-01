@@ -14,7 +14,8 @@ services:
     ports:
       - "8000:8000"
       - "5173:5173"
-    # GH_TOKEN, LINEAR_API_KEY and the git author (gitignored; initializeCommand creates it).
+    # GH_TOKEN, LINEAR_API_KEY, the git author and the local PIXELFORGE_API_KEY (gitignored;
+    # initializeCommand creates it).
     env_file: .env
     # The real environment wins over the app's .env, so the app uses Postgres in the container.
     # DB_DATABASE is not here: each checkout names its own in .env (see scripts/worktree.sh).

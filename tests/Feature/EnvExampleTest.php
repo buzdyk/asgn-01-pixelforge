@@ -35,24 +35,23 @@ test('only config calls env', function () {
     }
 });
 
-test('pixelforge config from env example', function () {
+test('pixelforge config from env example', function (array $local) {
+    // The local env (.env, the container env) must not leak in: the README's real-API setup sets
+    // the poll lines, and this test runs in that setup too.
+    $restoreLocal = setEnv($local);
     $values = Dotenv::parse(File::get(base_path('.env.example')));
-    $keys = ['PIXELFORGE_DRIVER', 'PIXELFORGE_BASE_URL', 'PIXELFORGE_API_KEY', 'PIXELFORGE_WEBHOOK_SECRET'];
-    $saved = array_map(fn (string $key) => $_SERVER[$key] ?? null, array_combine($keys, $keys));
+    $keys = array_values(array_filter(
+        array_unique(keysRead(File::get(config_path('services.php')))),
+        fn (string $key) => str_starts_with($key, 'PIXELFORGE_'),
+    ));
+    // A key commented out in the example is unset, so config takes its default.
+    $restore = setEnv(array_combine($keys, array_map(fn (string $key) => $values[$key] ?? null, $keys)));
 
     try {
-        foreach ($keys as $key) {
-            $_SERVER[$key] = $values[$key];
-        }
         $config = (require config_path('services.php'))['pixelforge'];
     } finally {
-        foreach ($saved as $key => $value) {
-            if ($value === null) {
-                unset($_SERVER[$key]);
-            } else {
-                $_SERVER[$key] = $value;
-            }
-        }
+        $restore();
+        $restoreLocal();
     }
 
     expect($config)->toBe([
@@ -89,7 +88,24 @@ test('pixelforge config from env example', function () {
             'max_backoff_seconds' => 3600,
         ],
     ]);
-});
+})->with([
+    'no local env' => [[]],
+    'the local real-API env' => [[
+        'PIXELFORGE_DRIVER' => 'http',
+        'PIXELFORGE_API_KEY' => 'local-key',
+        'PIXELFORGE_FAKE_WEBHOOKS' => 'false',
+        'PIXELFORGE_POLL_EVERY_SECONDS' => '10',
+        'PIXELFORGE_POLL_STALE_SECONDS' => '5',
+    ]],
+]);
+
+test('the pixelforge key line of each env example is empty', function (string $path) {
+    // The local key lives in .devcontainer/.env, which is gitignored; no key goes into git.
+    $values = Dotenv::parse(File::get(base_path($path)));
+
+    expect($values)->toHaveKey('PIXELFORGE_API_KEY')
+        ->and($values['PIXELFORGE_API_KEY'])->toBe('');
+})->with(['.env.example', '.devcontainer/.env.example']);
 
 test('tests use the fake pixelforge driver', function () {
     expect(config('services.pixelforge.driver'))->toBe('fake');
@@ -102,4 +118,41 @@ function keysRead(string $php): array
     preg_match_all("/^(?!\s*\/\/).*?\benv\(\s*'([A-Z0-9_]+)'/m", $php, $matches);
 
     return $matches[1];
+}
+
+/**
+ * Set each key in $_SERVER, $_ENV and getenv(), the three places env() reads; null unsets it.
+ *
+ * @param  array<string, string|null>  $values
+ * @return Closure(): void restores the old values
+ */
+function setEnv(array $values): Closure
+{
+    $saved = [];
+    foreach ($values as $key => $value) {
+        $saved[$key] = [$_SERVER[$key] ?? null, $_ENV[$key] ?? null, getenv($key)];
+        if ($value === null) {
+            unset($_SERVER[$key], $_ENV[$key]);
+            putenv($key);
+        } else {
+            $_SERVER[$key] = $_ENV[$key] = $value;
+            putenv("{$key}={$value}");
+        }
+    }
+
+    return function () use ($saved): void {
+        foreach ($saved as $key => [$server, $env, $getenv]) {
+            if ($server === null) {
+                unset($_SERVER[$key]);
+            } else {
+                $_SERVER[$key] = $server;
+            }
+            if ($env === null) {
+                unset($_ENV[$key]);
+            } else {
+                $_ENV[$key] = $env;
+            }
+            putenv($getenv === false ? $key : "{$key}={$getenv}");
+        }
+    };
 }
