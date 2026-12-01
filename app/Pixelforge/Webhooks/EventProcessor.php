@@ -23,7 +23,7 @@ final class EventProcessor
     public function __construct(private readonly GenerationSync $sync) {}
 
     /**
-     * @param  string  $payload  the verified raw event body, stored as Pixelforge sent it
+     * @param  string  $payload  the verified raw event body, stored as JSON without re-encoding
      */
     public function process(string $eventId, string $type, string $payload): EventOutcome
     {
