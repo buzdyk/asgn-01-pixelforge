@@ -59,19 +59,37 @@ class PixelforgeRequestFailed extends PixelforgeException
     public static function fromResponse(string $method, string $path, Response $response): self
     {
         $error = $response->json('error');
-        $error = is_array($error) ? $error : [];
+
+        return self::fromEnvelope(
+            $method,
+            $path,
+            $response->status(),
+            is_array($error) ? $error : [],
+            ['Retry-After' => $response->header('Retry-After')],
+        );
+    }
+
+    /**
+     * The exception of an answer with this status, error envelope and headers. The code of the
+     * envelope picks the class; the Retry-After header gives retryAfter when it is whole seconds.
+     *
+     * @param  array<array-key, mixed>  $error  The `error` object of the body.
+     * @param  array<string, string>  $headers  The headers of the answer, any case of the names.
+     */
+    public static function fromEnvelope(string $method, string $path, int $status, array $error, array $headers = []): self
+    {
         $string = fn (string $key): ?string => is_string($error[$key] ?? null) ? $error[$key] : null;
 
         $code = $string('code');
-        $retryAfter = $response->header('Retry-After');
+        $retryAfter = array_change_key_case($headers, CASE_LOWER)['retry-after'] ?? '';
 
         $class = self::CLASSES[$code ?? ''] ?? self::class;
 
         return new $class(
-            message: "Pixelforge {$method} {$path} answered {$response->status()}"
+            message: "Pixelforge {$method} {$path} answered {$status}"
                 .($code === null ? '' : " {$code}")
                 .($string('message') === null ? '.' : ": {$string('message')}"),
-            status: $response->status(),
+            status: $status,
             errorCode: $code,
             type: $string('type'),
             param: $string('param'),

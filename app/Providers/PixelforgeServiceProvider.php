@@ -2,10 +2,12 @@
 
 namespace App\Providers;
 
+use App\Pixelforge\Fake\FakePixelforge;
 use App\Pixelforge\HttpPixelforge;
 use App\Pixelforge\Pixelforge;
 use App\Pixelforge\PixelforgeNotConfigured;
 use App\Pixelforge\RetryPolicy;
+use App\Pricing\CostCalculator;
 use App\Pricing\PricingCatalog;
 use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Contracts\Config\Repository;
@@ -23,23 +25,11 @@ class PixelforgeServiceProvider extends ServiceProvider
             $config = $this->app->make(Repository::class);
             $driver = $config->string('services.pixelforge.driver');
 
-            // The fake driver comes with ASGN-42.
-            if ($driver !== 'http') {
-                throw PixelforgeNotConfigured::unknownDriver($driver);
-            }
-
-            $apiKey = $config->get('services.pixelforge.api_key');
-
-            if (! is_string($apiKey) || $apiKey === '') {
-                throw PixelforgeNotConfigured::missing('PIXELFORGE_API_KEY');
-            }
-
-            return new HttpPixelforge(
-                baseUrl: $config->string('services.pixelforge.base_url'),
-                apiKey: $apiKey,
-                connectTimeout: $config->integer('services.pixelforge.connect_timeout'),
-                timeout: $config->integer('services.pixelforge.timeout'),
-            );
+            return match ($driver) {
+                'http' => $this->http($config),
+                'fake' => $this->fake($config),
+                default => throw PixelforgeNotConfigured::unknownDriver($driver),
+            };
         });
 
         $this->app->singleton(PricingCatalog::class, fn (): PricingCatalog => new PricingCatalog(
@@ -59,5 +49,40 @@ class PixelforgeServiceProvider extends ServiceProvider
                 maxRetryAfterSeconds: $config->integer('services.pixelforge.retry.max_retry_after_seconds'),
             );
         });
+    }
+
+    private function http(Repository $config): HttpPixelforge
+    {
+        $apiKey = $config->get('services.pixelforge.api_key');
+
+        if (! is_string($apiKey) || $apiKey === '') {
+            throw PixelforgeNotConfigured::missing('PIXELFORGE_API_KEY', 'http');
+        }
+
+        return new HttpPixelforge(
+            baseUrl: $config->string('services.pixelforge.base_url'),
+            apiKey: $apiKey,
+            connectTimeout: $config->integer('services.pixelforge.connect_timeout'),
+            timeout: $config->integer('services.pixelforge.timeout'),
+        );
+    }
+
+    /** The fake needs no API key, but signs its webhooks with the secret (ADR 0009). */
+    private function fake(Repository $config): FakePixelforge
+    {
+        if ($this->app->isProduction()) {
+            throw PixelforgeNotConfigured::fakeInProduction();
+        }
+
+        $secret = $config->get('services.pixelforge.webhook_secret');
+
+        if (! is_string($secret) || $secret === '') {
+            throw PixelforgeNotConfigured::missing('PIXELFORGE_WEBHOOK_SECRET', 'fake');
+        }
+
+        return new FakePixelforge(
+            costs: $this->app->make(CostCalculator::class),
+            randomFailures: $config->boolean('services.pixelforge.fake.random_failures'),
+        );
     }
 }
