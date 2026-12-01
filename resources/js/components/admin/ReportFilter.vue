@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useForm } from '@inertiajs/vue3';
+import { useForm, usePage } from '@inertiajs/vue3';
 import type { ReportRange } from '@/components/admin/types';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -15,6 +15,18 @@ const props = defineProps<{
 // The form keeps what the admin typed: after a validation error the server
 // shows the default range, and the state of the form stays.
 const form = useForm({ from: props.range.from, to: props.range.to });
+
+// A bad link loaded in a new tab (not a submit of this form) redirects here
+// with the errors in the session: show them next to their fields too.
+const { from: fromError, to: toError } = usePage().props.errors;
+
+if (fromError) {
+    form.setError('from', fromError);
+}
+
+if (toError) {
+    form.setError('to', toError);
+}
 
 function submit(): void {
     form.get(report.url(), { preserveState: true, preserveScroll: true });

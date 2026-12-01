@@ -73,6 +73,17 @@ test('a bad range is a validation error next to the filter', function (array $qu
     'more than 366 days' => [['from' => '2025-11-29', 'to' => '2026-11-30'], 'from', 'A range can have at most 366 days. This one has 367.'],
 ]);
 
+test('a bad link loaded fresh lands on the report with its error in the props', function () {
+    $this->actingAs(reportAdmin())
+        ->followingRedirects()
+        ->get(route('admin.report', ['from' => '2026-11-10', 'to' => '2026-11-09']))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('admin/Report')
+            ->where('range', ['from' => '2026-11-02', 'to' => '2026-12-01'])
+            ->where('errors.from', 'The start date must be on or before the end date (2026-11-09).'));
+});
+
 test('a bad range is a 422 for a JSON request', function () {
     $this->actingAs(reportAdmin())
         ->getJson(route('admin.report', ['from' => 'yesterday']))
