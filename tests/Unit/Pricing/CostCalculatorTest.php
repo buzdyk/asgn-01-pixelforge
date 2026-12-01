@@ -7,7 +7,7 @@ use App\Pricing\Rates;
 use App\Pricing\TokenType;
 use App\Pricing\Usage;
 
-// Pure unit tests: no database, no clock. The rates are the docs rates unless a row says otherwise.
+// The rates are the docs rates unless a row says otherwise.
 
 /**
  * @param  array<string, mixed>  $overrides
