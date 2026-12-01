@@ -46,7 +46,7 @@ class ChargeFactory extends Factory
 
     /**
      * A charge whose Pixelforge completed_at is the given instant (UTC); the report counts it
-     * on the UTC date of it (ADR 0020).
+     * on the UTC date of it (ADR 0021).
      */
     public function completedAt(DateTimeInterface|string $at): static
     {

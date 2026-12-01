@@ -1,4 +1,4 @@
-# 0020. The admin report counts charges by the UTC day of completion
+# 0021. The admin report counts charges by the UTC day of completion
 
 Status: accepted
 Date: 2026-12-01

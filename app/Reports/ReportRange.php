@@ -6,7 +6,7 @@ use Carbon\CarbonImmutable;
 use Carbon\CarbonPeriodImmutable;
 
 /**
- * A range of UTC days, both inclusive (ADR 0020). A charge is in the range when the UTC date of
+ * A range of UTC days, both inclusive (ADR 0021). A charge is in the range when the UTC date of
  * its completed_at is.
  */
 final readonly class ReportRange

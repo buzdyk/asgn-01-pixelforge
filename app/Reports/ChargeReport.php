@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * What the users were charged, what Pixelforge charged us, and the profit, for a range of UTC
- * days (ADR 0020). It reads only the charges table: one row per succeeded generation (ADR 0005).
+ * days (ADR 0021). It reads only the charges table: one row per succeeded generation (ADR 0005).
  * A day is the UTC date of the completed_at of Pixelforge. The sums run in SQL on the bigint
  * nanodollars, each cast back to bigint so it reaches Money as an int (ADR 0002).
  */

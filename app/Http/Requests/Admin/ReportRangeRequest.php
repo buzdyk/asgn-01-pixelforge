@@ -8,7 +8,7 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
 /**
- * The range of the admin report: from and to, UTC dates, both inclusive (ADR 0020). A missing
+ * The range of the admin report: from and to, UTC dates, both inclusive (ADR 0021). A missing
  * one comes from the default range of the last 30 days. A failure goes back to the same page
  * with no query, so a bad link cannot loop.
  */
