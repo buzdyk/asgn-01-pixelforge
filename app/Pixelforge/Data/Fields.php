@@ -4,6 +4,8 @@ namespace App\Pixelforge\Data;
 
 use BackedEnum;
 use Carbon\CarbonImmutable;
+use DateTimeImmutable;
+use DateTimeZone;
 use UnexpectedValueException;
 
 /**
@@ -151,16 +153,21 @@ final class Fields
             return null;
         }
 
-        return CarbonImmutable::createFromFormat('!Y-m-d', $value, 'UTC')
-            ?: throw self::unexpected($key, 'a date YYYY-MM-DD', $value);
+        return self::parse($value, ['!Y-m-d'])
+            ?? throw self::unexpected($key, 'a date YYYY-MM-DD', $value);
     }
 
     /**
+     * An ISO-8601 time with an offset or Z, with or without fractional seconds, in UTC.
+     *
      * @param  array<array-key, mixed>  $data
      */
     public static function time(array $data, string $key): CarbonImmutable
     {
-        return CarbonImmutable::parse(self::string($data, $key))->utc();
+        $value = self::string($data, $key);
+
+        return self::parse($value, ['Y-m-d\TH:i:sP', 'Y-m-d\TH:i:s.uP'])?->utc()
+            ?? throw self::unexpected($key, 'an ISO-8601 time', $value);
     }
 
     /**
@@ -184,6 +191,25 @@ final class Fields
 
         return $enum::tryFrom($value)
             ?? throw new UnexpectedValueException("Pixelforge sent an unknown {$key} \"{$value}\".");
+    }
+
+    /**
+     * The value in the first format that reads all of it as a real date: no rollover such as
+     * 2026-02-31 to March 3, no trailing data.
+     *
+     * @param  list<string>  $formats
+     */
+    private static function parse(string $value, array $formats): ?CarbonImmutable
+    {
+        foreach ($formats as $format) {
+            $parsed = DateTimeImmutable::createFromFormat($format, $value, new DateTimeZone('UTC'));
+
+            if ($parsed !== false && DateTimeImmutable::getLastErrors() === false) {
+                return CarbonImmutable::instance($parsed);
+            }
+        }
+
+        return null;
     }
 
     private static function unexpected(string $key, string $expected, mixed $value): UnexpectedValueException

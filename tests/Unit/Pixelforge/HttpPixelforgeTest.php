@@ -14,6 +14,7 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 
 const PIXELFORGE_BASE = 'https://pixelforge.test/v1';
 const PIXELFORGE_KEY = 'pf_test_9c1d7e2a4b6f8a0c';
@@ -322,6 +323,30 @@ it('refuses an unknown status, size or quality', function (string $field, string
     ['status', 'cancelled'],
     ['size', '512x512'],
     ['quality', 'ultra'],
+]);
+
+it('refuses a time or a date that is not a real ISO-8601 value', function (string $fixture, string $path, string $value, Closure $call) {
+    $body = pixelforgeFixture($fixture);
+    data_set($body, $path, $value);
+    Http::fake([PIXELFORGE_BASE.'/*' => Http::response($body)]);
+
+    expect($call)->toThrow(UnexpectedValueException::class, Str::afterLast($path, '.').' as string');
+})->with([
+    'empty created_at' => ['generation-succeeded', 'created_at', '', fn () => pixelforge()->getGeneration('gen_1')],
+    'created_at not a time' => ['generation-succeeded', 'created_at', 'nope', fn () => pixelforge()->getGeneration('gen_1')],
+    'usage date that rolls over' => ['usage', 'data.0.date', '2026-02-31', fn () => pixelforge()->getUsage(now()->toImmutable(), now()->toImmutable())],
+]);
+
+it('reads a time with fractional seconds or an offset as UTC', function (string $value, string $expected) {
+    $fixture = pixelforgeFixture('generation-succeeded');
+    $fixture['created_at'] = $value;
+    Http::fake([PIXELFORGE_BASE.'/generations/*' => Http::response($fixture)]);
+
+    expect(pixelforge()->getGeneration('gen_1')->createdAt->format('Y-m-d\TH:i:s.uP'))->toBe($expected);
+})->with([
+    'Z' => ['2026-11-04T14:03:11Z', '2026-11-04T14:03:11.000000+00:00'],
+    'fractional seconds' => ['2026-11-04T14:03:11.123456Z', '2026-11-04T14:03:11.123456+00:00'],
+    'offset' => ['2026-11-04T16:03:11+02:00', '2026-11-04T14:03:11.000000+00:00'],
 ]);
 
 it('logs the rate limit headers once per response, without the key', function () {
