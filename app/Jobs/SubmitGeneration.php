@@ -17,10 +17,12 @@ use App\Pixelforge\Pixelforge;
 use App\Pixelforge\PixelforgeException;
 use App\Pixelforge\PixelforgeRequestFailed;
 use App\Pixelforge\RetryPolicy;
+use App\Pixelforge\UnknownGeneration;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Log;
 use Throwable;
+use UnexpectedValueException;
 
 /**
  * Sends a pending generation to Pixelforge, with its id as the Idempotency-Key and
@@ -74,10 +76,14 @@ final class SubmitGeneration implements ShouldQueue
 
         try {
             $snapshot = $pixelforge->createGeneration($params, $generation->id);
+        } catch (UnexpectedValueException $e) {
+            // A 2xx that does not map: Pixelforge created the generation.
+            self::markOutcomeUnknown($generation);
+
+            throw $e;
         } catch (PixelforgeException $e) {
-            if (self::outcomeUnknown($e) && $generation->submit_outcome_unknown_at === null) {
-                $generation->submit_outcome_unknown_at = now();
-                $generation->save();
+            if (self::outcomeUnknown($e)) {
+                self::markOutcomeUnknown($generation);
             }
 
             $delay = $policy->delay($e, $this->attempts());
@@ -91,7 +97,14 @@ final class SubmitGeneration implements ShouldQueue
             return;
         }
 
-        $sync->apply($snapshot);
+        try {
+            $sync->apply($snapshot);
+        } catch (UnknownGeneration $e) {
+            // A 202 of no known row: Pixelforge created a generation that the sync could not tie to the row.
+            self::markOutcomeUnknown($generation);
+
+            throw $e;
+        }
     }
 
     /**
@@ -130,6 +143,17 @@ final class SubmitGeneration implements ShouldQueue
         }
 
         $sync->reject($generation, self::reason($e), $e->errorCode);
+    }
+
+    /**
+     * Records the first create of the row that may have created the generation (ADR 0008).
+     */
+    private static function markOutcomeUnknown(Generation $generation): void
+    {
+        if ($generation->submit_outcome_unknown_at === null) {
+            $generation->submit_outcome_unknown_at = now();
+            $generation->save();
+        }
     }
 
     /**

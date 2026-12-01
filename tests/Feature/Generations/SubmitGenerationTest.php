@@ -364,7 +364,7 @@ test('after an unknown outcome on an earlier attempt, no last answer rejects the
     'invalid_api_key' => ['error-invalid-api-key', 401],
 ]);
 
-test('any other throwable fails the job on its first try, logs the failure and the row stays pending', function (Closure $arrange, string $exception) {
+test('any other throwable fails the job on its first try, logs the failure and the row stays pending', function (Closure $arrange, string $exception, bool $marked) {
     $log = Log::spy();
     $generation = Generation::factory()->create();
     $arrange($generation);
@@ -375,6 +375,9 @@ test('any other throwable fails the job on its first try, logs the failure and t
     expect(DB::table('jobs')->count())->toBe(0)
         ->and(DB::table('failed_jobs')->count())->toBe(1);
     expectStillPending($generation);
+    // A 2xx means Pixelforge created the generation, so no later answer may reject the row.
+    expect($generation->fresh()?->submit_outcome_unknown_at?->toDateTimeString())
+        ->toBe($marked ? '2026-12-01 10:00:00' : null);
     // The exception handler reports the throwable too; one error is the log of failed().
     $log->shouldHaveReceived('error')->withArgs(
         fn (mixed $message, mixed $context = []) => is_array($context)
@@ -382,10 +385,10 @@ test('any other throwable fails the job on its first try, logs the failure and t
             && ($context['exception'] ?? null) === $exception,
     )->once();
 })->with([
-    'a 2xx body that does not map' => [fn (Generation $generation) => Http::fake([SUBMIT_URL => Http::response(['id' => 'gen_1'], 202)]), UnexpectedValueException::class],
+    'a 2xx body that does not map' => [fn (Generation $generation) => Http::fake([SUBMIT_URL => Http::response(['id' => 'gen_1'], 202)]), UnexpectedValueException::class, true],
     'a 202 of no known row' => [fn (Generation $generation) => Http::fake([SUBMIT_URL => Http::response(
         array_replace(pixelforgeFixture('generation-queued'), ['metadata' => ['local_id' => '0193a1b2-0000-7000-8000-000000000000']]),
         202,
-    )]), UnknownGeneration::class],
-    'no Pixelforge configured' => [fn (Generation $generation) => config(['services.pixelforge.api_key' => null]), PixelforgeNotConfigured::class],
+    )]), UnknownGeneration::class, true],
+    'no Pixelforge configured' => [fn (Generation $generation) => config(['services.pixelforge.api_key' => null]), PixelforgeNotConfigured::class, false],
 ]);
