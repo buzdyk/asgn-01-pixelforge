@@ -108,7 +108,7 @@ final class Fields
 
     /**
      * A JSON object of strings. PHP stores a numeric key such as "42" as an int, so the keys are
-     * ints or strings.
+     * ints or strings, and a JSON list of strings reads the same as an object with keys "0", "1".
      *
      * @param  array<array-key, mixed>  $data
      * @return array<array-key, string>
@@ -146,7 +146,8 @@ final class Fields
     }
 
     /**
-     * A day as YYYY-MM-DD, at midnight UTC.
+     * A day as YYYY-MM-DD, at midnight UTC. PHP's Y also takes a short year, so "26-02-03" reads
+     * as the year 26; the parse refuses only a value that is not a real day.
      *
      * @param  array<array-key, mixed>  $data
      */
@@ -163,7 +164,9 @@ final class Fields
     }
 
     /**
-     * An ISO-8601 time with an offset or Z, with or without fractional seconds, in UTC.
+     * An ISO-8601 time with up to six fractional digits, in UTC. PHP's P also takes a zone
+     * abbreviation such as EST, so the parse refuses a value that is not a time, not each value
+     * that is not ISO-8601.
      *
      * @param  array<array-key, mixed>  $data
      */
