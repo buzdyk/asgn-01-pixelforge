@@ -149,9 +149,10 @@ https_page() {
         echo "$1: no https asset URL of the build" >&2
         return 1
     fi
-    # The form action is a Wayfinder path that the browser resolves against this https page; an
-    # absolute http URL anywhere would be mixed content.
-    if grep -o 'http://[^"]*' "$tmp/body"; then
+    # An absolute http URL anywhere would be mixed content: in the HTML (http://) or in the Inertia
+    # page JSON, which escapes the slashes (http:\/\/). tests/Feature/TrustedProxiesTest.php
+    # matches the same pattern.
+    if grep -oE 'http:(//|\\/\\/)[^"]*' "$tmp/body"; then
         echo "$1: an http:// URL behind the proxy" >&2
         return 1
     fi

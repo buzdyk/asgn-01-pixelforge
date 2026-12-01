@@ -1,15 +1,30 @@
 <?php
 
+use Inertia\Inertia;
 use Inertia\Testing\AssertableInertia as Assert;
 
 // Laravel Cloud ends TLS at its edge and forwards plain http with X-Forwarded-Proto: https. The app
 // trusts that header (ADR 0001), so the URLs it builds are https behind the edge.
 
+/**
+ * The http URLs of a page body: in the HTML (http://) and in the Inertia page JSON, which
+ * json_encode writes with escaped slashes (http:\/\/). scripts/prod-check greps the same pattern.
+ *
+ * @return list<string>
+ */
+function httpUrls(string $body): array
+{
+    preg_match_all('#http:(//|\\\\/\\\\/)[^"]*#', $body, $matches);
+
+    return $matches[0];
+}
+
 test('the login page builds https asset URLs behind the proxy', function () {
     $response = $this->get('/login', ['X-Forwarded-Proto' => 'https'])
-        ->assertOk()
-        ->assertDontSee('http://', escape: false);
+        ->assertOk();
     $body = (string) $response->getContent();
+
+    expect(httpUrls($body))->toBe([]);
 
     expect($body)->toMatch('#<script type="module" src="https://[^"]+/build/assets/app-[^"]+\.js"#');
     expect($body)->toMatch('#<link rel="stylesheet" href="https://[^"]+/build/assets/app-[^"]+\.css"#');
@@ -37,4 +52,19 @@ test('without the header the URLs stay http', function () {
     $body = (string) $this->get('/login')->assertOk()->getContent();
 
     expect($body)->toMatch('#<script type="module" src="http://[^"]+/build/assets/app-[^"]+\.js"#');
+});
+
+test('an absolute URL in the page props is https behind the proxy', function () {
+    Inertia::share('probe', fn () => url('/x'));
+
+    // The plain request first: the URL generator keeps the scheme of the first request it sees.
+    $plain = (string) $this->get('/login')->assertOk()->getContent();
+    $https = (string) $this->get('/login', ['X-Forwarded-Proto' => 'https'])->assertOk()->getContent();
+
+    // The page JSON escapes the slashes, so only the escaped form of the check sees the prop.
+    $probe = preg_match('#"probe":"(http:[^"]*)"#', $plain, $match) ? $match[1] : null;
+    expect($probe)->toStartWith('http:\\/\\/')->toEndWith('\\/x')
+        ->and(httpUrls($plain))->toContain($probe)
+        ->and(httpUrls($https))->toBe([])
+        ->and($https)->toContain('"probe":"https:\\/\\/');
 });
