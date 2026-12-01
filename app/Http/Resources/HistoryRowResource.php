@@ -5,13 +5,15 @@ namespace App\Http\Resources;
 use App\Enums\GenerationStatus;
 use App\Models\Generation;
 use App\Money\Money;
+use App\Pixelforge\FailureMessage;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
  * One row of the History page. The server decides all that the row shows: the money strings
- * (ADR 0004), the amount kind (ADR 0005), whether the status is terminal, and whether the image
- * has expired. Never the provider cost, the usage or the rates.
+ * (ADR 0004), the amount kind (ADR 0005), whether the status is terminal, whether the image
+ * has expired, and the failure message of the error code (ADR 0017). Never the provider cost,
+ * the usage or the rates.
  *
  * @mixin Generation
  */
@@ -42,6 +44,7 @@ class HistoryRowResource extends JsonResource
                 'max_exact' => $generation->estimate_max->formatFull(),
             ],
             'charge' => $this->charge($generation),
+            'failure' => $this->failure($generation),
             'created_at' => $generation->created_at?->utc()->toIso8601ZuluString(),
         ];
     }
@@ -85,5 +88,18 @@ class HistoryRowResource extends JsonResource
             ],
             GenerationStatus::Pending, GenerationStatus::Queued, GenerationStatus::Processing => null,
         };
+    }
+
+    /**
+     * The message of the error code, never the provider text (ADR 0017), and the note that failed
+     * work cost nothing (ADR 0005). Null unless the row failed or was rejected.
+     *
+     * @return array{message: string, note: string}|null
+     */
+    private function failure(Generation $generation): ?array
+    {
+        $message = FailureMessage::for($generation->status, $generation->error_code, $generation->error_message);
+
+        return $message === null ? null : ['message' => $message, 'note' => FailureMessage::NOTE];
     }
 }

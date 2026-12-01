@@ -76,7 +76,7 @@ test('the page renders the GenerationShow component with the fields of the contr
     $props = detailProps($this, $generation);
 
     expect(array_keys($props))->toBe([
-        'id', 'prompt', 'size', 'quality', 'status', 'is_terminal', 'waiting_for_slot', 'image', 'estimate', 'charge', 'created_at',
+        'id', 'prompt', 'size', 'quality', 'status', 'is_terminal', 'waiting_for_slot', 'image', 'estimate', 'charge', 'failure', 'created_at',
         'reference_images', 'timeline', 'breakdown',
     ])
         ->and($props['timeline'])->toBe([

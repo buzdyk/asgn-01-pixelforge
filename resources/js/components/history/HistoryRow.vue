@@ -2,6 +2,7 @@
 import { Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import { estimateExact, estimateText } from '@/components/history/estimate';
+import FailureNote from '@/components/history/FailureNote.vue';
 import HistoryAmount from '@/components/history/HistoryAmount.vue';
 import HistoryImage from '@/components/history/HistoryImage.vue';
 import StatusBadge from '@/components/history/StatusBadge.vue';
@@ -54,6 +55,7 @@ const exactEstimate = computed(() => estimateExact(props.row.estimate));
                     :waiting-for-slot="row.waiting_for_slot"
                     :stale="stale && !row.is_terminal"
                 />
+                <FailureNote v-if="row.failure" :failure="row.failure" />
             </div>
 
             <dl class="flex shrink-0 flex-col gap-1 sm:items-end">

@@ -27,7 +27,7 @@ Each check runs one tool, only checks, and exits non-zero on any finding.
   `php artisan test`: `composer test -- tests/Feature/Webhooks/PixelforgeWebhookTest.php` runs
   one file, `composer test -- --filter=<name>` one test. The `Browser` suite (`tests/Browser/`)
   drives Chromium with the Pest browser plugin; the test runs the queue and moves the clock
-  itself (ADR 0015).
+  itself (ADR 0016).
 - `composer lint`: `pint --test`.
 - `composer analyse`: Larastan (`phpstan.neon`, level 7, no baseline) over `app/`, `config/`,
   `database/`, `routes/` and `tests/`.

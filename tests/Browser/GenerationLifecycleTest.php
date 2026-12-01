@@ -11,7 +11,7 @@ use Tests\TestCase;
 
 /*
  * Register, Generate, submit, then History, on the fake driver (ADR 0009). The test is the worker
- * and moves the clock past each delay of the fake (ADR 0015); the poll of the page (ADR 0010)
+ * and moves the clock past each delay of the fake (ADR 0016); the poll of the page (ADR 0010)
  * shows each status.
  */
 

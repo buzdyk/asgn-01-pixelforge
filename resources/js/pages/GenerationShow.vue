@@ -8,6 +8,7 @@ import GenerationDetails from '@/components/generation/GenerationDetails.vue';
 import GenerationImage from '@/components/generation/GenerationImage.vue';
 import GenerationTimeline from '@/components/generation/GenerationTimeline.vue';
 import type { GenerationDetail } from '@/components/generation/types';
+import FailureNote from '@/components/history/FailureNote.vue';
 import StaleNotice from '@/components/history/StaleNotice.vue';
 import StatusBadge from '@/components/history/StatusBadge.vue';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -60,6 +61,10 @@ const { stale, lastUpdated } = useStatusPoll(['generation'], inFlight);
                             :status="generation.status"
                             :waiting-for-slot="generation.waiting_for_slot"
                             :stale="stale && !generation.is_terminal"
+                        />
+                        <FailureNote
+                            v-if="generation.failure"
+                            :failure="generation.failure"
                         />
                         <GenerationDetails :generation="generation" />
                     </section>

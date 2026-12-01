@@ -5,6 +5,7 @@ use App\Jobs\SubmitGeneration;
 use App\Models\Charge;
 use App\Models\Generation;
 use App\Pixelforge\Data\Generation as Snapshot;
+use App\Pixelforge\FailureMessage;
 use App\Pixelforge\GenerationSync;
 use App\Pixelforge\PixelforgeNotConfigured;
 use App\Pixelforge\RetryPolicy;
@@ -234,12 +235,12 @@ test('a final error rejects the row with its message and keeps the code', functi
     expectRejected($generation, $message, $code);
     Http::assertSentCount(1);
 })->with([
-    'content_policy_violation' => ['error-content-policy-violation', 400, SubmitGeneration::CONTENT_POLICY, 'content_policy_violation'],
+    'content_policy_violation' => ['error-content-policy-violation', 400, FailureMessage::CONTENT_POLICY, 'content_policy_violation'],
     'validation_failed' => ['error-validation-failed', 422, 'The selected size is invalid.', 'validation_failed'],
-    'daily_limit_exceeded' => ['error-daily-limit-exceeded', 429, SubmitGeneration::DAILY_LIMIT, 'daily_limit_exceeded'],
-    'invalid_api_key' => ['error-invalid-api-key', 401, SubmitGeneration::GENERIC, 'invalid_api_key'],
-    'not_found' => ['error-not-found', 404, SubmitGeneration::GENERIC, 'not_found'],
-    'an unknown 4xx code' => ['error-unknown-code', 400, SubmitGeneration::GENERIC, 'some_future_code'],
+    'daily_limit_exceeded' => ['error-daily-limit-exceeded', 429, FailureMessage::DAILY_LIMIT, 'daily_limit_exceeded'],
+    'invalid_api_key' => ['error-invalid-api-key', 401, FailureMessage::GENERIC, 'invalid_api_key'],
+    'not_found' => ['error-not-found', 404, FailureMessage::GENERIC, 'not_found'],
+    'an unknown 4xx code' => ['error-unknown-code', 400, FailureMessage::GENERIC, 'some_future_code'],
 ]);
 
 test('a daily limit is rejected at once, with no delay until midnight', function () {
@@ -248,7 +249,7 @@ test('a daily limit is rejected at once, with no delay until midnight', function
 
     runSubmit($generation)->assertNotReleased();
 
-    expectRejected($generation, SubmitGeneration::DAILY_LIMIT, 'daily_limit_exceeded');
+    expectRejected($generation, FailureMessage::DAILY_LIMIT, 'daily_limit_exceeded');
 });
 
 test('a reused idempotency key rejects the row and logs an error with the generation id', function () {
@@ -258,9 +259,23 @@ test('a reused idempotency key rejects the row and logs an error with the genera
 
     runSubmit($generation)->assertNotReleased();
 
-    expectRejected($generation, SubmitGeneration::GENERIC, 'idempotency_key_reused');
+    expectRejected($generation, FailureMessage::GENERIC, 'idempotency_key_reused');
     $log->shouldHaveReceived('error')->once()->withArgs(
         fn (string $message, array $context) => ($context['generation_id'] ?? null) === $generation->id,
+    );
+});
+
+test('an invalid API key rejects the row with the generic message and logs one error with no key', function () {
+    $log = Log::spy();
+    $generation = Generation::factory()->create();
+    fakeCreateError('error-invalid-api-key', 401);
+
+    runSubmit($generation)->assertNotReleased();
+
+    expectRejected($generation, FailureMessage::GENERIC, 'invalid_api_key');
+    $log->shouldHaveReceived('error')->once()->withArgs(
+        fn (string $message, array $context) => str_contains($message, 'API key')
+            && ! str_contains($message.json_encode($context), 'pf_test_1e4c7a2b9d5f8e3a'),
     );
 });
 
@@ -295,7 +310,7 @@ test('a provider limit or overload on the last attempt rejects the row as busy',
 
     $job->assertNotReleased();
     $job->assertNotFailed();
-    expectRejected($generation, SubmitGeneration::BUSY, $code);
+    expectRejected($generation, FailureMessage::BUSY, $code);
 })->with([
     'rate_limit_exceeded' => ['error-rate-limit-exceeded', 429, 'rate_limit_exceeded'],
     'overloaded' => ['error-overloaded', 503, 'overloaded'],
@@ -625,7 +640,7 @@ test('a slot wait past the limit rejects the row as busy and frees the hold', fu
     $job->assertNotReleased();
     $job->assertNotFailed();
     Queue::assertNothingPushed();
-    expectRejected($generation, SubmitGeneration::BUSY, 'concurrency_limit_exceeded');
+    expectRejected($generation, FailureMessage::BUSY, 'concurrency_limit_exceeded');
 })->with([
     'the local gate' => [fn () => fillSlots()],
     'a 429' => [fn () => fakeCreateError('error-concurrency-limit-exceeded', 429)],
@@ -639,7 +654,7 @@ test('the wait limit comes from the config', function () {
 
     runSubmit($generation);
 
-    expectRejected($generation, SubmitGeneration::BUSY, 'concurrency_limit_exceeded');
+    expectRejected($generation, FailureMessage::BUSY, 'concurrency_limit_exceeded');
 });
 
 test('a slot wait past the limit after a create of unknown outcome leaves the row pending and logs a warning', function (Closure $arrange) {
@@ -687,7 +702,7 @@ test('the error budget stays max_attempts across slot waits', function () {
     $job = runSubmit($generation, attempt: 2, priorErrorAttempts: 3);
 
     $job->assertNotReleased();
-    expectRejected($generation, SubmitGeneration::BUSY, 'overloaded');
+    expectRejected($generation, FailureMessage::BUSY, 'overloaded');
 });
 
 test('a create after a slot wait moves the row on and keeps the wait start as a record', function () {
