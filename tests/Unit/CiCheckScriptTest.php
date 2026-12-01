@@ -18,6 +18,7 @@ const CI_CHECK_ORDER = [
     'composer analyse',
     'pnpm lint',
     'pnpm typecheck',
+    'pnpm test',
     'composer test',
 ];
 
@@ -91,7 +92,7 @@ afterEach(function () {
     }
 });
 
-it('runs the five checks in order and exits 0 when each passes', function () {
+it('runs the six checks in order and exits 0 when each passes', function () {
     $dir = ciCheckScratch();
     $process = runCiCheck($dir);
 
@@ -100,7 +101,7 @@ it('runs the five checks in order and exits 0 when each passes', function () {
     foreach (CI_CHECK_ORDER as $check) {
         expect($process->getOutput())->toMatch('/^  passed  '.preg_quote($check, '/').'$/m');
     }
-    expect($process->getOutput())->toContain('All 5 checks passed.')
+    expect($process->getOutput())->toContain('All 6 checks passed.')
         ->and(str_contains($process->getOutput(), 'FAILED'))->toBeFalse();
 });
 
@@ -118,8 +119,8 @@ it('runs every check when some fail, names each failed one and exits non-zero', 
         $status = in_array($check, $failing, true) ? 'FAILED' : 'passed';
         expect($process->getOutput())->toMatch('/^  '.$status.'  '.preg_quote($check, '/').'$/m');
     }
-    expect($process->getOutput())->toContain(count($failing).' of 5 checks failed:')
-        ->and(str_contains($process->getOutput(), 'All 5 checks passed.'))->toBeFalse();
+    expect($process->getOutput())->toContain(count($failing).' of 6 checks failed:')
+        ->and(str_contains($process->getOutput(), 'All 6 checks passed.'))->toBeFalse();
 })->with([
     'the first' => [['composer lint']],
     'the last' => [['composer test']],
