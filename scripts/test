@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# `composer test`: clears the cached config, then runs the tests. The arguments go to
+# `php artisan test` only, so `composer test -- tests/Feature/Foo.php` runs one file.
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+php artisan config:clear --ansi
+exec php artisan test "$@"

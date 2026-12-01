@@ -57,8 +57,7 @@
             "@php artisan dev"
         ],
         "test": [
-            "@php artisan config:clear --ansi",
-            "@php artisan test"
+            "scripts/test"
         ],
         "lint": [
             "pint --parallel --test"
