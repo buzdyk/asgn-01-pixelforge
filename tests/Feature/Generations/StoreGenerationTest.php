@@ -141,6 +141,63 @@ test('an invalid submit saves no row and dispatches no job', function (array $in
     'an empty reference image' => [submitInput(['reference_images' => ['']]), 'reference_images.0'],
 ]);
 
+test('a prompt of only whitespace goes back with the prompt message and keeps the input', function () {
+    $this->actingAs(User::factory()->create())
+        ->from(route('generate'))
+        ->post(route('generations.store'), submitInput(['prompt' => "  \n\t  "]))
+        ->assertRedirect(route('generate'))
+        ->assertSessionHasErrors(['prompt' => 'Enter a prompt.'])
+        ->assertSessionHasInput('size', '1536x1024');
+
+    expect(Generation::query()->count())->toBe(0);
+    Queue::assertNothingPushed();
+});
+
+test('a prompt of exactly 4000 multibyte characters is accepted', function () {
+    Http::fake([STORE_PIXELFORGE_BASE.'/pricing' => Http::response(pixelforgeFixture('pricing'))]);
+    $prompt = str_repeat('é', 3998).'🎨🎨';
+
+    expect(mb_strlen($prompt))->toBe(4000)
+        ->and(strlen($prompt))->toBeGreaterThan(4000);
+
+    $this->actingAs(User::factory()->create())
+        ->post(route('generations.store'), submitInput(['prompt' => $prompt]))
+        ->assertSessionHasNoErrors()
+        ->assertRedirect(route('history'));
+
+    expect(Generation::query()->sole()->prompt)->toBe($prompt);
+});
+
+test('a prompt of 4001 characters gets the length message', function () {
+    $this->actingAs(User::factory()->create())
+        ->from(route('generate'))
+        ->post(route('generations.store'), submitInput(['prompt' => str_repeat('é', 4001)]))
+        ->assertRedirect(route('generate'))
+        ->assertSessionHasErrors(['prompt' => 'The prompt can be at most 4,000 characters.']);
+
+    expect(Generation::query()->count())->toBe(0);
+});
+
+test('a bad reference image row gets the row message on its own index', function (string $url) {
+    $this->actingAs(User::factory()->create())
+        ->from(route('generate'))
+        ->post(route('generations.store'), submitInput(['reference_images' => [
+            'https://example.com/a.png',
+            'https://example.com/b.png',
+            $url,
+        ]]))
+        ->assertRedirect(route('generate'))
+        ->assertSessionHasErrors(['reference_images.2' => 'Enter an http or https URL, or remove this row.'])
+        ->assertSessionDoesntHaveErrors(['reference_images.0', 'reference_images.1']);
+
+    expect(Generation::query()->count())->toBe(0);
+})->with([
+    'blank' => [''],
+    'only spaces' => ['   '],
+    'not a URL' => ['not a url'],
+    'not http' => ['ftp://example.com/a.png'],
+]);
+
 test('an invalid JSON submit answers 422', function () {
     $this->actingAs(User::factory()->create())
         ->postJson(route('generations.store'), submitInput(['size' => '512x512']))

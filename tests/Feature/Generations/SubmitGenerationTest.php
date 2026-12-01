@@ -530,6 +530,46 @@ test('the rows that wait ahead count against the limit', function (array $aheadO
     'a wait past its time limit is not ahead' => [[600, 30], null, false],
 ]);
 
+test('of two waits that started in the same second, the lower id is ahead', function (string $otherId, bool $waits) {
+    Queue::fake();
+    fillSlots(2);
+    Generation::factory()->create(['id' => $otherId, 'waiting_since' => now()->subSeconds(30)]);
+    $generation = Generation::factory()->create([
+        'id' => '00000000-0000-7000-8000-000000000002',
+        'waiting_since' => now()->subSeconds(30),
+    ]);
+    fakeCreate($generation);
+
+    runSubmit($generation);
+
+    if ($waits) {
+        Http::assertNothingSent();
+        Queue::assertPushed(SubmitGeneration::class, 1);
+    } else {
+        Http::assertSentCount(1);
+        Queue::assertNothingPushed();
+    }
+})->with([
+    'a tied wait with a lower id is ahead' => ['00000000-0000-7000-8000-000000000001', true],
+    'a tied wait with a higher id is behind' => ['00000000-0000-7000-8000-000000000003', false],
+]);
+
+test('only pending rows count as waits ahead', function () {
+    Queue::fake();
+    fillSlots(1);
+    Generation::factory()->succeeded()->create(['waiting_since' => now()->subSeconds(30)]);
+    Generation::factory()->rejected()->create(['waiting_since' => now()->subSeconds(30)]);
+    Generation::factory()->queued()->create(['waiting_since' => now()->subSeconds(30)]);
+    $generation = Generation::factory()->create();
+    fakeCreate($generation);
+
+    runSubmit($generation);
+
+    Http::assertSentCount(1);
+    Queue::assertNothingPushed();
+    expect($generation->fresh()?->status)->toBe(GenerationStatus::Queued);
+});
+
 test('a 429 concurrency_limit_exceeded is a slot wait, with the delay from Retry-After', function (array $headers, int $min, int $max) {
     Queue::fake();
     $generation = Generation::factory()->create(['updated_at' => now()->subMinute()]);

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Image, ImageOff } from '@lucide/vue';
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 
 const props = defineProps<{
     url: string | null;
@@ -10,6 +10,15 @@ const props = defineProps<{
 
 // The URL that failed to load in the browser: it shows as expired, like a URL past its expiry.
 const brokenUrl = ref<string | null>(null);
+const image = ref<HTMLImageElement | null>(null);
+
+// The server-rendered <img> can fail before hydration attaches @error: check it once mounted.
+// A lazy image not requested yet is not complete, so @error handles it later.
+onMounted(() => {
+    if (image.value?.complete && image.value.naturalWidth === 0) {
+        brokenUrl.value = shown.value;
+    }
+});
 
 const shown = computed(() =>
     props.url !== null && props.url !== brokenUrl.value ? props.url : null,
@@ -25,6 +34,7 @@ const expired = computed(
     >
         <img
             v-if="shown"
+            ref="image"
             :key="shown"
             :src="shown"
             :alt="alt"

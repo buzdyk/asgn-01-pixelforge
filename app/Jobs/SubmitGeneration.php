@@ -33,11 +33,11 @@ use UnexpectedValueException;
  * proves Pixelforge created nothing (ADR 0008): after an unknown outcome it stays pending, for a
  * resend with the same key.
  *
- * A full slot limit of the account is a wait, not an error (ADR 0014): our own in-flight rows at
- * the limit (the local gate), or a 429 concurrency_limit_exceeded. The row stays pending, and a
- * fresh job with the error attempts so far tries again, so a slot wait uses none of the error
- * budget. After max_seconds of waiting the row is rejected as busy, unless a create of it had an
- * unknown outcome.
+ * A full slot limit of the account is a wait, not an error (ADR 0014): our own in-flight rows and
+ * the waits ahead of this one at the limit (the local gate), or a 429 concurrency_limit_exceeded.
+ * The row stays pending, and a fresh job with the error attempts so far tries again, so a slot
+ * wait uses none of the error budget. After max_seconds of waiting the row is rejected as busy,
+ * unless a create of it had an unknown outcome.
  */
 final class SubmitGeneration implements ShouldQueue
 {
