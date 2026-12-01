@@ -144,7 +144,7 @@ test('a cost that differs by one nanodollar is a mismatch', function () {
         ->and($day->toArray())->toMatchArray([
             'ours' => ['generations' => 1, 'cost' => '$0.169080001'],
             'theirs' => ['generations' => 1, 'cost' => '$0.169080000'],
-            'diff' => ['generations' => 0, 'cost' => '$0.000000001'],
+            'diff' => ['generations' => 0, 'cost' => '+$0.000000001'],
         ]);
 });
 

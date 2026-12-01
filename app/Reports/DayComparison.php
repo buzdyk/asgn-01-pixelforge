@@ -37,8 +37,14 @@ final readonly class DayComparison
             'theirs' => ['generations' => $this->theirGenerations, 'cost' => $this->theirCost->formatFull()],
             'diff' => [
                 'generations' => $this->ourGenerations - $this->theirGenerations,
-                'cost' => $this->ourCost->subtract($this->theirCost)->formatFull(),
+                'cost' => self::signed($this->ourCost->subtract($this->theirCost)),
             ],
         ];
+    }
+
+    /** The difference with its sign: formatFull() gives a negative amount its '-' only. */
+    private static function signed(Money $amount): string
+    {
+        return ($amount->isNegative() || $amount->isZero() ? '' : '+').$amount->formatFull();
     }
 }

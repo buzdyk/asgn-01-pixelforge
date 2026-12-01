@@ -8,7 +8,7 @@ defineProps<{
     day: UsageDay;
 }>();
 
-/** A positive count difference gets its sign; the cost has its own from the server. */
+/** A positive count difference gets its '+'; the server signs the cost difference. */
 function signed(value: number): string {
     return value > 0 ? `+${value}` : String(value);
 }
