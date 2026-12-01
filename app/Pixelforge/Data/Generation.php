@@ -4,7 +4,7 @@ namespace App\Pixelforge\Data;
 
 use App\Enums\GenerationQuality;
 use App\Enums\GenerationSize;
-use App\Pixelforge\GenerationStatus;
+use App\Enums\Pixelforge\GenerationStatus;
 use Carbon\CarbonImmutable;
 
 final readonly class Generation

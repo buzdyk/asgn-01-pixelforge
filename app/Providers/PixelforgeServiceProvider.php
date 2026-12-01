@@ -2,10 +2,10 @@
 
 namespace App\Providers;
 
+use App\Exceptions\Pixelforge\PixelforgeNotConfigured;
 use App\Pixelforge\Fake\FakePixelforge;
 use App\Pixelforge\HttpPixelforge;
 use App\Pixelforge\Pixelforge;
-use App\Pixelforge\PixelforgeNotConfigured;
 use App\Pixelforge\RetryPolicy;
 use App\Pricing\CostCalculator;
 use App\Pricing\PricingCatalog;
@@ -83,6 +83,10 @@ class PixelforgeServiceProvider extends ServiceProvider
         return new FakePixelforge(
             costs: $this->app->make(CostCalculator::class),
             randomFailures: $config->boolean('services.pixelforge.fake.random_failures'),
+            cache: $this->app->make(Cache::class),
+            ratePerMinute: $config->integer('services.pixelforge.fake.rate_per_minute'),
+            dailyLimit: $config->integer('services.pixelforge.fake.daily_limit'),
+            rejectKey: $config->boolean('services.pixelforge.fake.reject_key'),
         );
     }
 }

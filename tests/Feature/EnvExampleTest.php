@@ -63,7 +63,13 @@ test('pixelforge config from env example', function () {
         'connect_timeout' => 5,
         'timeout' => 15,
         'pricing_ttl' => 3600,
-        'fake' => ['random_failures' => false, 'webhooks' => true],
+        'fake' => [
+            'random_failures' => false,
+            'webhooks' => true,
+            'rate_per_minute' => 60,
+            'daily_limit' => 500,
+            'reject_key' => false,
+        ],
         'retry' => [
             'max_attempts' => 5,
             'base_seconds' => 5,

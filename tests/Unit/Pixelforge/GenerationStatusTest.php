@@ -1,7 +1,7 @@
 <?php
 
 use App\Enums\GenerationStatus as LocalGenerationStatus;
-use App\Pixelforge\GenerationStatus;
+use App\Enums\Pixelforge\GenerationStatus;
 
 $rows = [
     'queued' => [GenerationStatus::Queued, LocalGenerationStatus::Queued],

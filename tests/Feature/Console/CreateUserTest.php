@@ -1,6 +1,6 @@
 <?php
 
-use App\Console\Commands\CreateUser;
+use App\Console\Commands\CreateUserCommand;
 use App\Models\User;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Log\Events\MessageLogged;
@@ -142,7 +142,7 @@ test('in production it runs with no --force, passes the production rules, and ne
 
 test('a password with console markup in it is printed as it is stored', function () {
     $markup = 'Ab1\\<x</>y\\>z-Qr7*Tu9!Wv';
-    app(Kernel::class)->registerCommand(new class($markup) extends CreateUser
+    app(Kernel::class)->registerCommand(new class($markup) extends CreateUserCommand
     {
         public function __construct(private string $candidate)
         {

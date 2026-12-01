@@ -1,15 +1,15 @@
 <?php
 
 use App\Enums\GenerationStatus;
+use App\Exceptions\Pixelforge\Errors\NotFound;
+use App\Exceptions\Pixelforge\Errors\Overloaded;
+use App\Exceptions\Pixelforge\PixelforgeUnreachable;
+use App\Exceptions\Pixelforge\UnknownGeneration;
 use App\Jobs\SubmitGeneration;
 use App\Models\Charge;
 use App\Models\CreditEntry;
 use App\Models\Generation;
-use App\Pixelforge\Errors\NotFound;
-use App\Pixelforge\Errors\Overloaded;
-use App\Pixelforge\PixelforgeUnreachable;
 use App\Pixelforge\RetryPolicy;
-use App\Pixelforge\UnknownGeneration;
 use Illuminate\Console\Scheduling\Event as ScheduledEvent;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\Client\Request;

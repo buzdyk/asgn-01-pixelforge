@@ -2,13 +2,13 @@
 
 use App\Enums\CreditEntryType;
 use App\Enums\GenerationStatus;
+use App\Exceptions\Pixelforge\UnknownGeneration;
+use App\Exceptions\Pricing\InvalidRateException;
 use App\Models\Charge;
 use App\Models\CreditEntry;
 use App\Models\Generation;
 use App\Pixelforge\Data\Generation as Snapshot;
 use App\Pixelforge\GenerationSync;
-use App\Pixelforge\UnknownGeneration;
-use App\Pricing\InvalidRateException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 

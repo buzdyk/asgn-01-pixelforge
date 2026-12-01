@@ -2,10 +2,10 @@
 
 use App\Enums\GenerationStatus;
 use App\Models\Charge;
+use App\Models\FakeGeneration;
 use App\Models\Generation;
 use App\Models\WebhookEvent;
 use App\Pixelforge\FailureMessage;
-use App\Pixelforge\Fake\FakeGeneration;
 use App\Pixelforge\Fake\FakePixelforge;
 use Pest\Browser\Api\PendingAwaitablePage;
 use Tests\TestCase;
