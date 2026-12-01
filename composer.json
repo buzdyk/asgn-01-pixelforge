@@ -1,11 +1,11 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
-    "name": "laravel/vue-starter-kit",
+    "name": "buzdyk/promptedit",
     "type": "project",
-    "description": "The skeleton application for the Laravel framework.",
+    "description": "Generate images, see the cost before you submit, and pay only for what succeeds.",
     "keywords": [
-        "laravel",
-        "framework"
+        "image-generation",
+        "laravel"
     ],
     "license": "MIT",
     "require": {

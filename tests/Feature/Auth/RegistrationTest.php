@@ -37,3 +37,14 @@ test('a new user reaches the app with no verify prompt', function () {
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page->component('Generate'));
 });
+
+test('users cannot register with an address of the reserved .invalid TLD', function (string $email) {
+    $this->post(route('register.store'), [
+        'name' => 'Test User',
+        'email' => $email,
+        'password' => 'password',
+        'password_confirmation' => 'password',
+    ])->assertSessionHasErrors('email');
+
+    $this->assertGuest();
+})->with(['deleted-1@invalid', 'DELETED-1@INVALID', 'someone@mail.invalid']);
