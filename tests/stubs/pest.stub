@@ -1,0 +1,52 @@
+<?php
+
+// Pest types $this in a test closure as its TestCall, so Larastan does not see the methods of
+// Tests\TestCase (get, actingAs, assertGuest...). tests/Pest.php binds the closures of Feature
+// tests to Tests\TestCase; this stub tells Larastan the same. PHPStan takes only the PHPDoc of
+// a stub; the empty classes are here because it checks a stub against the stubs alone.
+
+namespace Pest\PendingCalls {
+    class TestCall {}
+
+    class BeforeEachCall {}
+
+    class AfterEachCall {}
+}
+
+namespace Pest\Support {
+    class HigherOrderTapProxy {}
+}
+
+namespace Tests {
+    abstract class TestCase {}
+}
+
+namespace {
+    use Pest\PendingCalls\AfterEachCall;
+    use Pest\PendingCalls\BeforeEachCall;
+    use Pest\PendingCalls\TestCall;
+    use Pest\Support\HigherOrderTapProxy;
+    use Tests\TestCase;
+
+    /**
+     * @param-closure-this TestCase  $closure
+     *
+     * @return ($description is string ? TestCall : HigherOrderTapProxy|TestCall)
+     */
+    function test(?string $description = null, ?Closure $closure = null): HigherOrderTapProxy|TestCall {}
+
+    /**
+     * @param-closure-this TestCase  $closure
+     */
+    function it(string $description, ?Closure $closure = null): TestCall {}
+
+    /**
+     * @param-closure-this TestCase  $closure
+     */
+    function beforeEach(?Closure $closure = null): BeforeEachCall {}
+
+    /**
+     * @param-closure-this TestCase  $closure
+     */
+    function afterEach(?Closure $closure = null): AfterEachCall {}
+}
