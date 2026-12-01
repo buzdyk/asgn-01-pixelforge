@@ -24,8 +24,9 @@ final class DailyLimitExceeded extends PixelforgeRequestFailed
         ?string $param = null,
         array $errors = [],
         ?int $retryAfter = null,
+        ?string $errorMessage = null,
     ) {
-        parent::__construct($message, $status, $errorCode, $type, $param, $errors, $retryAfter);
+        parent::__construct($message, $status, $errorCode, $type, $param, $errors, $retryAfter, $errorMessage);
 
         $this->resetsAt = now('UTC')->toImmutable()->startOfDay()->addDay();
     }

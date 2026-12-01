@@ -41,6 +41,7 @@ class PixelforgeRequestFailed extends PixelforgeException
 
     /**
      * @param  array<array-key, mixed>  $errors  The problems per parameter, e.g. ['size' => ['…']].
+     * @param  ?string  $errorMessage  The message of the error envelope, as Pixelforge wrote it.
      */
     public function __construct(
         string $message,
@@ -50,6 +51,7 @@ class PixelforgeRequestFailed extends PixelforgeException
         public readonly ?string $param = null,
         public readonly array $errors = [],
         public readonly ?int $retryAfter = null,
+        public readonly ?string $errorMessage = null,
     ) {
         parent::__construct($message, $status);
     }
@@ -75,6 +77,7 @@ class PixelforgeRequestFailed extends PixelforgeException
             param: $string('param'),
             errors: is_array($error['errors'] ?? null) ? $error['errors'] : [],
             retryAfter: ctype_digit($retryAfter) ? (int) $retryAfter : null,
+            errorMessage: $string('message'),
         );
     }
 

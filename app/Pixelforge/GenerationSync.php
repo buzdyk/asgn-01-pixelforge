@@ -63,11 +63,12 @@ final class GenerationSync
     /**
      * Makes a pending generation rejected: Pixelforge surely created nothing.
      *
+     * @param  ?string  $errorCode  The code of the Pixelforge error answer, when there is one.
      * @return bool true when the row moved
      */
-    public function reject(Generation $generation, string $reason): bool
+    public function reject(Generation $generation, string $reason, ?string $errorCode = null): bool
     {
-        $moved = DB::transaction(function () use ($generation, $reason): bool {
+        $moved = DB::transaction(function () use ($generation, $reason, $errorCode): bool {
             $locked = Generation::query()->whereKey($generation->getKey())->lockForUpdate()->firstOrFail();
 
             if (! $locked->status->canTransitionTo(LocalStatus::Rejected)) {
@@ -76,6 +77,7 @@ final class GenerationSync
 
             $locked->status = LocalStatus::Rejected;
             $locked->rejected_at = now();
+            $locked->error_code = $errorCode;
             $locked->error_message = $reason;
             $locked->save();
 
