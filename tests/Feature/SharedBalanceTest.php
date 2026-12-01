@@ -4,6 +4,8 @@ use App\Credits\CreditLedger;
 use App\Models\Charge;
 use App\Models\User;
 use App\Money\Money;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 
 test('a signed-in user gets the balance as a display string', function (Closure $setup, string $balance) {
@@ -27,4 +29,23 @@ test('a guest gets a null balance', function () {
     $this->get(route('login'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page->where('auth.balance', null));
+});
+
+test('a partial reload that leaves out auth does not sum the balance', function () {
+    $user = User::factory()->create();
+    $version = $this->actingAs($user)->get(route('history'))->viewData('page')['version'];
+
+    $queries = [];
+    DB::listen(function (QueryExecuted $query) use (&$queries) {
+        $queries[] = $query->sql;
+    });
+
+    $this->actingAs($user)->get(route('history'), [
+        'X-Inertia' => 'true',
+        'X-Inertia-Version' => (string) $version,
+        'X-Inertia-Partial-Component' => 'History',
+        'X-Inertia-Partial-Data' => 'generations',
+    ])->assertOk()->assertJsonMissingPath('props.auth');
+
+    expect(collect($queries)->filter(fn (string $sql) => str_contains($sql, 'credit_entries'))->all())->toBe([]);
 });

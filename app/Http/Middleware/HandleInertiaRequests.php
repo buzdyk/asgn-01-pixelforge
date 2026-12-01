@@ -44,8 +44,9 @@ class HandleInertiaRequests extends Middleware
             'name' => config('app.name'),
             'auth' => [
                 'user' => $user,
-                // The display string of the balance (ADR 0004), never a number (ADR 0002).
-                'balance' => $user instanceof User ? app(CreditLedger::class)->balance($user)->format() : null,
+                // The display string of the balance (ADR 0004), never a number (ADR 0002). A closure,
+                // so a partial reload that leaves it out runs no query.
+                'balance' => fn (): ?string => $user instanceof User ? app(CreditLedger::class)->balance($user)->format() : null,
             ],
         ];
     }
