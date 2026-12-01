@@ -218,6 +218,19 @@ test('the drill-down is paginated and keeps the range in its links', function ()
         ->assertRedirect(route('admin.report.user', [$user, ...$query, 'page' => 2]));
 });
 
+test('a bad range on the drill-down lands on it with its error in the props', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs(reportAdmin())
+        ->followingRedirects()
+        ->get(route('admin.report.user', [$user, 'from' => '2026-11-10', 'to' => '2026-11-09']))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('admin/ReportUser')
+            ->where('range', ['from' => '2026-11-02', 'to' => '2026-12-01'])
+            ->where('errors.from', 'The start date must be on or before the end date (2026-11-09).'));
+});
+
 test('the drill-down of a user with no charges in the range is empty', function () {
     $user = User::factory()->create();
     Charge::factory()->ownedBy($user)->onDay('2026-10-01')->create();

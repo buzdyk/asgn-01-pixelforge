@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3';
-import { ChevronLeft } from '@lucide/vue';
+import { Head, Link, usePage } from '@inertiajs/vue3';
+import { ChevronLeft, CircleAlert } from '@lucide/vue';
+import { computed } from 'vue';
 import ChargeTable from '@/components/admin/ChargeTable.vue';
 import type {
     ReportAmounts,
@@ -11,6 +12,7 @@ import type {
 import Heading from '@/components/Heading.vue';
 import HistoryPagination from '@/components/history/HistoryPagination.vue';
 import type { Paginated } from '@/components/history/types';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { report } from '@/routes/admin';
 
@@ -20,6 +22,15 @@ defineProps<{
     totals: ReportAmounts;
     charges: Paginated<ReportCharge>;
 }>();
+
+// A bad range in the link redirects here with no query and the errors in the
+// session: the page says so, above the charges of the default range.
+const page = usePage();
+const rangeErrors = computed((): string[] =>
+    [page.props.errors.from, page.props.errors.to].flatMap((error) =>
+        typeof error === 'string' && error !== '' ? [error] : [],
+    ),
+);
 </script>
 
 <template>
@@ -47,6 +58,22 @@ defineProps<{
                 </Badge>
             </p>
         </div>
+
+        <Alert v-if="rangeErrors.length > 0" variant="destructive">
+            <CircleAlert aria-hidden="true" />
+            <AlertTitle>The range of the link cannot be shown</AlertTitle>
+            <AlertDescription>
+                <p v-for="error in rangeErrors" :key="error">{{ error }}</p>
+                <p>
+                    Below are the charges of the default range instead.
+                    <Link
+                        :href="report.url()"
+                        class="underline underline-offset-4"
+                        >Pick another range on the report</Link
+                    >.
+                </p>
+            </AlertDescription>
+        </Alert>
 
         <ChargeTable :charges="charges.data" :totals="totals" />
 
