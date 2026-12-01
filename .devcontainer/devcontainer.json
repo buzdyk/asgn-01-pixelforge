@@ -1,26 +1,19 @@
 {
   "name": "promptedit",
-  // Base image + tmux + Claude Code, see Dockerfile.
-  "build": { "dockerfile": "Dockerfile" },
-
-  // Mount the repo at /workspace instead of the default /workspaces/<repo-name>.
-  "workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind",
+  // The app service (PHP, Composer, tmux, Claude Code, see Dockerfile) and its postgres
+  // service. docker-compose.yml mounts the repo at /workspace, publishes ports 8000 and 5173
+  // and loads .devcontainer/.env.
+  "dockerComposeFile": "docker-compose.yml",
+  "service": "app",
   "workspaceFolder": "/workspace",
   "features": {
     "ghcr.io/devcontainers/features/node:1": { "version": "lts" },
     "ghcr.io/devcontainers/features/github-cli:1": {}
   },
 
-  // Make sure the secrets file exists on the host so --env-file doesn't fail.
+  // Make sure the secrets file exists on the host so env_file of docker-compose.yml doesn't fail.
   // Also create the Claude state dir so the bind mount below has a source.
   "initializeCommand": "test -f .devcontainer/.env || cp .devcontainer/.env.example .devcontainer/.env; mkdir -p .devcontainer/claude",
-
-  // Publish the app (php artisan serve) and the Vite dev server to the host.
-  // The devcontainers CLI used by `make shell` ignores forwardPorts, so use appPort.
-  "appPort": [8000, 5173],
-
-  // Loads GH_TOKEN and LINEAR_API_KEY from .devcontainer/.env (gitignored).
-  "runArgs": ["--env-file", "${localWorkspaceFolder}/.devcontainer/.env"],
 
   // Claude Code state lives in .devcontainer/claude (gitignored except settings.json),
   // not the host's ~/.claude. CLAUDE_CONFIG_DIR also moves .claude.json in there,
@@ -29,17 +22,17 @@
     "source=${localWorkspaceFolder}/.devcontainer/claude,target=/home/vscode/.claude,type=bind"
   ],
   // SERVER_HOST and VITE_HOST bind php artisan serve and Vite to all interfaces, so the
-  // ports of appPort reach them. Only inside the container: outside it they stay on localhost.
+  // ports published by docker-compose.yml reach them. Only inside the container: outside it
+  // they stay on localhost.
   "containerEnv": {
     "CLAUDE_CONFIG_DIR": "/home/vscode/.claude",
     "SERVER_HOST": "0.0.0.0",
     "VITE_HOST": "0.0.0.0"
   },
 
-  // Linear CLI (`linear`), reads LINEAR_API_KEY. The bind-mounted repo is owned
-  // by a different uid, so mark it safe or git refuses to run in it.
-  // Commit author comes from GIT_USER_NAME / GIT_USER_EMAIL in .devcontainer/.env.
-  "postCreateCommand": "npm install -g @schpet/linear-cli && git config --global --add safe.directory ${containerWorkspaceFolder} && gh auth setup-git && if [ -n \"$GIT_USER_NAME\" ]; then git config --global user.name \"$GIT_USER_NAME\"; fi && if [ -n \"$GIT_USER_EMAIL\" ]; then git config --global user.email \"$GIT_USER_EMAIL\"; fi",
+  // Linear CLI, safe.directory, gh git credentials, git author, Playwright with Chromium,
+  // then composer install, pnpm install, .env and APP_KEY. See post-create.sh.
+  "postCreateCommand": "bash .devcontainer/post-create.sh",
 
   // Optional machine-local start hook (gitignored).
   "postStartCommand": "if [ -x .devcontainer/local-start.sh ]; then .devcontainer/local-start.sh; fi"

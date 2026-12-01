@@ -1,0 +1,49 @@
+# The devcontainer: `app` is the dev shell (see Dockerfile), `postgres` its database.
+# devcontainer.json adds the features, the Claude mount and containerEnv on top of `app`.
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    # Keep the container up; the dev servers are started by hand in the shell.
+    command: sleep infinity
+    volumes:
+      - ..:/workspace:cached
+    # Publish the app (php artisan serve) and the Vite dev server to the host.
+    # The devcontainers CLI used by `make shell` ignores forwardPorts, so publish them here.
+    ports:
+      - "8000:8000"
+      - "5173:5173"
+    # GH_TOKEN, LINEAR_API_KEY and the git author (gitignored; initializeCommand creates it).
+    env_file: .env
+    # The real environment wins over the app's .env, so the app uses Postgres in the container.
+    environment:
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_DATABASE: pixelforge
+      DB_USERNAME: pixelforge
+      DB_PASSWORD: pixelforge
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # Same major as production (Laravel Cloud) and CI. Not published to the host.
+  postgres:
+    image: postgres:19
+    environment:
+      POSTGRES_DB: pixelforge
+      POSTGRES_USER: pixelforge
+      POSTGRES_PASSWORD: pixelforge
+    # Since postgres:18 the data lives in /var/lib/postgresql/<major>/docker, so mount the parent.
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pixelforge -d pixelforge"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+# Named, so `make rebuild` keeps the data.
+volumes:
+  postgres-data:
