@@ -33,8 +33,8 @@ test('Try again on a row low in History lands on the top of History, on the new 
 
     $page->click('[data-test=retry-button]');
 
-    // On each frame until the top row is the new pending copy of the source, then one frame more
-    // for the scroll of the visit: the scroll offset there.
+    // Each frame until the top row is the pending copy, then one more frame for the scroll reset;
+    // returns scrollY.
     $page->assertScript(<<<'JS'
         function () {
             const topRow = () => document.querySelector('[role=status]')?.closest('li');
