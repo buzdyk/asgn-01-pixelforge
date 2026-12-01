@@ -1,6 +1,8 @@
 <?php
 
+use App\Console\Commands\CreateUser;
 use App\Models\User;
+use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Event;
@@ -136,4 +138,26 @@ test('in production it runs with no --force, passes the production rules, and ne
     foreach ($logged as $line) {
         expect($line)->not->toContain((string) $password);
     }
+});
+
+test('a password with console markup in it is printed as it is stored', function () {
+    $markup = 'Ab1\\<x</>y\\>z-Qr7*Tu9!Wv';
+    app(Kernel::class)->registerCommand(new class($markup) extends CreateUser
+    {
+        public function __construct(private string $candidate)
+        {
+            parent::__construct();
+        }
+
+        protected function candidatePassword(): string
+        {
+            return $this->candidate;
+        }
+    });
+
+    [$exitCode, , $password] = createUser(['email' => 'demo@example.com']);
+
+    expect($exitCode)->toBe(0)
+        ->and($password)->toBe($markup)
+        ->and(Hash::check((string) $password, User::sole()->password))->toBeTrue();
 });

@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Symfony\Component\Console\Output\OutputInterface;
 
 /**
  * Makes a login with a generated password, for example the demo user of a fresh production deploy.
@@ -60,8 +61,9 @@ class CreateUser extends Command
         User::create([...$profile, 'password' => $password]);
 
         $this->components->info('Created the user. The password is shown only once.');
-        $this->line("Email:    {$email}");
-        $this->line("Password: {$password}");
+        // Raw: the console formatter would read \<, \> and </> in a password as markup and change it.
+        $this->output->writeln("Email:    {$email}", OutputInterface::OUTPUT_RAW);
+        $this->output->writeln("Password: {$password}", OutputInterface::OUTPUT_RAW);
 
         return self::SUCCESS;
     }
@@ -69,7 +71,7 @@ class CreateUser extends Command
     private function generatePassword(): ?string
     {
         for ($try = 0; $try < self::PASSWORD_TRIES; $try++) {
-            $candidate = Str::password(self::PASSWORD_LENGTH);
+            $candidate = $this->candidatePassword();
 
             $passes = Validator::make(
                 ['password' => $candidate, 'password_confirmation' => $candidate],
@@ -82,5 +84,10 @@ class CreateUser extends Command
         }
 
         return null;
+    }
+
+    protected function candidatePassword(): string
+    {
+        return Str::password(self::PASSWORD_LENGTH);
     }
 }
