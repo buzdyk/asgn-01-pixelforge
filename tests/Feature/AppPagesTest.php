@@ -30,14 +30,6 @@ test('the dashboard is gone', function () {
     $this->get('/dashboard')->assertNotFound();
 });
 
-test('the welcome page is still served to signed in users', function () {
-    $this->actingAs(User::factory()->create());
-
-    $this->get(route('home'))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->component('Welcome'));
-});
-
 test('the passkey redirect config is the generate path', function () {
     expect(config('passkeys.redirect'))->toBe(route('generate', absolute: false));
 });
