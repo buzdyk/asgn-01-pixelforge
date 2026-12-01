@@ -21,7 +21,12 @@ composer run dev
 ```
 
 This runs the PHP server, the queue worker, the log viewer and Vite. Open
-<http://localhost:8000>. From there you can register, log in and log out.
+<http://localhost:8000> in a browser on the host. From there you can register, log in and log
+out.
+
+The devcontainer publishes port 8000 (the PHP server) and port 5173 (Vite) to the host.
+`SERVER_HOST=0.0.0.0` in `.env` makes the PHP server listen on them; `.env.example` sets it. If
+your `.env` predates it, add that line. After a change to `.devcontainer/`, run `make rebuild`.
 
 ## Tests
 

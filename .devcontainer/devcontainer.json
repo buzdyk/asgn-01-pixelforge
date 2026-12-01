@@ -15,6 +15,10 @@
   // Also create the Claude state dir so the bind mount below has a source.
   "initializeCommand": "test -f .devcontainer/.env || cp .devcontainer/.env.example .devcontainer/.env; mkdir -p .devcontainer/claude",
 
+  // Publish the app (php artisan serve) and the Vite dev server to the host.
+  // The devcontainers CLI used by `make shell` ignores forwardPorts, so use appPort.
+  "appPort": [8000, 5173],
+
   // Loads GH_TOKEN and LINEAR_API_KEY from .devcontainer/.env (gitignored).
   "runArgs": ["--env-file", "${localWorkspaceFolder}/.devcontainer/.env"],
 

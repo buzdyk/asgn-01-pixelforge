@@ -32,6 +32,14 @@ export default defineConfig({
         }),
     ]),
     server: {
+        // Listen on all interfaces so the port published by the devcontainer
+        // reaches Vite; the browser loads assets from localhost.
+        host: '0.0.0.0',
+        port: 5173,
+        strictPort: true,
+        hmr: {
+            host: 'localhost',
+        },
         watch: {
             ignored: [
                 '**/.agents/**',
