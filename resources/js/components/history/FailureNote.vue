@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
 import { retry } from '@/actions/App/Http/Controllers/GenerationController';
+import { estimateExact, estimateText } from '@/components/history/estimate';
+import HistoryAmount from '@/components/history/HistoryAmount.vue';
 import type { HistoryRow } from '@/components/history/types';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
@@ -29,18 +31,37 @@ function tryAgain(): void {
             {{ failure.message }}
             <span class="text-muted-foreground">{{ failure.note }}</span>
         </p>
-        <Button
-            v-if="failure.can_retry"
-            type="button"
-            variant="outline"
-            size="sm"
-            :disabled="form.processing"
-            :aria-busy="form.processing"
-            data-test="retry-button"
-            @click="tryAgain"
-        >
-            <Spinner v-if="form.processing" />
-            Try again
-        </Button>
+        <template v-if="failure.can_retry">
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    :disabled="form.processing"
+                    :aria-busy="form.processing"
+                    data-test="retry-button"
+                    @click="tryAgain"
+                >
+                    <Spinner v-if="form.processing" />
+                    Try again
+                </Button>
+                <!-- The cost before the click (ui.md §1): an estimate at the current prices. -->
+                <dl v-if="failure.retry_estimate" data-test="retry-estimate">
+                    <HistoryAmount
+                        label="Estimate"
+                        :amount="estimateText(failure.retry_estimate)"
+                        :exact="estimateExact(failure.retry_estimate)"
+                        class="justify-start!"
+                    />
+                </dl>
+            </div>
+            <p
+                v-if="failure.retry_estimate"
+                class="text-xs text-muted-foreground"
+            >
+                At current prices. The final price depends on how much the model
+                reasons. You pay the actual cost.
+            </p>
+        </template>
     </div>
 </template>

@@ -27,12 +27,19 @@ export type HistoryRow = {
     } | null;
     /**
      * The message of the error code of a failed or rejected row, else null. can_retry: failed
-     * with internal_error, and no "Try again" copy yet.
+     * with internal_error, and no "Try again" copy yet. retry_estimate: the estimate of the copy
+     * at the current prices, the cost of "Try again"; null when the row cannot retry.
      */
     failure: {
         message: string;
         note: 'You were not charged.';
         can_retry: boolean;
+        retry_estimate: {
+            min: string;
+            max: string;
+            min_exact: string;
+            max_exact: string;
+        } | null;
     } | null;
     created_at: string;
 };

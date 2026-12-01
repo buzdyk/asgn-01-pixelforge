@@ -102,6 +102,24 @@ class Generation extends Model
     }
 
     /**
+     * The unsaved "Try again" copy of this row: its params, its user, and this row as its source.
+     * The retry saves it, and the row estimates it to show the cost before the click.
+     */
+    public function retryCopy(): self
+    {
+        $copy = new self([
+            'prompt' => $this->prompt,
+            'size' => $this->size,
+            'quality' => $this->quality,
+            'reference_images' => $this->reference_images,
+        ]);
+        $copy->user_id = $this->user_id;
+        $copy->retry_of_id = $this->id;
+
+        return $copy;
+    }
+
+    /**
      * @return BelongsTo<User, $this>
      */
     public function user(): BelongsTo

@@ -7,9 +7,15 @@ use App\Jobs\SubmitGeneration;
 use App\Models\Generation;
 use App\Models\User;
 use App\Pricing\CostEstimator;
+use App\Pricing\Estimate;
+use App\Pricing\PriceList;
+use App\Pricing\PriceSource;
 use App\Pricing\PricingCatalog;
+use Carbon\CarbonImmutable;
+use Illuminate\Cache\Events\RetrievingKey;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 
@@ -174,4 +180,82 @@ test('the detail page of the source can retry until it has its copy', function (
     $this->actingAs($user)->post(route('generations.retry', $source));
 
     expect($canRetry())->toBeFalse();
+});
+
+/**
+ * The cost of "Try again" on a retrySource row: the estimate of its copy at the current prices,
+ * as the server formats it (ADR 0004).
+ *
+ * @return array{min: string, max: string, min_exact: string, max_exact: string}
+ */
+function retryCostNow(): array
+{
+    $estimate = retrySourceEstimateNow();
+
+    return [
+        'min' => $estimate->userMin->format(),
+        'max' => $estimate->userMax->format(),
+        'min_exact' => $estimate->userMin->formatFull(),
+        'max_exact' => $estimate->userMax->formatFull(),
+    ];
+}
+
+function retrySourceEstimateNow(): Estimate
+{
+    return app(CostEstimator::class)->estimate(
+        app(PricingCatalog::class)->current(),
+        'A lighthouse on a cliff at dawn, oil painting',
+        GenerationSize::Landscape,
+        GenerationQuality::High,
+        2,
+    );
+}
+
+test('History reads the price list once for all the rows that can retry, not once per row', function () {
+    $user = User::factory()->create();
+    $sources = collect(range(1, 3))->map(fn () => retrySource($user));
+    $reads = 0;
+    Event::listen(RetrievingKey::class, function (RetrievingKey $event) use (&$reads): void {
+        $reads += $event->key === 'pixelforge.pricing.last_good' ? 1 : 0;
+    });
+
+    $rows = $this->actingAs($user)->get(route('history'))->assertOk()->viewData('page')['props']['generations']['data'];
+
+    expect($reads)->toBe(1)
+        ->and(array_column($rows, 'id'))->toEqualCanonicalizing($sources->pluck('id')->all())
+        ->and(array_map(fn (array $row) => $row['failure']['retry_estimate'], $rows))->each->toBe(retryCostNow());
+    Http::assertSentCount(1);
+});
+
+test('the History row and the detail page show the cost of Try again at the current prices, and the retry stores it', function () {
+    $user = User::factory()->create();
+    // The source was estimated before Pixelforge raised the output rate to the one of the fixture.
+    $older = pixelforgeFixture('pricing');
+    $older['rates']['output_tokens'] = '20.00';
+    $old = app(CostEstimator::class)->estimate(
+        PriceList::fromArray($older, PriceSource::Fresh, CarbonImmutable::now()),
+        'A lighthouse on a cliff at dawn, oil painting',
+        GenerationSize::Landscape,
+        GenerationQuality::High,
+        2,
+    );
+    $source = retrySource($user);
+    $source->forceFill(['estimate_min' => $old->userMin, 'estimate_max' => $old->userMax])->save();
+
+    $row = $this->actingAs($user)->get(route('history'))->assertOk()->viewData('page')['props']['generations']['data'][0];
+    $detail = $this->actingAs($user)->get(route('generations.show', $source))->assertOk()->viewData('page')['props']['generation'];
+    $cost = retryCostNow();
+
+    expect($row['failure']['retry_estimate'])->toBe($cost)
+        ->and($detail['failure']['retry_estimate'])->toBe($cost)
+        ->and($cost)->not->toBe($row['estimate'])
+        ->and($row['estimate']['max_exact'])->toBe($old->userMax->formatFull());
+
+    $this->actingAs($user)->post(route('generations.retry', $source))->assertRedirect(route('history'));
+
+    $copy = Generation::query()->where('retry_of_id', $source->id)->sole();
+
+    expect($copy->estimate_min->formatFull())->toBe($cost['min_exact'])
+        ->and($copy->estimate_max->formatFull())->toBe($cost['max_exact']);
+    Http::assertSentCount(1);
 });

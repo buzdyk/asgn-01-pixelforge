@@ -8,10 +8,10 @@ use App\Http\Requests\StoreGenerationRequest;
 use App\Http\Resources\GenerationDetailResource;
 use App\Jobs\SubmitGeneration;
 use App\Models\Generation;
-use App\Pricing\CostEstimator;
-use App\Pricing\PricingCatalog;
+use App\Pricing\GenerationEstimator;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -21,7 +21,8 @@ class GenerationController extends Controller
 {
     /**
      * One generation of the user. The page polls this prop while the generation is in flight
-     * (ADR 0010), so it stays one query by key, plus the exists query of its "Try again" copy.
+     * (ADR 0010), so it stays one query by key, plus the exists query of its "Try again" copy,
+     * and the price list of the cost of "Try again" when the row can retry.
      */
     public function show(Generation $generation): Response
     {
@@ -38,7 +39,7 @@ class GenerationController extends Controller
      * Save a pending generation with a fresh estimate, and send it to Pixelforge in a queued job
      * (ADR 0008): the request never sends the create.
      */
-    public function store(StoreGenerationRequest $request, PricingCatalog $catalog, CostEstimator $estimator): RedirectResponse
+    public function store(StoreGenerationRequest $request, GenerationEstimator $estimator): RedirectResponse
     {
         /** @var list<string> $referenceImages */
         $referenceImages = array_values($request->validated('reference_images', []));
@@ -51,7 +52,7 @@ class GenerationController extends Controller
         ]);
         $generation->user_id = $request->user()->id;
 
-        $this->submit($generation, $catalog, $estimator);
+        $this->submit($request, $generation, $estimator);
 
         return to_route('history');
     }
@@ -61,23 +62,14 @@ class GenerationController extends Controller
      * params, by the same path as store. The unique index on retry_of_id allows one copy per
      * source, so a second retry, also a concurrent one, makes no row and dispatches no job.
      */
-    public function retry(Generation $generation, PricingCatalog $catalog, CostEstimator $estimator): RedirectResponse
+    public function retry(Request $request, Generation $generation, GenerationEstimator $estimator): RedirectResponse
     {
         Gate::authorize('view', $generation);
 
         abort_unless($generation->failedWithRetryableError(), 409);
 
-        $copy = new Generation([
-            'prompt' => $generation->prompt,
-            'size' => $generation->size,
-            'quality' => $generation->quality,
-            'reference_images' => $generation->reference_images,
-        ]);
-        $copy->user_id = $generation->user_id;
-        $copy->retry_of_id = $generation->id;
-
         try {
-            $this->submit($copy, $catalog, $estimator);
+            $this->submit($request, $generation->retryCopy(), $estimator);
         } catch (UniqueConstraintViolationException) {
             // The source already has its copy: the rollback also drops the job.
         }
@@ -86,11 +78,12 @@ class GenerationController extends Controller
     }
 
     /**
-     * Give the new pending row a fresh estimate, save it and dispatch its submit after commit.
+     * Give the new pending row a fresh estimate, save it and dispatch its submit after commit. The
+     * "Try again" cost of a row is the same estimate of its copy (HistoryRowResource).
      */
-    private function submit(Generation $generation, PricingCatalog $catalog, CostEstimator $estimator): void
+    private function submit(Request $request, Generation $generation, GenerationEstimator $estimator): void
     {
-        $estimate = $estimator->estimate($catalog->current(), $generation->prompt, $generation->size, $generation->quality, count($generation->reference_images));
+        $estimate = $estimator->estimate($request, $generation);
 
         $generation->estimate_min = $estimate->userMin;
         $generation->estimate_max = $estimate->userMax;
