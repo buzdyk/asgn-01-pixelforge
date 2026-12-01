@@ -5,11 +5,13 @@ namespace App\Reports;
 use App\Exceptions\Money\InvalidMoney;
 use App\Exceptions\Money\MoneyOverflow;
 use App\Exceptions\Pixelforge\PixelforgeException;
+use App\Exceptions\Pixelforge\PixelforgeNotConfigured;
 use App\Exceptions\Pixelforge\PixelforgeRequestFailed;
 use App\Money\Money;
 use App\Pixelforge\Data\UsageDay;
 use App\Pixelforge\Pixelforge;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Container\Container;
 use Illuminate\Support\Facades\Log;
 use UnexpectedValueException;
 
@@ -31,8 +33,9 @@ class UsageComparison
 
     public const FAILED = "Pixelforge's usage could not load.";
 
+    /** The driver of Pixelforge comes from the container on the first call, so a missing config is an error of the call. */
     public function __construct(
-        private readonly Pixelforge $pixelforge,
+        private readonly Container $container,
         private readonly ChargeReport $report,
     ) {}
 
@@ -42,6 +45,7 @@ class UsageComparison
      * @return list<DayComparison>
      *
      * @throws PixelforgeException when a call to Pixelforge fails.
+     * @throws PixelforgeNotConfigured when the driver of Pixelforge is not configured.
      * @throws UnexpectedValueException when the answer misses a day, has a day outside the range
      *                                  or twice, or has a cost that is not an exact amount.
      */
@@ -80,6 +84,13 @@ class UsageComparison
                 fn (DayComparison $day): array => $day->toArray(),
                 $this->compare($range->from, $range->to),
             )];
+        } catch (PixelforgeNotConfigured $e) {
+            Log::error("Pixelforge's usage could not load for the admin report.", [
+                'exception' => $e::class,
+                'reason' => $e->getMessage(),
+            ]);
+
+            return ['error' => self::FAILED];
         } catch (PixelforgeException $e) {
             Log::warning("Pixelforge's usage could not load for the admin report.", [
                 'exception' => $e::class,
@@ -106,6 +117,7 @@ class UsageComparison
      */
     private function theirDays(ReportRange $range): array
     {
+        $pixelforge = $this->container->make(Pixelforge::class);
         $days = [];
         $from = $range->from;
 
@@ -114,7 +126,7 @@ class UsageComparison
             $chunk = new ReportRange($from, $to);
             $expected = array_flip($chunk->dates());
 
-            foreach ($this->pixelforge->getUsage($from, $to)->days as $day) {
+            foreach ($pixelforge->getUsage($from, $to)->days as $day) {
                 $date = $day->date?->utc()->toDateString()
                     ?? throw new UnexpectedValueException("Pixelforge's usage has an entry with no date.");
 
