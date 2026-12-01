@@ -9,7 +9,7 @@ A user buys credits and spends them on generations. The actual charge of a gener
 
 ## Decision
 
-- Ledger. Each change of credits is a new entry, in signed nanodollars ([0002](0002-money-is-an-integer-count-of-nanodollars.md)). There are four types: `purchase` adds, `hold` subtracts, `release` adds, `charge` subtracts. The code never updates or deletes an entry. A correction is a new entry. A fifth type is a change of this ADR.
+- Ledger. Each change of credits is a new entry, in signed nanodollars ([0002](0002-money-is-an-integer-count-of-nanodollars.md)). There are four types: `purchase` adds, `hold` subtracts, `release` adds, `charge` subtracts. The code never updates or deletes an entry. A fifth type is a change of this ADR, and so is a correction entry, since each type is once only for a generation.
 - Balance. The balance is the SQL sum of the entries of the user, so it already subtracts the open holds. A cached balance on the user, if the app has one, is written in the same transaction as the entry. It is never the source of truth.
 - Hold at submit. The submit locks the user row (`lockForUpdate`). In the same transaction, it saves the `pending` generation and posts a `hold` of its `estimate_max`. The `estimate_max` is the user charge with the markup. When the balance is below that max, the app refuses the submit and writes nothing.
 - Settle at the terminal status. The release and the charge go in the transaction that moves the generation to its terminal status ([0007](0007-sync-with-pixelforge-one-snapshot-service-and-forward-only-status.md)). For `succeeded`, the app posts a `release` of the full hold and a `charge` of the actual `user_charge` (ADR 0005). For `failed` or `rejected`, it posts a `release` of the full hold and no charge.
