@@ -8,6 +8,7 @@ use App\Pixelforge\Data\CreateGenerationParams;
 use App\Pixelforge\Fake\AdvanceFakeGeneration;
 use App\Pixelforge\Fake\FakePixelforge;
 use App\Pixelforge\Fake\FakeWebhookSender;
+use App\Pixelforge\Fake\RetryFakeWebhook;
 use App\Pixelforge\Webhooks\SignatureVerifier;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Foundation\Application;
@@ -181,7 +182,8 @@ it('ends failed with the error code of the case, no usage and no image', functio
 })->with([
     '[fail]' => ['A lighthouse [Fail]', false, fn () => null, 'generation_failed'],
     '[fail] with random failures that never hit' => ['A lighthouse [fail]', true, fn () => Lottery::alwaysLose(), 'generation_failed'],
-    'a random failure' => ['A lighthouse', true, fn () => Lottery::alwaysWin(), 'internal_error'],
+    // The draws: no duplicate of generation.processing, a failure, no duplicate of generation.failed.
+    'a random failure' => ['A lighthouse', true, fn () => Lottery::fix([false, true, false]), 'internal_error'],
 ]);
 
 it('rolls no random failure with the flag off or with [succeed]', function (bool $randomFailures, string $prompt) {
@@ -255,7 +257,7 @@ it('does nothing for an unknown generation', function () {
     Queue::assertNothingPushed();
 });
 
-it('dispatches the end even when the send of generation.processing throws, so no row is stuck', function () {
+it('dispatches the end and queues a retry when the kernel throws on generation.processing', function () {
     $this->app->instance(FakeWebhookSender::class, new FakeWebhookSender(new class implements Kernel
     {
         public function bootstrap(): void {}
@@ -276,11 +278,11 @@ it('dispatches the end even when the send of generation.processing throws, so no
     }));
     $generation = createFake();
 
-    expect(fn () => runAtDelay(pushedJob($generation->id, GenerationStatus::Processing)))
-        ->toThrow(RuntimeException::class, 'The delivery of generation.processing failed.');
+    runAtDelay(pushedJob($generation->id, GenerationStatus::Processing));
 
     expect($generation->refresh()->status)->toBe(GenerationStatus::Processing)
         ->and(delayAfterCreate(pushedJob($generation->id, GenerationStatus::Succeeded), $generation))->toBeBetween(5, 10);
+    Queue::assertPushed(RetryFakeWebhook::class, fn (RetryFakeWebhook $job) => $job->attempt === 2);
 });
 
 it('delivers generation.processing before the end on the sync queue, then resends it for [reorder]', function () {
@@ -296,7 +298,7 @@ it('delivers generation.processing before the end on the sync queue, then resend
         ->and(array_column($deliveries->all, 'status'))->toBe([200, 200, 200]);
 });
 
-it('logs a non-2xx answer with the event id, type and status, and does not retry', function () {
+it('queues a retry of a non-2xx answer, and logs no warning before the last attempt', function () {
     $this->app->instance(SignatureVerifier::class, new class extends SignatureVerifier
     {
         public function verify(string $header, string $payload, string $secret, int $now): bool
@@ -313,35 +315,42 @@ it('logs a non-2xx answer with the event id, type and status, and does not retry
     expect($deliveries->all)->toHaveCount(1)
         ->and($deliveries->all[0]['status'])->toBe(400);
 
-    $log->shouldHaveReceived('warning')
-        ->with('Fake Pixelforge webhook not delivered.', [
-            'event_id' => $deliveries->all[0]['event_id'],
-            'type' => 'generation.processing',
-            'status' => 400,
-        ])
-        ->once();
+    $retry = Queue::pushed(RetryFakeWebhook::class)->sole();
+
+    expect($retry->body)->toBe($deliveries->all[0]['body'])
+        ->and($retry->attempt)->toBe(2)
+        ->and($retry->delay instanceof CarbonImmutable && $retry->delay->equalTo(now()->addSeconds(10)))->toBeTrue();
+    $log->shouldNotHaveReceived('warning', ['Fake Pixelforge webhook not delivered.', Mockery::any()]);
 });
 
-it('sends with no webhook secret set: the route answers 500 and the warning logs only the event id, type and status', function () {
+it('sends with no webhook secret set: the route answers 500 to each attempt and the warning logs only the event id, type, status and attempts', function () {
     config(['services.pixelforge.webhook_secret' => null]);
     $log = Log::spy();
     $deliveries = WebhookDeliveries::record();
-    $generation = createFake();
+    $sender = app(FakeWebhookSender::class);
+    $generation = FakeRows::store(['status' => GenerationStatus::Processing]);
 
-    runAtDelay(pushedJob($generation->id, GenerationStatus::Processing));
+    $sender->send($generation->refresh(), FakeWebhookSender::PROCESSING);
+
+    foreach (range(2, 6) as $attempt) {
+        $retry = Queue::pushed(RetryFakeWebhook::class, fn (RetryFakeWebhook $job) => $job->attempt === $attempt)->sole();
+        Carbon::setTestNow($retry->delay instanceof CarbonImmutable ? $retry->delay : null);
+        app()->call($retry->handle(...));
+    }
 
     expect($generation->refresh()->status)->toBe(GenerationStatus::Processing)
-        ->and($deliveries->all)->toHaveCount(1)
-        ->and($deliveries->all[0]['status'])->toBe(500);
+        ->and($deliveries->all)->toHaveCount(6)
+        ->and(array_unique(array_column($deliveries->all, 'status')))->toBe([500]);
 
     $log->shouldHaveReceived('warning')
         ->with('Fake Pixelforge webhook not delivered.', [
             'event_id' => $deliveries->all[0]['event_id'],
             'type' => 'generation.processing',
             'status' => 500,
+            'attempts' => 6,
         ])
         ->once();
-    pushedJob($generation->id, GenerationStatus::Succeeded);
+    Queue::assertPushed(RetryFakeWebhook::class, 5);
 });
 
 it('signs each delivery as the docs say, with a fresh timestamp', function () {

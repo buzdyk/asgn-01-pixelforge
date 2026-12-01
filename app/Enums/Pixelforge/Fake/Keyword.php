@@ -4,7 +4,7 @@ namespace App\Enums\Pixelforge\Fake;
 
 /**
  * A test keyword of a prompt, e.g. "[fail]" (https://pixelforge.promptedit.dev/docs#testing).
- * Reorder exists only in the fake (ADR 0009).
+ * Reorder and Lost exist only in the fake (ADR 0009, ADR 0019).
  */
 enum Keyword: string
 {
@@ -15,6 +15,7 @@ enum Keyword: string
     case Slow = 'slow';
     case Duplicate = 'duplicate';
     case Reorder = 'reorder';
+    case Lost = 'lost';
 
     /**
      * The keywords anywhere in the prompt, case-insensitive, each once, in the order of the cases.

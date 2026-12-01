@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import { History, Menu, Sparkles } from '@lucide/vue';
+import { History, Menu, Shield, Sparkles } from '@lucide/vue';
 import { computed } from 'vue';
 import AppLogo from '@/components/AppLogo.vue';
 import AppLogoIcon from '@/components/AppLogoIcon.vue';
@@ -30,6 +30,7 @@ import UserMenuContent from '@/components/UserMenuContent.vue';
 import { useCurrentUrl } from '@/composables/useCurrentUrl';
 import { getInitials } from '@/composables/useInitials';
 import { generate, history } from '@/routes';
+import { index as adminIndex } from '@/routes/admin';
 import type { BreadcrumbItem, NavItem } from '@/types';
 
 type Props = {
@@ -47,8 +48,9 @@ const { isCurrentUrl, whenCurrentUrl } = useCurrentUrl();
 const activeItemStyles =
     'text-neutral-900 dark:bg-neutral-800 dark:text-neutral-100';
 
-// One list for the desktop nav and the mobile menu.
-const mainNavItems: NavItem[] = [
+// One list for the desktop nav and the mobile menu. Admin shows only to an admin; the server
+// guards the route on its own (can:admin).
+const mainNavItems = computed<NavItem[]>(() => [
     {
         title: 'Generate',
         href: generate(),
@@ -59,7 +61,10 @@ const mainNavItems: NavItem[] = [
         href: history(),
         icon: History,
     },
-];
+    ...(auth.value.user.is_admin
+        ? [{ title: 'Admin', href: adminIndex(), icon: Shield }]
+        : []),
+]);
 </script>
 
 <template>
