@@ -209,6 +209,27 @@ it('returns the last good copy as stale when the fetch fails, and waits 60 s to 
     $log->shouldHaveReceived('warning')->once();
 });
 
+it('waits for the Retry-After of a failed fetch when it is longer than 60 s', function () {
+    fakePricing(Http::sequence()
+        ->push(pixelforgeFixture('error-rate-limit-exceeded'), 429, ['Retry-After' => '300'])
+        ->push(pixelforgeFixture('pricing')));
+
+    expect(catalog()->current()->source)->toBe(PriceSource::Fallback);
+    Http::assertSentCount(1);
+
+    $this->travel(60)->seconds();
+    expect(catalog()->current()->source)->toBe(PriceSource::Fallback);
+    Http::assertSentCount(1);
+
+    $this->travel(239)->seconds();
+    expect(catalog()->current()->source)->toBe(PriceSource::Fallback);
+    Http::assertSentCount(1);
+
+    $this->travel(1)->seconds();
+    expect(catalog()->current()->source)->toBe(PriceSource::Fresh);
+    Http::assertSentCount(2);
+});
+
 it('returns the copy it has, with no request and no warning, while another caller fetches', function () {
     $log = Log::spy();
     fakePricing(Http::sequence()->push(pixelforgeFixture('pricing'))->push(pixelforgeFixture('pricing')));

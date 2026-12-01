@@ -24,7 +24,10 @@ final class PricingCatalog
     /** The last valid response and its fetch time: ['response' => array, 'fetched_at' => int]. */
     private const LAST_GOOD_KEY = 'pixelforge.pricing.last_good';
 
-    /** Set for RETRY_SECONDS after a failed fetch, so a down Pixelforge is not asked each time. */
+    /**
+     * Set after a failed fetch for RETRY_SECONDS, or for the Retry-After of the answer when it
+     * is longer, so a down Pixelforge is not asked each time.
+     */
     private const FAILED_KEY = 'pixelforge.pricing.failed';
 
     private const RETRY_SECONDS = 60;
@@ -75,7 +78,8 @@ final class PricingCatalog
         try {
             return $this->fetch();
         } catch (PixelforgeNotConfigured|PixelforgeRequestFailed|HttpClientException|UnexpectedValueException|InvalidRateException $e) {
-            $this->cache->put(self::FAILED_KEY, true, self::RETRY_SECONDS);
+            $retryAfter = $e instanceof PixelforgeRequestFailed ? ($e->retryAfter ?? 0) : 0;
+            $this->cache->put(self::FAILED_KEY, true, max(self::RETRY_SECONDS, $retryAfter));
             $priceList = $lastGood ?? $this->fallback();
 
             Log::warning('The Pixelforge price list could not be fetched; the estimate uses the '.$priceList->source->value.' copy.', [
