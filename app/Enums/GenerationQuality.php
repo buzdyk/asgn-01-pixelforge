@@ -1,8 +1,8 @@
 <?php
 
-namespace App\Pixelforge;
+namespace App\Enums;
 
-enum Quality: string
+enum GenerationQuality: string
 {
     case Low = 'low';
     case Medium = 'medium';

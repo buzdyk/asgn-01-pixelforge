@@ -2,8 +2,8 @@
 
 namespace App\Pricing;
 
-use App\Pixelforge\Quality;
-use App\Pixelforge\Size;
+use App\Enums\GenerationQuality;
+use App\Enums\GenerationSize;
 use Carbon\CarbonImmutable;
 use UnexpectedValueException;
 
@@ -53,10 +53,10 @@ final readonly class PriceList
         $outputTokens = [];
         $reasoningTokens = [];
 
-        foreach (Quality::cases() as $quality) {
+        foreach (GenerationQuality::cases() as $quality) {
             $sizes = self::object($output, $quality->value, 'tokens.output.');
 
-            foreach (Size::cases() as $size) {
+            foreach (GenerationSize::cases() as $size) {
                 $outputTokens[$quality->value][$size->value] = self::count($sizes, $size->value, "output.{$quality->value}.");
             }
 
@@ -89,12 +89,12 @@ final readonly class PriceList
         );
     }
 
-    public function outputTokens(Quality $quality, Size $size): int
+    public function outputTokens(GenerationQuality $quality, GenerationSize $size): int
     {
         return $this->outputTokens[$quality->value][$size->value];
     }
 
-    public function reasoningTokens(Quality $quality): TokenRange
+    public function reasoningTokens(GenerationQuality $quality): TokenRange
     {
         return $this->reasoningTokens[$quality->value];
     }

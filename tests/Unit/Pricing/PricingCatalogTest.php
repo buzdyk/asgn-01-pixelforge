@@ -1,7 +1,7 @@
 <?php
 
-use App\Pixelforge\Quality;
-use App\Pixelforge\Size;
+use App\Enums\GenerationQuality;
+use App\Enums\GenerationSize;
 use App\Pricing\PriceList;
 use App\Pricing\PriceSource;
 use App\Pricing\PricingCatalog;
@@ -69,8 +69,8 @@ function priceListValues(PriceList $priceList): array
         $values['rates'][$type->value] = $priceList->rates->perTokenNanos($type);
     }
 
-    foreach (Quality::cases() as $quality) {
-        foreach (Size::cases() as $size) {
+    foreach (GenerationQuality::cases() as $quality) {
+        foreach (GenerationSize::cases() as $size) {
             $values['output'][$quality->value][$size->value] = $priceList->outputTokens($quality, $size);
         }
 

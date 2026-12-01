@@ -2,9 +2,9 @@
 
 namespace App\Pixelforge\Data;
 
+use App\Enums\GenerationQuality;
+use App\Enums\GenerationSize;
 use App\Pixelforge\GenerationStatus;
-use App\Pixelforge\Quality;
-use App\Pixelforge\Size;
 use Carbon\CarbonImmutable;
 
 final readonly class Generation
@@ -17,8 +17,8 @@ final readonly class Generation
         public string $id,
         public GenerationStatus $status,
         public string $prompt,
-        public Size $size,
-        public Quality $quality,
+        public GenerationSize $size,
+        public GenerationQuality $quality,
         public array $referenceImages,
         public array $metadata,
         public ?string $imageUrl,
@@ -44,8 +44,8 @@ final readonly class Generation
             id: Fields::string($data, 'id'),
             status: Fields::enum($data, 'status', GenerationStatus::class),
             prompt: Fields::string($data, 'prompt'),
-            size: Fields::enum($data, 'size', Size::class),
-            quality: Fields::enum($data, 'quality', Quality::class),
+            size: Fields::enum($data, 'size', GenerationSize::class),
+            quality: Fields::enum($data, 'quality', GenerationQuality::class),
             referenceImages: Fields::stringList($data, 'reference_images'),
             metadata: Fields::stringMap($data, 'metadata'),
             imageUrl: Fields::nullableString($data, 'image_url'),
