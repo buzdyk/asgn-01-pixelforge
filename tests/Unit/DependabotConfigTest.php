@@ -2,7 +2,6 @@
 
 use Symfony\Component\Yaml\Yaml;
 
-// Dependabot updates each ecosystem weekly, after a 5-day cooldown, in one grouped PR.
 test('dependabot updates each ecosystem weekly with a 5-day cooldown and one group', function () {
     /** @var array{version: int, updates: list<array<string, mixed>>} $config */
     $config = Yaml::parseFile(dirname(__DIR__, 2).'/.github/dependabot.yml');
