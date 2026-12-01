@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# `composer test`: clears the cached config, then runs the tests. The arguments go to
+# `php artisan test` only, so `composer test -- tests/Feature/Foo.php` runs one file. PHP_BINARY
+# is the PHP that Composer runs on.
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+php="${PHP_BINARY:-php}"
+
+"$php" artisan config:clear --ansi
+exec "$php" artisan test "$@"
