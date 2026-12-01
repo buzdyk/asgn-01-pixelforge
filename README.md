@@ -26,8 +26,8 @@ out.
 
 The devcontainer publishes port 8000 (the PHP server) and port 5173 (Vite) to the host. It sets
 `SERVER_HOST` and `VITE_HOST` to `0.0.0.0`, so both servers listen on all interfaces inside the
-container only. A container created before this setting needs `make rebuild`, as does any change
-to `.devcontainer/`.
+container only. After a change to `.devcontainer/`, run `make rebuild`.
+
 Ports 8000 and 5173 must be free on the host, or `make shell` fails with "port is already
 allocated": stop the other devcontainer, app or dev server that uses them first.
 
