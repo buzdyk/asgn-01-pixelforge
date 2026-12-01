@@ -270,6 +270,22 @@ test('a failed call or a bad answer is an error of the prop, logged with its cod
     ],
 ]);
 
+test('a missing Pixelforge config is an error of the prop, logged at error level with its reason', function () {
+    config(['services.pixelforge.api_key' => '']);
+    $logged = [];
+    Event::listen(MessageLogged::class, function (MessageLogged $event) use (&$logged) {
+        $logged[] = $event;
+    });
+
+    expect(app(UsageComparison::class)->forReport(ReportRange::of('2026-11-01', '2026-11-02')))->toBe(['error' => UsageComparison::FAILED]);
+
+    $lines = array_values(array_filter($logged, fn (MessageLogged $event) => str_contains($event->message, 'usage could not load')));
+    expect($lines)->toHaveCount(1)
+        ->and($lines[0]->level)->toBe('error')
+        ->and($lines[0]->context['reason'])->toContain('PIXELFORGE_API_KEY is not set');
+    Http::assertNothingSent();
+});
+
 test('the report defers the comparison and renders it on the deferred load', function () {
     Charge::factory()->onDay('2026-11-30')->amounts(169_080_000, 200_000_000)->create();
     Charge::factory()->onDay('2026-12-01')->amounts(5_000_000, 6_000_000)->create();

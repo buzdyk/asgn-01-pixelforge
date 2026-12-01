@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\ReportUserController;
 use App\Models\Charge;
 use App\Models\Generation;
 use App\Models\User;
+use App\Reports\UsageComparison;
 use Carbon\CarbonImmutable;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -89,6 +90,25 @@ test('a bad range is a 422 for a JSON request', function () {
         ->getJson(route('admin.report', ['from' => 'yesterday']))
         ->assertUnprocessable()
         ->assertJsonValidationErrors(['from' => 'Enter a date as YYYY-MM-DD.']);
+});
+
+test('with no Pixelforge config the report and its validation work, and the deferred comparison shows its error', function () {
+    // As in CI, where .env comes from .env.example: the fake driver throws with no secret.
+    config(['services.pixelforge.driver' => 'fake', 'services.pixelforge.webhook_secret' => '']);
+
+    $this->actingAs(reportAdmin())
+        ->get(route('admin.report'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('days', 30)
+            ->missing('usageComparison')
+            ->loadDeferredProps(fn (Assert $reload) => $reload
+                ->where('usageComparison', ['error' => UsageComparison::FAILED])));
+
+    $this->actingAs(reportAdmin())
+        ->get(route('admin.report', ['from' => '2026-11-1']))
+        ->assertRedirect(route('admin.report'))
+        ->assertSessionHasErrors(['from' => 'Enter a date as YYYY-MM-DD.']);
 });
 
 test('a range of 366 days is allowed', function () {

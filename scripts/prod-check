@@ -1,0 +1,208 @@
+#!/usr/bin/env bash
+# `composer prod:check`: builds and boots the app as Laravel Cloud will, so a deploy problem shows
+# up in a PR. It runs in a throwaway git worktree of the current commit plus the uncommitted changes
+# of tracked files (`git stash create`; an untracked file is left out), with only the production
+# environment below: no .env. It migrates its own empty database, <DB_DATABASE>_prodcheck, and
+# drops it and the worktree at the end, also on failure. It stops at the first failed step, names
+# it and exits 1.
+set -uo pipefail
+
+if [ "$#" -ne 0 ]; then
+    echo "usage: scripts/prod-check (no arguments)" >&2
+    exit 2
+fi
+
+repo="$(cd "$(dirname "$0")/.." && pwd)"
+
+# A setting of the database: the environment wins over the .env of the working copy, as in the app.
+setting() {
+    local key="$1" default="$2" value="${!1:-}"
+    if [ -z "$value" ] && [ -f "$repo/.env" ]; then
+        value="$(sed -n "s/^$key=//p" "$repo/.env" | tail -n 1)"
+        value="${value%\"}"
+        value="${value#\"}"
+    fi
+    echo "${value:-$default}"
+}
+
+db="$(setting DB_DATABASE pixelforge)_prodcheck"
+tmp="$(mktemp -d)"
+app="$tmp/app"
+db_created=false
+
+# The production environment of each step. env -i drops the rest, so nothing of the dev setup
+# leaks in, such as the real PIXELFORGE_API_KEY of the devcontainer.
+prod_env=(
+    "PATH=$tmp/npm/bin:$PATH"
+    "HOME=$HOME"
+    "APP_ENV=production"
+    "APP_DEBUG=false"
+    "APP_KEY=base64:$(head -c 32 /dev/urandom | base64)"
+    "APP_URL=https://localhost"
+    "LOG_CHANNEL=stderr"
+    "DB_CONNECTION=pgsql"
+    "DB_HOST=$(setting DB_HOST 127.0.0.1)"
+    "DB_PORT=$(setting DB_PORT 5432)"
+    "DB_DATABASE=$db"
+    "DB_USERNAME=$(setting DB_USERNAME pixelforge)"
+    "DB_PASSWORD=$(setting DB_PASSWORD '')"
+    "PIXELFORGE_DRIVER=http"
+    "PIXELFORGE_API_KEY=pf_prodcheck_dummy"
+    "PIXELFORGE_WEBHOOK_SECRET=whsec_prodcheck_dummy"
+    "QUEUE_CONNECTION=database"
+    "CACHE_STORE=database"
+    "SESSION_DRIVER=database"
+    "MAIL_MAILER=log"
+)
+for key in CI TMPDIR COMPOSER_HOME COMPOSER_CACHE_DIR; do
+    if [ -n "${!key:-}" ]; then
+        prod_env+=("$key=${!key}")
+    fi
+done
+
+prod() {
+    env -i "${prod_env[@]}" "$@"
+}
+
+cleanup() {
+    if [ "$db_created" = true ]; then
+        prod php "$repo/scripts/worktree-db.php" drop "$db" || echo "prod:check: could not drop $db" >&2
+    fi
+    git -C "$repo" worktree remove --force "$app" >/dev/null 2>&1
+    rm -rf "$tmp"
+    git -C "$repo" worktree prune
+}
+trap cleanup EXIT
+trap 'exit 1' INT TERM
+
+steps=0
+
+step() {
+    local name="$1"
+    shift
+    steps=$((steps + 1))
+    echo
+    echo "==> $name"
+    if ! "$@"; then
+        echo
+        echo "prod:check FAILED at: $name"
+        exit 1
+    fi
+}
+
+copy_repo() {
+    local rev
+    rev="$(git -C "$repo" stash create)" || return 1
+    git -C "$repo" worktree add --quiet --detach "$app" "${rev:-HEAD}" || return 1
+    cd "$app" || return 1
+    if [ -e .env ]; then
+        echo "the copy has a .env" >&2
+        return 1
+    fi
+}
+
+# The pnpm of the ci job (pnpm/action-setup in .github/workflows/tests.yml); keep the two equal.
+install_pnpm() {
+    prod npm install --global --prefix "$tmp/npm" --no-audit --no-fund pnpm@12.23.0 || return 1
+    prod pnpm --version
+}
+
+# The Wayfinder plugin boots the app; a database on a closed port shows that it needs none.
+build_without_database() {
+    prod DB_HOST=127.0.0.1 DB_PORT=1 pnpm run build || return 1
+    test -f public/build/manifest.json
+}
+
+# With the config cached, env() outside config/ returns null.
+no_env_outside_config() {
+    if grep -rnE '(^|[^[:alnum:]_>:$])env\(' app bootstrap database routes resources/views; then
+        echo "env() outside config/: read the value through config() instead" >&2
+        return 1
+    fi
+}
+
+create_database() {
+    prod php "$repo/scripts/worktree-db.php" drop "$db" || return 1
+    db_created=true
+    prod php "$repo/scripts/worktree-db.php" create "$db"
+}
+
+# request <expected status> <METHOD> <URI> [<Header>: <value>]...: the body goes to $tmp/body and
+# the Location header to $tmp/location.
+request() {
+    local expected="$1" out status
+    shift
+    out="$(prod php scripts/prod-check-app.php request "$@")" || return 1
+    status="$(sed -n 1p <<<"$out")"
+    sed -n 2p <<<"$out" >"$tmp/location"
+    sed '1,2d' <<<"$out" >"$tmp/body"
+    if [ "$status" != "$expected" ]; then
+        echo "$1 $2: expected $expected, got $status" >&2
+        head -c 2000 "$tmp/body" >&2
+        return 1
+    fi
+    echo "$1 $2: $status"
+}
+
+https_page() {
+    request 200 GET "$1" 'X-Forwarded-Proto: https' || return 1
+    if ! grep -qE '<script type="module" src="https://[^"]+/build/assets/app-[^"]+\.js"' "$tmp/body"; then
+        echo "$1: no https asset URL of the build" >&2
+        return 1
+    fi
+    # An absolute http URL anywhere would be mixed content: in the HTML (http://) or in the Inertia
+    # page JSON, which escapes the slashes (http:\/\/). tests/Feature/TrustedProxiesTest.php
+    # matches the same pattern.
+    if grep -oE 'http:(//|\\/\\/)[^"]*' "$tmp/body"; then
+        echo "$1: an http:// URL behind the proxy" >&2
+        return 1
+    fi
+}
+
+https_pages() {
+    https_page /login || return 1
+    https_page /register || return 1
+    request 302 GET /generate 'X-Forwarded-Proto: https' || return 1
+    if ! grep -qE '^https://[^ ]+/login$' "$tmp/location"; then
+        echo "/generate: the redirect to login is not https: $(cat "$tmp/location")" >&2
+        return 1
+    fi
+}
+
+# ADR 0009. The cached config holds the http driver, so this boot reads the environment.
+fake_refused() {
+    local out
+    prod php scripts/prod-check-app.php bind-pixelforge || return 1
+    if out="$(prod APP_CONFIG_CACHE="$tmp/no-config-cache.php" PIXELFORGE_DRIVER=fake php scripts/prod-check-app.php bind-pixelforge)"; then
+        echo "the fake driver bound in production: $out" >&2
+        return 1
+    fi
+    echo "$out"
+    grep -q 'never runs in production' <<<"$out"
+}
+
+lists_poll() {
+    local out
+    out="$(prod php artisan schedule:list)" || return 1
+    echo "$out"
+    grep -q 'pixelforge:poll' <<<"$out"
+}
+
+step "a throwaway copy of the repo (git worktree)" copy_repo
+step "composer install --no-dev --optimize-autoloader" prod composer install --no-dev --optimize-autoloader --no-interaction --no-progress
+step "npm install --global pnpm@12.23.0" install_pnpm
+step "pnpm install --frozen-lockfile" prod pnpm install --frozen-lockfile
+step "pnpm run build (no database)" build_without_database
+step "no env() outside config/" no_env_outside_config
+step "php artisan optimize" prod php artisan optimize
+step "create the empty database $db" create_database
+step "php artisan migrate --force" prod php artisan migrate --force
+step "php artisan about" prod php artisan about
+step "GET / is 200" request 200 GET /
+step "GET /login, /register and a redirect behind the proxy are https" https_pages
+step "POST /webhooks/pixelforge unsigned is 400" request 400 POST /webhooks/pixelforge
+step "PIXELFORGE_DRIVER=fake refuses to bind in production" fake_refused
+step "php artisan schedule:list lists pixelforge:poll" lists_poll
+
+echo
+echo "All $steps prod:check steps passed."

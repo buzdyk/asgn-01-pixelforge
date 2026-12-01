@@ -18,6 +18,8 @@ The app runs on Laravel 13 with the Laravel Vue starter kit: Inertia 3, Vue, Typ
 - Pest for tests.
 - Laravel Cloud. It runs the web app, the queue worker and the scheduler without server setup.
 
+Behind Cloud, the app trusts the proxy headers of any peer: `$middleware->trustProxies(at: '*')` in `bootstrap/app.php`, so `url()`, redirects and asset URLs are https behind Cloud's load balancer. Cloud publishes no inbound proxy range to list instead; its listed IPs are outbound only ([network](https://laravel.com/cloud/docs/network.md)). The app is reachable only through Cloud's edge. Laravel 13 would trust `*` on Cloud anyway, through the undocumented `laravel_cloud()` ([laravel/framework#61607](https://github.com/laravel/framework/issues/61607)); the explicit call does not depend on it. The caveat: with `*`, `request->ip()` is the leftmost `X-Forwarded-For` entry, which a client sets, so the IP part of the `login` and `passkeys` throttle keys can be dodged. The email part of the login key still limits each account.
+
 Rejected options:
 
 - A separate SPA with a JSON API: it needs a second app and an API layer kept in sync with the server, while with Inertia the server owns routing and auth.

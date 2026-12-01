@@ -187,6 +187,8 @@ A user who is logged in can still change their password in the security settings
 - The reviewers' admin login is a second user, apart from the demo user: make it with
   `php artisan app:create-user <email>` (see above), then run `php artisan app:admin <email>`.
   `--revoke` removes admin. No form sets it.
+- `composer prod:check` builds and boots the app as Laravel Cloud will (`--no-dev`, `optimize`,
+  `APP_ENV=production`, the http driver) in a throwaway worktree on an empty database; CI runs it.
 
 ## Take a page screenshot
 
