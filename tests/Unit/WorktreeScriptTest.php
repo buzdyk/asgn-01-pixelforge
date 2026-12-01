@@ -8,7 +8,8 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
 
 // Runs scripts/worktree.sh and scripts/worktree-remove.sh in a scratch git repo. A fake `php` on
-// PATH stands in for the PDO step (scripts/worktree-db.php): it keeps the databases in a file.
+// PATH stands in for the PDO step (scripts/worktree-db.php): it keeps the databases in a file. The
+// exit-code test runs the real worktree-db.php against the test Postgres.
 class WorktreeScriptTest extends TestCase
 {
     private const FAKE_PHP = <<<'SH'
@@ -491,6 +492,21 @@ class WorktreeScriptTest extends TestCase
         require_once dirname(__DIR__, 2).'/scripts/worktree-db.php';
 
         $this->assertSame($unreachable, worktree_db_unreachable('SQLSTATE[08006] [7] '.$message));
+    }
+
+    public function test_the_script_exits_1_on_a_failed_login_and_3_when_no_server_answered(): void
+    {
+        $script = dirname(__DIR__, 2).'/scripts/worktree-db.php';
+        // An unknown role gets a FATAL from the test Postgres under any auth method.
+        $login = new Process([PHP_BINARY, $script, 'list'], null, ['DB_USERNAME' => 'no_such_role_worktree_db']);
+        $login->run();
+        $refused = new Process([PHP_BINARY, $script, 'list'], null, ['DB_HOST' => '127.0.0.1', 'DB_PORT' => '1']);
+        $refused->run();
+
+        $this->assertSame(1, $login->getExitCode(), $login->getErrorOutput());
+        $this->assertStringContainsString('FATAL', $login->getErrorOutput());
+        $this->assertSame(3, $refused->getExitCode(), $refused->getErrorOutput());
+        $this->assertStringContainsString('Connection refused', $refused->getErrorOutput());
     }
 
     private function worktree(string $name, ?string $cwd = null): Process
