@@ -87,19 +87,20 @@ export function useEstimate(input: () => EstimateInput): UseEstimateReturn {
         });
     }
 
+    // Separate scalar getters: a new array of reference URLs with the same count is no change.
     watch(
+        [
+            () => input().prompt,
+            () => input().size,
+            () => input().quality,
+            () => input().reference_image_count,
+        ],
         () => {
-            const data = input();
-
-            return [
-                data.prompt,
-                data.size,
-                data.quality,
-                data.reference_image_count,
-            ];
-        },
-        () => {
+            // Drop the old range and any answer in flight at once; only the request waits.
             clearTimeout(timer);
+            latest++;
+            http.cancel();
+            state.value = { kind: 'estimating' };
             timer = setTimeout(request, ESTIMATE_DEBOUNCE_MS);
         },
     );
