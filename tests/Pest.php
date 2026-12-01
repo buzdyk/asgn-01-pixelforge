@@ -2,6 +2,7 @@
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
+use Symfony\Component\HttpFoundation\Response;
 use Tests\TestCase;
 
 /*
@@ -51,11 +52,12 @@ function pixelforgeSignatureHeader(string $payload, string $secret, ?int $t = nu
 }
 
 /**
- * POST a raw body to the Pixelforge webhook route.
+ * POST a raw body to the Pixelforge webhook route, from the running test.
  *
  * @param  array<string, string>  $headers
+ * @return TestResponse<Response>
  */
-function postPixelforgeWebhook(string $body, array $headers): TestResponse
+function postPixelforgeWebhook(TestCase $test, string $body, array $headers): TestResponse
 {
     $server = ['CONTENT_TYPE' => 'application/json'];
 
@@ -63,5 +65,5 @@ function postPixelforgeWebhook(string $body, array $headers): TestResponse
         $server['HTTP_'.strtoupper(str_replace('-', '_', $name))] = $value;
     }
 
-    return test()->call('POST', route('webhooks.pixelforge'), server: $server, content: $body);
+    return $test->call('POST', route('webhooks.pixelforge'), server: $server, content: $body);
 }

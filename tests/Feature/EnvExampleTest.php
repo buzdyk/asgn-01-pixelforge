@@ -62,6 +62,7 @@ test('pixelforge config from env example', function () {
         'webhook_secret' => '',
         'connect_timeout' => 5,
         'timeout' => 15,
+        'pricing_ttl' => 3600,
     ]);
 });
 

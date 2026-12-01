@@ -5,13 +5,16 @@ namespace App\Providers;
 use App\Pixelforge\HttpPixelforge;
 use App\Pixelforge\Pixelforge;
 use App\Pixelforge\PixelforgeNotConfigured;
+use App\Pricing\PricingCatalog;
+use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Support\ServiceProvider;
 
 class PixelforgeServiceProvider extends ServiceProvider
 {
     /**
-     * Bind the Pixelforge driver that services.pixelforge.driver names.
+     * Bind the Pixelforge driver that services.pixelforge.driver names, and the price list of
+     * the estimate.
      */
     public function register(): void
     {
@@ -37,5 +40,12 @@ class PixelforgeServiceProvider extends ServiceProvider
                 timeout: $config->integer('services.pixelforge.timeout'),
             );
         });
+
+        $this->app->singleton(PricingCatalog::class, fn (): PricingCatalog => new PricingCatalog(
+            container: $this->app,
+            cache: $this->app->make(Cache::class),
+            ttl: $this->app->make(Repository::class)->integer('services.pixelforge.pricing_ttl'),
+            fallbackPath: resource_path('pixelforge/pricing-fallback.json'),
+        ));
     }
 }
