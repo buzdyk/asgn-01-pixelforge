@@ -1,4 +1,4 @@
-# 0020. Arch tests hold app/ to the Pest presets with no exemption
+# 0022. Arch tests hold app/ to the Pest presets with no exemption
 
 Status: accepted
 Date: 2026-12-01
