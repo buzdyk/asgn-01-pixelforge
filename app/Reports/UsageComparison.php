@@ -23,7 +23,10 @@ class UsageComparison
     /** The most days of one call of GET /v1/usage, both ends included. */
     public const MAX_DAYS_PER_CALL = 92;
 
-    /** The error of a call that a retry can fix: a rate or load limit (ADR 0008). */
+    /**
+     * The error of each call whose error is retryable() (ADR 0008): a rate, concurrency or load
+     * limit, any other 5xx, or a failed connection.
+     */
     public const BUSY = 'Pixelforge is busy, try again.';
 
     public const FAILED = "Pixelforge's usage could not load.";
