@@ -12,8 +12,10 @@ use App\Pixelforge\UnknownGeneration;
 use Illuminate\Console\Scheduling\Event as ScheduledEvent;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\Client\Request;
+use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Queue\Jobs\FakeJob;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
@@ -106,6 +108,33 @@ function polledIds(): array
 function runPoll(): int
 {
     return Artisan::call('pixelforge:poll');
+}
+
+/**
+ * A stale row whose poll has failed since $failingFor seconds ago and waits until $nextIn seconds
+ * from now (negative: due).
+ */
+function backedOffRow(string $state, int $age, int $failingFor, int $nextIn): Generation
+{
+    $generation = pollRow($state, $age);
+    Generation::query()->whereKey($generation->id)->toBase()->update([
+        'poll_failing_since' => now()->subSeconds($failingFor),
+        'poll_next_at' => now()->addSeconds($nextIn),
+    ]);
+
+    return $generation->refresh();
+}
+
+/**
+ * The poll columns of the row, as datetime strings.
+ *
+ * @return array{?string, ?string}
+ */
+function pollColumns(Generation $generation): array
+{
+    $row = $generation->fresh();
+
+    return [$row?->poll_failing_since?->toDateTimeString(), $row?->poll_next_at?->toDateTimeString()];
 }
 
 function expectUnchanged(Generation $generation): void
@@ -257,6 +286,180 @@ test('any other error is logged as a warning and the run goes on to the next row
     'a body that does not map' => [fn () => Http::response(['object' => 'generation']), UnexpectedValueException::class],
 ]);
 
+test('a failed poll puts the row in backoff, and the status and updated_at do not change', function (Closure $answer) {
+    $broken = pollRow('processing', 300);
+    Http::fake([pollUrl($broken) => $answer($broken)]);
+
+    runPoll();
+
+    expectUnchanged($broken);
+    expect(pollColumns($broken))->toBe(['2026-12-01 10:00:00', '2026-12-01 10:01:00']);
+
+    // In backoff: the next run, 30 s later, does not poll it.
+    $this->travel(30)->seconds();
+    runPoll();
+
+    Http::assertSentCount(1);
+})->with([
+    '404 not_found' => [fn () => Http::response(pixelforgeFixture('error-not-found'), 404)],
+    'an unknown generation' => [
+        fn (Generation $generation) => Http::response(pollSnapshot($generation, 'succeeded', ['metadata' => ['local_id' => '0193a1b2-0000-7000-8000-000000000000']])),
+    ],
+]);
+
+test('a 404 row backs off 60, 60, 120, 240 ... s up to max_backoff_seconds, and its log turns to an error at give_up_seconds', function () {
+    $generation = pollRow('queued', 61);
+    Http::fake([pollUrl($generation) => Http::response(pixelforgeFixture('error-not-found'), 404)]);
+    $start = now()->getTimestamp();
+    /** @var list<array{int, string, array<string, mixed>}> $logs */
+    $logs = [];
+    Event::listen(MessageLogged::class, function (MessageLogged $event) use (&$logs, $start) {
+        $logs[] = [now()->getTimestamp() - $start, $event->level, $event->context];
+    });
+
+    // One run each minute, for a little over 3 hours.
+    foreach (range(0, 185) as $minute) {
+        runPoll();
+        $this->travel(60)->seconds();
+    }
+
+    $polls = array_map(fn (array $log) => $log[0], $logs);
+    $gaps = array_map(fn (int $at, int $next) => $next - $at, array_slice($polls, 0, -1), array_slice($polls, 1));
+    expect($gaps)->toBe([60, 60, 120, 240, 480, 960, 1920, 3600, 3600]);
+
+    $levels = array_map(fn (array $log) => [$log[0], $log[1]], $logs);
+    expect($levels)->toBe([
+        [0, 'warning'], [60, 'warning'], [120, 'warning'], [240, 'warning'], [480, 'warning'],
+        [960, 'error'], [1920, 'error'], [3840, 'error'], [7440, 'error'], [11040, 'error'],
+    ]);
+    expect($logs[0][2])->toBe(['generation_id' => $generation->id, 'exception' => NotFound::class])
+        ->and($logs[5][2])->toBe([
+            'generation_id' => $generation->id,
+            'exception' => NotFound::class,
+            'poll_failing_since' => '2026-12-01T10:00:00+00:00',
+        ]);
+    expectUnchanged($generation);
+});
+
+test('give_up_seconds and max_backoff_seconds come from the config', function () {
+    config(['services.pixelforge.poll.give_up_seconds' => 120, 'services.pixelforge.poll.max_backoff_seconds' => 90]);
+    $log = Log::spy();
+    $generation = backedOffRow('queued', 300, 120, -1);
+    Http::fake([pollUrl($generation) => Http::response(pixelforgeFixture('error-not-found'), 404)]);
+
+    runPoll();
+
+    expect(pollColumns($generation))->toBe(['2026-12-01 09:58:00', '2026-12-01 10:01:30']);
+    $log->shouldHaveReceived('error')->once();
+    $log->shouldNotHaveReceived('warning');
+});
+
+test('a 429 rate_limit_exceeded leaves the poll columns as they are', function () {
+    $generation = backedOffRow('processing', 300, 180, -1);
+    Http::fake([pollUrl($generation) => Http::response(pixelforgeFixture('error-rate-limit-exceeded'), 429, ['Retry-After' => '20'])]);
+
+    runPoll();
+
+    Http::assertSentCount(1);
+    expectUnchanged($generation);
+    expect(pollColumns($generation))->toBe(['2026-12-01 09:57:00', '2026-12-01 09:59:59']);
+});
+
+test('an apply that succeeds clears the poll columns, and a snapshot with no change still leaves updated_at', function (string $status, GenerationStatus $to) {
+    $generation = backedOffRow('queued', 300, 180, 0);
+    Http::fake([pollUrl($generation) => Http::response(pollSnapshot($generation, $status))]);
+
+    runPoll();
+
+    Http::assertSentCount(1);
+    expect(pollColumns($generation))->toBe([null, null])
+        ->and($generation->fresh()?->status)->toBe($to);
+    if ($to === GenerationStatus::Queued) {
+        expectUnchanged($generation);
+    }
+})->with([
+    'no change' => ['queued', GenerationStatus::Queued],
+    'succeeded' => ['succeeded', GenerationStatus::Succeeded],
+]);
+
+test('a webhook settles a row in backoff as usual', function () {
+    $generation = backedOffRow('processing', 300, 900, 600);
+    $body = json_encode([
+        'id' => 'evt_poll_backoff',
+        'object' => 'event',
+        'type' => 'generation.succeeded',
+        'created_at' => '2026-11-04T14:03:29Z',
+        'data' => ['object' => pollSnapshot($generation, 'succeeded')],
+    ], JSON_THROW_ON_ERROR);
+
+    postPixelforgeWebhook($this, $body, ['Pixelforge-Signature' => pixelforgeSignatureHeader($body, POLL_SECRET)])->assertOk();
+
+    expect($generation->fresh()?->status)->toBe(GenerationStatus::Succeeded)
+        ->and(Charge::query()->where('generation_id', $generation->id)->count())->toBe(1);
+
+    // The leftover columns of a terminal row are never read: the poll does not select it.
+    $this->travel(3600)->seconds();
+    fakeUnchangedPolls();
+    runPoll();
+
+    Http::assertNothingSent();
+});
+
+test('25 rows in backoff do not starve a healthy stale row that is newer than all of them', function () {
+    foreach (range(1, 25) as $n) {
+        backedOffRow($n % 2 === 0 ? 'queued' : 'processing', 1000 + $n, 300, 60 + $n);
+    }
+    $healthy = pollRow('processing', 61);
+    fakeUnchangedPolls();
+
+    runPoll();
+
+    expect(polledIds())->toBe([$healthy->pixelforge_id]);
+});
+
+test('a row whose backoff is due is polled again', function () {
+    $due = backedOffRow('queued', 300, 120, 0);
+    backedOffRow('queued', 400, 120, 1);
+    fakeUnchangedPolls();
+
+    runPoll();
+
+    expect(polledIds())->toBe([$due->pixelforge_id]);
+});
+
+test('3 always-failing rows hold the local gate until give_up_seconds, then a submit sends its create', function () {
+    Queue::fake();
+    $broken = collect(['queued', 'processing', 'queued'])->map(fn (string $state) => pollRow($state, 61));
+    $generation = Generation::factory()->create();
+    $create = pixelforgeFixture('generation-queued');
+    $create['metadata'] = ['local_id' => $generation->id];
+    Http::fake([
+        POLL_BASE.'/generations' => Http::response($create, 202),
+        POLL_BASE.'/generations/*' => Http::response(pixelforgeFixture('error-not-found'), 404),
+    ]);
+    $submit = function () use ($generation): void {
+        $job = (new SubmitGeneration($generation->id))->setJob(new FakeJob);
+        app()->call([$job, 'handle']);
+    };
+    $creates = fn () => Http::recorded(fn (Request $request) => $request->method() === 'POST')->count();
+
+    runPoll();
+    $this->travel(599)->seconds();
+    runPoll();
+    $submit();
+
+    expect($creates())->toBe(0)
+        ->and($generation->fresh()?->status)->toBe(GenerationStatus::Pending);
+    Queue::assertPushed(SubmitGeneration::class, 1);
+
+    $this->travel(1)->seconds();
+    $submit();
+
+    expect($creates())->toBe(1)
+        ->and($generation->fresh()?->status)->toBe(GenerationStatus::Queued);
+    $broken->each(fn (Generation $row) => expectUnchanged($row));
+});
+
 test('a dead pending row is touched and sent again with the same id, and logged at info', function () {
     Queue::fake();
     $log = Log::spy();
@@ -390,6 +593,8 @@ test('a bad poll config is refused, and the run sends nothing', function (array 
     'stale_seconds 0' => [['poll.stale_seconds' => 0]],
     'dead_pending_seconds -1' => [['poll.dead_pending_seconds' => -1]],
     'batch 0' => [['poll.batch' => 0]],
+    'give_up_seconds 0' => [['poll.give_up_seconds' => 0]],
+    'max_backoff_seconds 0' => [['poll.max_backoff_seconds' => 0]],
     'dead_pending_seconds at max_retry_after_seconds' => [['poll.dead_pending_seconds' => 600]],
     'dead_pending_seconds under max_retry_after_seconds' => [['poll.dead_pending_seconds' => 300]],
     // The jitter of a release reaches cap_seconds, so 700 is over the default 660.

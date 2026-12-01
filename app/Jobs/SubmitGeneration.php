@@ -157,12 +157,16 @@ final class SubmitGeneration implements ShouldQueue
      * Our own rows that hold a slot of the account, and the rows that wait ahead of this one, are
      * at the limit: a create would get a 429 and spend a request of the shared rate limit. A row
      * waits ahead when its wait started first (the id breaks a tie) and is still in its time limit,
-     * so a freed slot goes to the oldest wait, not to the newest submit.
+     * so a freed slot goes to the oldest wait, not to the newest submit. A row whose poll has failed
+     * for give_up_seconds holds no local slot (ADR 0016): the 429 of Pixelforge stays the authority.
      */
     private static function slotsFull(Generation $generation): bool
     {
+        $givenUp = now()->subSeconds(config()->integer('services.pixelforge.poll.give_up_seconds'));
+
         $inFlight = Generation::query()
             ->whereIn('status', [GenerationStatus::Queued, GenerationStatus::Processing])
+            ->where(fn ($query) => $query->whereNull('poll_failing_since')->orWhere('poll_failing_since', '>', $givenUp))
             ->count();
 
         $waitingAhead = Generation::query()
