@@ -4,6 +4,7 @@ use App\Http\Controllers\HistoryController;
 use App\Models\Generation;
 use App\Models\User;
 use App\Pricing\CostEstimator;
+use App\Pricing\PriceSource;
 use App\Pricing\PricingCatalog;
 
 /*
@@ -62,4 +63,22 @@ test('Try again on a row low in History lands on the top of History, on the new 
     $page->assertNoJavaScriptErrors();
 
     expect(Generation::query()->whereNotNull('retry_of_id')->count())->toBe(1);
+});
+
+test('the cost of Try again says that the prices may be out of date when no fetch has cached them', function () {
+    $user = User::factory()->create();
+    $source = Generation::factory()->for($user)->failed()->create(['prompt' => 'The source, with no cached prices']);
+    // The cache holds no price list, so the page shows the cost at the bundled copy (ADR 0006).
+    $cost = app(CostEstimator::class)->estimate(app(PricingCatalog::class)->cached(), $source->prompt, $source->size, $source->quality, count($source->reference_images));
+
+    expect($cost->source)->toBe(PriceSource::Fallback);
+
+    $this->actingAs($user);
+
+    visit(route('history'))
+        ->assertSeeIn('[data-test=retry-estimate] dd', "{$cost->userMin->format()} – {$cost->userMax->format()}")
+        ->assertSeeIn('[data-test=retry-estimate-out-of-date]', 'Prices may be out of date.')
+        // In the failure note of the row, next to its "Try again" button.
+        ->assertScript("document.querySelector('[data-test=retry-estimate-out-of-date]')?.closest('li')?.querySelector('[data-test=retry-button]') !== null")
+        ->assertNoJavaScriptErrors();
 });
