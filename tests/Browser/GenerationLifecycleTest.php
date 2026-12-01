@@ -4,6 +4,7 @@ use App\Enums\GenerationStatus;
 use App\Models\Charge;
 use App\Models\Generation;
 use App\Models\WebhookEvent;
+use App\Pixelforge\FailureMessage;
 use App\Pixelforge\Fake\FakeGeneration;
 use App\Pixelforge\Fake\FakePixelforge;
 use Pest\Browser\Api\PendingAwaitablePage;
@@ -85,7 +86,25 @@ test('a plain prompt shows queued, processing, then succeeded with the image and
 test('a [fail] prompt shows failed and no charge', function () {
     $page = submitFromNewAccount('[fail] A lighthouse on a cliff at dawn');
 
-    runFakeLifecycle($this, $page, 'Failed');
+    workQueueAt($this, now());
+    $page->assertSeeIn('[role=status]', 'Queued');
+
+    $createdAt = FakeGeneration::query()->sole()->created_at;
+
+    workQueueAt($this, $createdAt->addSeconds(3));
+    $page->assertSeeIn('[role=status]', 'Processing');
+
+    // A screen reader announces a change to a region already on the page, not a new one: the poll
+    // that fails the row must change the text of the region it had while processing.
+    $page->script("window.statusRegion = document.querySelector('li [role=status]')");
+
+    workQueueAt($this, $createdAt->addSeconds(10));
+    $page->assertSeeIn('[role=status]', 'Failed')
+        ->assertScript('window.statusRegion.isConnected', true)
+        ->assertScript("document.querySelector('li [role=status]') === window.statusRegion", true)
+        ->assertScript("window.statusRegion.textContent.includes('Failed')", true)
+        ->assertScript('window.statusRegion.textContent.includes('.json_encode(FailureMessage::GENERATION_FAILED).')', true)
+        ->assertScript('window.statusRegion.textContent.includes('.json_encode(FailureMessage::NOTE).')', true);
 
     $generation = Generation::query()->sole();
 
