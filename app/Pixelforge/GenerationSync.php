@@ -25,8 +25,7 @@ final class GenerationSync
     public function __construct(private readonly CostCalculator $calculator) {}
 
     /**
-     * Brings the local row up to date from a Pixelforge generation: a create response, a
-     * webhook or a poll.
+     * Brings the local row up to date from a Pixelforge generation.
      *
      * @return Generation the locked, updated row
      *
