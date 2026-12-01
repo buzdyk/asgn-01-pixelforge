@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Clock3, ImageOff } from '@lucide/vue';
+import { Image, ImageOff } from '@lucide/vue';
 import { computed, ref } from 'vue';
 
 const props = defineProps<{
@@ -37,7 +37,7 @@ const expired = computed(
             class="flex size-full flex-col items-center justify-center gap-1 p-1 text-center text-xs text-muted-foreground"
         >
             <ImageOff v-if="expired" class="size-5" aria-hidden="true" />
-            <Clock3 v-else class="size-5" aria-hidden="true" />
+            <Image v-else class="size-5" aria-hidden="true" />
             <span>{{ expired ? 'Image expired' : 'No image' }}</span>
         </div>
     </div>
