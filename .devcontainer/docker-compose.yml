@@ -28,7 +28,7 @@ services:
       postgres:
         condition: service_healthy
 
-  # Same major as production (Laravel Cloud) and CI. Not published to the host.
+  # Same major as production (Laravel Cloud). Not published to the host.
   postgres:
     image: postgres:19
     environment:

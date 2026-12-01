@@ -7,7 +7,7 @@ Tailwind, shadcn-vue and Fortify auth.
 
 The devcontainer is a docker-compose setup in `.devcontainer/`: an `app` service with PHP 8.4,
 Composer, Node LTS, pnpm, Playwright with Chromium, Claude Code, tmux, `gh` and `linear`, and a
-`postgres` service (Postgres 19, the major of production and CI) with its data in a named volume.
+`postgres` service (Postgres 19, the major of production) with its data in a named volume.
 
 1. Fill in `.devcontainer/.env` (created from `.devcontainer/.env.example` on the first start):
    `GH_TOKEN`, `LINEAR_API_KEY`, `GIT_USER_NAME` and `GIT_USER_EMAIL`.
