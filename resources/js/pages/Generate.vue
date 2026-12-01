@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, useForm } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { computed, nextTick } from 'vue';
 import { store } from '@/actions/App/Http/Controllers/GenerationController';
 import PromptField from '@/components/generate/PromptField.vue';
 import QualityOptions from '@/components/generate/QualityOptions.vue';
@@ -45,13 +45,49 @@ function shiftErrors(removed: number): void {
     form.setError(shifted as Partial<Record<keyof GenerateForm, string>>);
 }
 
+// The field of the first error, in the order of the form.
+function firstInvalidField(): HTMLElement | null {
+    const rowInputs = document.querySelectorAll<HTMLInputElement>(
+        '#reference-images input[type="url"]',
+    );
+    const row = rowErrors.value.findIndex(Boolean);
+
+    if (errors.value.prompt) {
+        return document.getElementById('prompt');
+    }
+
+    if (errors.value.size) {
+        return document.querySelector('input[name="size"]:checked');
+    }
+
+    if (errors.value.quality) {
+        return document.querySelector('input[name="quality"]:checked');
+    }
+
+    if (row !== -1) {
+        return rowInputs[row] ?? null;
+    }
+
+    if (errors.value.reference_images) {
+        return rowInputs[0] ?? document.getElementById('reference-images-add');
+    }
+
+    return null;
+}
+
 function submit(): void {
-    // One click, one request: a second click while the first is in flight does nothing.
+    // A second click can land before Vue renders the button disabled.
     if (form.processing) {
         return;
     }
 
-    form.submit(store());
+    form.submit(store(), {
+        // Move focus to the first error, so a screen reader reads it.
+        onError: async () => {
+            await nextTick();
+            firstInvalidField()?.focus();
+        },
+    });
 }
 </script>
 

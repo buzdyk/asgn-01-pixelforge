@@ -58,6 +58,8 @@ const options: {
                         type="radio"
                         name="size"
                         :value="option.value"
+                        :aria-invalid="error ? true : undefined"
+                        aria-describedby="size-error"
                         class="size-4 accent-primary focus-visible:outline-none"
                     />
                     {{ option.label }}

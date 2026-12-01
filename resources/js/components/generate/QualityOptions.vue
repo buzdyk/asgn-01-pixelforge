@@ -29,6 +29,8 @@ const options: { value: GenerationQuality; label: string }[] = [
                     type="radio"
                     name="quality"
                     :value="option.value"
+                    :aria-invalid="error ? true : undefined"
+                    aria-describedby="quality-error"
                     class="size-4 accent-primary focus-visible:outline-none"
                 />
                 {{ option.label }}

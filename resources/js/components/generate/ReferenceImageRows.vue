@@ -64,7 +64,11 @@ function update(index: number, value: string | number): void {
 </script>
 
 <template>
-    <fieldset class="grid gap-2" aria-describedby="reference-images-hint">
+    <fieldset
+        id="reference-images"
+        class="grid gap-2"
+        aria-describedby="reference-images-hint reference-images-error"
+    >
         <legend class="mb-2 text-sm leading-none font-medium">
             Reference images
         </legend>
@@ -84,7 +88,7 @@ function update(index: number, value: string | number): void {
                         autocomplete="off"
                         :placeholder="placeholder"
                         :aria-invalid="rowErrors[row.index] ? true : undefined"
-                        :aria-describedby="`${row.id}-error`"
+                        :aria-describedby="`${row.id}-error reference-images-error`"
                         @update:model-value="update(row.index, $event)"
                     />
                     <Button
@@ -104,12 +108,14 @@ function update(index: number, value: string | number): void {
             </li>
         </ul>
 
-        <InputError :message="error" />
+        <InputError id="reference-images-error" :message="error" />
 
         <div>
             <Button
+                id="reference-images-add"
                 ref="addButton"
                 type="button"
+                aria-describedby="reference-images-error"
                 variant="outline"
                 :disabled="urls.length >= REFERENCE_IMAGES_MAX"
                 @click="add"
