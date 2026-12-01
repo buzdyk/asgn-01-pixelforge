@@ -194,6 +194,26 @@ test('a date outside the range is an error', function () {
     compareUsage('2026-11-01', '2026-11-01');
 })->throws(UnexpectedValueException::class, '2026-11-03, outside');
 
+test('a date that comes back twice is an error', function () {
+    Http::fake([USAGE_BASE.'/usage*' => Http::response([
+        ...usageBody('2026-11-01', '2026-11-01', ['2026-11-01' => [0, '0.000000000']]),
+        'data' => [
+            ...usageBody('2026-11-01', '2026-11-01', ['2026-11-01' => [0, '0.000000000']])['data'],
+            ...usageBody('2026-11-01', '2026-11-01', ['2026-11-01' => [1, '0.005000000']])['data'],
+        ],
+    ])]);
+
+    compareUsage('2026-11-01', '2026-11-01');
+})->throws(UnexpectedValueException::class, '2026-11-01 twice');
+
+test('an entry with no date is an error', function () {
+    $body = usageBody('2026-11-01', '2026-11-01', ['2026-11-01' => [0, '0.000000000']]);
+    $body['data'][0]['date'] = null;
+    Http::fake([USAGE_BASE.'/usage*' => Http::response($body)]);
+
+    compareUsage('2026-11-01', '2026-11-01');
+})->throws(UnexpectedValueException::class, 'no date');
+
 test('a cost that is not an exact amount is an error', function () {
     fakeUsage('2026-11-01', '2026-11-01', ['2026-11-01' => [0, '0.1e-3']]);
 
