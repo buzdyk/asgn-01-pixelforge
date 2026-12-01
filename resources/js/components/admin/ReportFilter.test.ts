@@ -54,8 +54,22 @@ describe('ReportFilter', () => {
         ).toBe('true');
     });
 
+    it('says at load that the fields show the default range, not the link', async () => {
+        page.errors = { to: 'Enter a date as YYYY-MM-DD.' };
+
+        const root = await mount();
+
+        expect(root.textContent).toContain(
+            'The range of the link cannot be shown. Below is the default range instead.',
+        );
+    });
+
     it('shows no error when the page has none', async () => {
         const root = await mount();
+
+        expect(root.textContent).not.toContain(
+            'The range of the link cannot be shown',
+        );
 
         expect(
             root.querySelector('#report-from')?.hasAttribute('aria-invalid'),
