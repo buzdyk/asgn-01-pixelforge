@@ -30,7 +30,10 @@ beforeEach(function () {
     Queue::fake();
 });
 
-afterEach(fn () => Lottery::determineResultsNormally());
+afterEach(function () {
+    Lottery::determineResultsNormally();
+    AdvanceFakeGeneration::drawSecondsUsing(null);
+});
 
 /**
  * Create a generation on the fake and return its row.
@@ -133,6 +136,21 @@ it('moves to processing, sends generation.processing and dispatches the end', fu
 })->with([
     'no keyword' => ['A lighthouse', 5, 30],
     '[slow]' => ['A lighthouse [SLOW]', 60, 90],
+]);
+
+it('dispatches each move at the bounds of its documented range', function (Closure $draw, string $prompt, int $start, int $end) {
+    AdvanceFakeGeneration::drawSecondsUsing($draw);
+    $generation = createFake($prompt);
+    $processing = pushedJob($generation->id, GenerationStatus::Processing);
+    runAtDelay($processing);
+
+    expect(delayAfterCreate($processing, $generation))->toBe($start)
+        ->and(delayAfterStart(pushedJob($generation->id, GenerationStatus::Succeeded), $generation->refresh()))->toBe($end);
+})->with([
+    'the min draw' => [fn (int $min, int $max) => $min, 'A lighthouse', 1, 5],
+    'the max draw' => [fn (int $min, int $max) => $max, 'A lighthouse', 3, 30],
+    'the min draw, [slow]' => [fn (int $min, int $max) => $min, 'A lighthouse [slow]', 1, 60],
+    'the max draw, [slow]' => [fn (int $min, int $max) => $max, 'A lighthouse [slow]', 3, 90],
 ]);
 
 it('ends [slow] [fail] as failed 60 to 90 s after started_at', function () {
