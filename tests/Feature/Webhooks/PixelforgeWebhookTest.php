@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\VerifyPixelforgeSignature;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -214,11 +215,10 @@ it('takes a webhook with no CSRF token, no session and no user', function () {
     expect($response->headers->getCookies())->toBe([]);
 });
 
-it('registers the route outside the web group', function () {
+it('registers the route outside the web group, with only the signature middleware', function () {
     $route = Route::getRoutes()->getByName('webhooks.pixelforge');
 
     expect($route)->not->toBeNull()
         ->and($route->methods())->toContain('POST')
-        ->and($route->gatherMiddleware())->not->toContain('web')
-        ->and($route->gatherMiddleware())->not->toContain('auth');
+        ->and($route->gatherMiddleware())->toBe([VerifyPixelforgeSignature::class]);
 });
