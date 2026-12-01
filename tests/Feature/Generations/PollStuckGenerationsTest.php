@@ -14,11 +14,13 @@ use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\Client\Request;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Queue\Jobs\FakeJob;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Schedule as ScheduleFacade;
 
 const POLL_BASE = 'https://pixelforge.test/v1';
 
@@ -146,6 +148,32 @@ function expectUnchanged(Generation $generation): void
         ->and(Charge::query()->where('generation_id', $generation->id)->count())->toBe(0);
 }
 
+/**
+ * Defines the schedule again from routes/console.php with every_seconds, and returns its poll events.
+ *
+ * @return Collection<int, ScheduledEvent>
+ */
+function pollEvents(int $everySeconds): Collection
+{
+    config()->set('services.pixelforge.poll.every_seconds', $everySeconds);
+    app()->instance(Schedule::class, new Schedule);
+    ScheduleFacade::clearResolvedInstance(Schedule::class);
+
+    require base_path('routes/console.php');
+
+    return collect(app(Schedule::class)->events())
+        ->filter(fn (ScheduledEvent $event) => str_contains((string) $event->command, 'pixelforge:poll'))
+        ->values();
+}
+
+function expectPollLocks(ScheduledEvent $event): void
+{
+    expect($event->withoutOverlapping)->toBeTrue()
+        // A run killed mid-way keeps its lock until it expires: 5 minutes, not the default day.
+        ->and($event->expiresAt)->toBe(5)
+        ->and($event->onOneServer)->toBeTrue();
+}
+
 test('the schedule runs the poll every minute, on one server, with no overlap for at most 5 minutes', function () {
     $events = collect(app(Schedule::class)->events())
         ->filter(fn (ScheduledEvent $event) => str_contains((string) $event->command, 'pixelforge:poll'));
@@ -154,11 +182,33 @@ test('the schedule runs the poll every minute, on one server, with no overlap fo
 
     $event = $events->sole();
     expect($event->expression)->toBe('* * * * *')
-        ->and($event->withoutOverlapping)->toBeTrue()
-        // A run killed mid-way keeps its lock until it expires: 5 minutes, not the default day.
-        ->and($event->expiresAt)->toBe(5)
-        ->and($event->onOneServer)->toBeTrue();
+        ->and($event->isRepeatable())->toBeFalse();
+    expectPollLocks($event);
 });
+
+test('every_seconds 60 runs the poll every minute', function () {
+    $event = pollEvents(60)->sole();
+
+    expect($event->expression)->toBe('* * * * *')
+        ->and($event->isRepeatable())->toBeFalse();
+    expectPollLocks($event);
+});
+
+test('a sub-minute every_seconds repeats the poll at that many seconds', function (int $seconds) {
+    $event = pollEvents($seconds)->sole();
+
+    expect($event->expression)->toBe('* * * * *')
+        ->and($event->isRepeatable())->toBeTrue()
+        ->and($event->repeatSeconds)->toBe($seconds);
+    expectPollLocks($event);
+})->with([1, 2, 5, 10, 15, 20, 30]);
+
+test('any other every_seconds is refused when the schedule is defined', function (int $seconds) {
+    pollEvents($seconds);
+})->with([7, 0, 90, -10])->throws(
+    InvalidArgumentException::class,
+    'must be one of 60, 1, 2, 5, 10, 15, 20 or 30',
+);
 
 test('a stale row is fetched and applied', function (string $state, string $status, GenerationStatus $to, int $charges) {
     $generation = pollRow($state, 61);

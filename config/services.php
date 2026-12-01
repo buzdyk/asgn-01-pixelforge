@@ -68,6 +68,8 @@ return [
         // A row whose poll keeps failing backs off up to max_backoff_seconds, and after
         // give_up_seconds of failures it does not count in the local slot gate (ADR 0016).
         'poll' => [
+            // 60, or one of 1, 2, 5, 10, 15, 20, 30 for a local run with no webhooks.
+            'every_seconds' => (int) env('PIXELFORGE_POLL_EVERY_SECONDS', 60),
             'stale_seconds' => (int) env('PIXELFORGE_POLL_STALE_SECONDS', 60),
             'dead_pending_seconds' => (int) env('PIXELFORGE_POLL_DEAD_PENDING_SECONDS', 660),
             'batch' => (int) env('PIXELFORGE_POLL_BATCH', 10),
