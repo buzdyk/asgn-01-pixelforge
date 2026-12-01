@@ -4,15 +4,29 @@
 
 Start it with `make shell` (or "Reopen in Container"); `make rebuild` after a change to
 `.devcontainer/`. See the README. The app uses the `postgres` service through the `DB_*`
-variables of the container environment; the tests use its `pixelforge_testing` database
-(`phpunit.xml`). There is no SQLite.
+variables of the container environment and `DB_DATABASE` of `.env`; the tests use
+`DB_TEST_DATABASE` of `.env` (`tests/bootstrap.php`). There is no SQLite.
 
-## Tests and type check
+## Checks
 
-In a new worktree, run `composer run setup` first.
+In a new worktree, run `composer run setup` first (it builds the frontend; the tests need
+`public/build/manifest.json` and the type check needs the generated Wayfinder routes).
 
-- PHP tests: `php artisan test`.
-- Type check of the frontend: `pnpm run types:check`.
+Each check runs one tool, only checks, and exits non-zero on any finding. CI runs each as its
+own step.
+
+- `composer test`: Pest on the `pgsql` connection (`config:clear` first). A run on another
+  driver fails `tests/Feature/TestDatabaseTest.php`.
+- `composer lint`: `pint --test`.
+- `composer analyse`: Larastan (`phpstan.neon`, level 7, no baseline) over `app/`, `config/`,
+  `database/`, `routes/` and `tests/`.
+- `pnpm lint`: `vp check` (Vite+ lint and format check of the frontend).
+- `pnpm typecheck`: `vue-tsc --noEmit`.
+
+The fix scripts rewrite files:
+
+- `composer format`: `pint`.
+- `pnpm format`: `vp check --fix`.
 
 ## Screenshots for a PR
 
@@ -28,5 +42,6 @@ Keep screenshots out of git.
 
 ## Worktrees
 
-`make worktree NAME=<name> BRANCH=<branch> BASE=<base>` creates `.worktrees/<name>` on `<branch>`, off `<base>`.
+`make worktree NAME=<name> BRANCH=<branch> BASE=<base>` creates `.worktrees/<name>` on `<branch>`, off `<base>`. `<name>` is a plain relative path: no leading or trailing `/`, no empty, `.` or `..` part.
 Set `WORKTREE_SKIP_FETCH=1` to skip the fetch.
+Each worktree has its own `pixelforge_<name>` and `pixelforge_<name>_test` databases; `make worktree-remove NAME=<name>` drops them and removes the worktree.

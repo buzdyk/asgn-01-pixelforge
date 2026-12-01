@@ -1,6 +1,7 @@
 includes:
     - vendor/larastan/larastan/extension.neon
     - vendor/nesbot/carbon/extension.neon
+    - vendor/pestphp/pest/extension.neon
 
 parameters:
     paths:
@@ -9,5 +10,12 @@ parameters:
         - config/
         - database/
         - routes/
+        - tests/
+
+    excludePaths:
+        - tests/stubs/
+
+    stubFiles:
+        - tests/stubs/pest.stub
 
     level: 7
