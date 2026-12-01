@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, usePoll } from '@inertiajs/vue3';
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import Heading from '@/components/Heading.vue';
 import HistoryEmpty from '@/components/history/HistoryEmpty.vue';
 import HistoryPagination from '@/components/history/HistoryPagination.vue';
@@ -23,10 +23,15 @@ function markStale(): false {
     return false;
 }
 
+// Stopping a poll does not cancel its request in flight, and Inertia applies a late response
+// to a page with the same path whatever its query: cancel it, or page 1's rows land on ?page=2.
+let cancelPoll: (() => void) | null = null;
+
 const { start, stop } = usePoll(
     2000,
     {
         only: ['generations'],
+        onCancelToken: (token) => (cancelPoll = token.cancel),
         onHttpException: markStale,
         onNetworkError: markStale,
         onSuccess: () => {
@@ -48,6 +53,8 @@ onMounted(() => {
         start();
     }
 });
+
+onBeforeUnmount(() => cancelPoll?.());
 </script>
 
 <template>
