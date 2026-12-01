@@ -154,7 +154,7 @@ local runs settle through the poll only (`php artisan pixelforge:poll`, ADR
 3. Run `php artisan config:clear`, then `composer run dev`: its scheduler runs the poll. Without
    the scheduler, a generation stays `queued` or `processing`.
 
-A generation settles about 10 s after it ends at Pixelforge (the next poll), plus up to 2 s for
+A generation settles up to 10 s after it ends at Pixelforge (the next poll), plus up to 2 s for
 the page refresh of ADR [0010](docs/adrs/0010-live-status-by-inertia-polling.md). The log shows
 no webhook request. The account allows 3 generations queued or processing at once; a 4th submit
 waits for a free slot (ADR 0014). Each generation costs real money. The fake prompt keywords
