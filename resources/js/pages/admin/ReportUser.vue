@@ -26,10 +26,20 @@ defineProps<{
 // A bad range in the link redirects here with no query and the errors in the
 // session: the page says so, above the charges of the default range.
 const page = usePage();
-const rangeErrors = computed((): string[] =>
-    [page.props.errors.from, page.props.errors.to].flatMap((error) =>
-        typeof error === 'string' && error !== '' ? [error] : [],
-    ),
+// Each error names its date: both can carry the same message.
+const rangeErrors = computed((): { field: string; message: string }[] =>
+    (
+        [
+            ['from', 'Start date'],
+            ['to', 'End date'],
+        ] as const
+    ).flatMap(([field, label]) => {
+        const error = page.props.errors[field];
+
+        return typeof error === 'string' && error !== ''
+            ? [{ field, message: `${label}: ${error}` }]
+            : [];
+    }),
 );
 </script>
 
@@ -63,7 +73,9 @@ const rangeErrors = computed((): string[] =>
             <CircleAlert aria-hidden="true" />
             <AlertTitle>The range of the link cannot be shown</AlertTitle>
             <AlertDescription>
-                <p v-for="error in rangeErrors" :key="error">{{ error }}</p>
+                <p v-for="error in rangeErrors" :key="error.field">
+                    {{ error.message }}
+                </p>
                 <p>
                     Below are the charges of the default range instead.
                     <Link

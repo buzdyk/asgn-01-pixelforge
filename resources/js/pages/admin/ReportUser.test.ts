@@ -79,6 +79,21 @@ describe('admin/ReportUser', () => {
         ).toContain('/admin/report');
     });
 
+    it('names the date of each error when both dates carry the same message', async () => {
+        page.errors = {
+            from: 'Enter a date as YYYY-MM-DD.',
+            to: 'Enter a date as YYYY-MM-DD.',
+        };
+
+        const root = await mount();
+        const lines = [...root.querySelectorAll('[role="alert"] p')].map((p) =>
+            p.textContent?.trim(),
+        );
+
+        expect(lines).toContain('Start date: Enter a date as YYYY-MM-DD.');
+        expect(lines).toContain('End date: Enter a date as YYYY-MM-DD.');
+    });
+
     it('shows no alert when the page has no error', async () => {
         const root = await mount();
 
