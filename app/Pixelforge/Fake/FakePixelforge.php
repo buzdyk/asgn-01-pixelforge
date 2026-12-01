@@ -26,7 +26,7 @@ use InvalidArgumentException;
  * PixelforgeRequestFailed that HttpPixelforge throws for the same answer (FakeErrors).
  *
  * Each call checks the key first (reject_key answers 401), then counts toward the requests per
- * minute (FakeRateLimit); GET /pricing needs no auth and is not counted. A create then checks its
+ * minute (FakeRateLimit); GET /pricing is not counted toward it. A create then checks its
  * params, looks up its key for a replay, and under the lock checks the daily and the concurrency
  * limits.
  */
@@ -213,7 +213,7 @@ final class FakePixelforge implements Pixelforge
 
     public function getPricing(): Pricing
     {
-        // Needs no auth, so it counts toward no limit; a rejected key still gets its 401.
+        // Not counted toward the rate limit; reject_key still answers 401.
         $this->authenticate('GET', '/pricing');
 
         return Pricing::fromArray([
