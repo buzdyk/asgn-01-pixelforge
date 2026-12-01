@@ -29,9 +29,11 @@ worktree_check_name() {
 
 # Prints the primary checkout of the repo of the current directory, from any worktree of it: the
 # parent of the common git dir. Exits 1 when that git dir is not the .git of the checkout (a repo
-# made with --separate-git-dir), as its parent is then not the checkout. $1 is the script name.
+# made with --separate-git-dir), as its parent is then not the checkout, and when git finds no
+# repo. $1 is the script name.
 worktree_root() {
-  common=$(cd "$(git rev-parse --path-format=absolute --git-common-dir)" && pwd -P)
+  common=$(git rev-parse --path-format=absolute --git-common-dir) || exit 1
+  common=$(cd "$common" && pwd -P)
   root=$(cd "$common/.." && pwd -P)
   if [ "$(cd "$root/.git" 2>/dev/null && pwd -P)" != "$common" ]; then
     echo "$1: the git dir $common is not the .git of a checkout" >&2

@@ -348,6 +348,23 @@ class WorktreeScriptTest extends TestCase
         $this->assertSame(['pixelforge', 'pixelforge_testing'], $this->databases());
     }
 
+    public function test_run_outside_a_git_repo_it_fails_on_git_and_not_on_the_git_dir(): void
+    {
+        mkdir("{$this->tmp}/elsewhere");
+        $ceiling = ['GIT_CEILING_DIRECTORIES' => $this->tmp];
+
+        $create = $this->runScript('scripts/worktree.sh', [...$ceiling, 'NAME' => 'a', 'BRANCH' => 'wt-a', 'BASE' => 'main'], "{$this->tmp}/elsewhere");
+        $remove = $this->runScript('scripts/worktree-remove.sh', [...$ceiling, 'NAME' => 'a'], "{$this->tmp}/elsewhere");
+
+        foreach ([$create, $remove] as $process) {
+            $this->assertSame(1, $process->getExitCode(), $process->getErrorOutput());
+            $this->assertStringContainsString('not a git repository', $process->getErrorOutput());
+            $this->assertStringNotContainsString('is not the .git of a checkout', $process->getErrorOutput());
+        }
+        $this->assertDirectoryDoesNotExist("{$this->tmp}/elsewhere/.worktrees");
+        $this->assertSame(['pixelforge', 'pixelforge_testing'], $this->databases());
+    }
+
     /** @return array<string, array{int}> */
     public static function gitListPasses(): array
     {
