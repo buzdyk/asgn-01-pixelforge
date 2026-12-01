@@ -30,8 +30,7 @@
     "VITE_HOST": "0.0.0.0"
   },
 
-  // Linear CLI, safe.directory, gh git credentials, git author, Playwright with Chromium,
-  // then composer install, pnpm install, .env and APP_KEY. See post-create.sh.
+  // See post-create.sh.
   "postCreateCommand": "bash .devcontainer/post-create.sh",
 
   // Optional machine-local start hook (gitignored).
