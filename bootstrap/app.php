@@ -19,6 +19,10 @@ return Application::configure(basePath: dirname(__DIR__))
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Laravel Cloud's edge is the only way in and publishes no inbound range, so the
+        // X-Forwarded-* headers of any peer are trusted: URLs are https behind it (ADR 0001).
+        $middleware->trustProxies(at: '*');
+
         $middleware->encryptCookies(except: ['appearance']);
 
         $middleware->web(append: [
