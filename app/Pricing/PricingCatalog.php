@@ -26,11 +26,14 @@ final class PricingCatalog
 
     /**
      * Set after a failed fetch for RETRY_SECONDS, or for the Retry-After of the answer when it
-     * is longer, so a down Pixelforge is not asked each time.
+     * is longer, up to MAX_PAUSE_SECONDS, so a down Pixelforge is not asked each time.
      */
     private const FAILED_KEY = 'pixelforge.pricing.failed';
 
     private const RETRY_SECONDS = 60;
+
+    /** The longest pause after a failed fetch, whatever the Retry-After says. */
+    private const MAX_PAUSE_SECONDS = 3600;
 
     /** Held during a fetch, so that only one caller waits on Pixelforge at a time. */
     private const FETCH_LOCK_KEY = 'pixelforge.pricing.fetch';
@@ -79,7 +82,7 @@ final class PricingCatalog
             return $this->fetch();
         } catch (PixelforgeNotConfigured|PixelforgeRequestFailed|HttpClientException|UnexpectedValueException|InvalidRateException $e) {
             $retryAfter = $e instanceof PixelforgeRequestFailed ? ($e->retryAfter ?? 0) : 0;
-            $this->cache->put(self::FAILED_KEY, true, max(self::RETRY_SECONDS, $retryAfter));
+            $this->cache->put(self::FAILED_KEY, true, min(max(self::RETRY_SECONDS, $retryAfter), self::MAX_PAUSE_SECONDS));
             $priceList = $lastGood ?? $this->fallback();
 
             Log::warning('The Pixelforge price list could not be fetched; the estimate uses the '.$priceList->source->value.' copy.', [
