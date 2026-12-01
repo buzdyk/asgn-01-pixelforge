@@ -5,11 +5,10 @@ use App\Jobs\SubmitGeneration;
 use App\Models\Charge;
 use App\Models\Generation;
 use App\Models\WebhookEvent;
-use App\Pixelforge\GenerationSync;
-use App\Pixelforge\Pixelforge;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Queue\Jobs\FakeJob;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
@@ -123,15 +122,19 @@ it('keeps the money rules', function (Closure $act, GenerationStatus $status, in
         expect(WebhookEvent::query()->count())->toBe(1);
     }, GenerationStatus::Succeeded, 1],
 
-    // ASGN-24 has no poll command yet: the row goes through the same chain the command will use,
-    // the GET of the HTTP client and GenerationSync.
+    // A stale processing row (its webhook is late) is polled to succeeded, then the webhook comes.
     'webhook + poll' => [function (TestCase $test, Generation $generation) {
+        Generation::query()->whereKey($generation->id)->update([
+            'status' => GenerationStatus::Processing,
+            'pixelforge_id' => EDGE_PIXELFORGE_ID,
+            'updated_at' => now()->subSeconds(61),
+        ]);
         Http::fake([EDGE_BASE.'/generations/'.EDGE_PIXELFORGE_ID => Http::response(edgeSnapshot('succeeded', $generation->id))]);
 
-        postEdgeEvent($test, edgeEvent('succeeded', $generation->id))->assertOk();
+        expect(Artisan::call('pixelforge:poll'))->toBe(0);
         $charge = edgeCharge($generation);
 
-        app(GenerationSync::class)->apply(app(Pixelforge::class)->getGeneration(EDGE_PIXELFORGE_ID));
+        postEdgeEvent($test, edgeEvent('succeeded', $generation->id))->assertOk();
 
         Http::assertSentCount(1);
         expect(edgeCharge($generation))->toBe($charge);
