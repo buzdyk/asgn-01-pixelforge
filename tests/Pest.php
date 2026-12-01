@@ -18,6 +18,9 @@ pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
     ->in('Feature');
 
+pest()->extend(TestCase::class)
+    ->in('Unit/Pixelforge');
+
 /*
 |--------------------------------------------------------------------------
 | Expectations
@@ -47,4 +50,14 @@ expect()->extend('toBeOne', function () {
 function something()
 {
     // ..
+}
+
+/**
+ * A recorded example payload of the Pixelforge docs, from tests/Fixtures/pixelforge.
+ *
+ * @return array<string, mixed>
+ */
+function pixelforgeFixture(string $name): array
+{
+    return json_decode((string) file_get_contents(__DIR__."/Fixtures/pixelforge/{$name}.json"), true, flags: JSON_THROW_ON_ERROR);
 }

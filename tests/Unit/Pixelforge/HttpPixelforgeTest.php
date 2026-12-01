@@ -1,0 +1,371 @@
+<?php
+
+use App\Pixelforge\Data\CreateGenerationParams;
+use App\Pixelforge\Data\GenerationError;
+use App\Pixelforge\Data\GenerationUsage;
+use App\Pixelforge\GenerationStatus;
+use App\Pixelforge\Pixelforge;
+use App\Pixelforge\PixelforgeRequestFailed;
+use App\Pixelforge\Quality;
+use App\Pixelforge\Size;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Request;
+use Illuminate\Log\Events\MessageLogged;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Http;
+
+const PIXELFORGE_BASE = 'https://pixelforge.test/v1';
+const PIXELFORGE_KEY = 'pf_test_9c1d7e2a4b6f8a0c';
+
+beforeEach(function () {
+    config([
+        'services.pixelforge.driver' => 'http',
+        'services.pixelforge.base_url' => PIXELFORGE_BASE,
+        'services.pixelforge.api_key' => PIXELFORGE_KEY,
+    ]);
+
+    Http::preventStrayRequests();
+
+    $this->logged = [];
+    Event::listen(MessageLogged::class, function (MessageLogged $event) {
+        $this->logged[] = $event;
+    });
+});
+
+function pixelforge(): Pixelforge
+{
+    return app(Pixelforge::class);
+}
+
+function sentWithKey(Request $request, string $method, string $url): bool
+{
+    return $request->method() === $method
+        && $request->url() === $url
+        && $request->header('Authorization') === ['Bearer '.PIXELFORGE_KEY]
+        && $request->header('Accept') === ['application/json'];
+}
+
+it('creates a generation with only the documented keys and the idempotency key', function () {
+    Http::fake([PIXELFORGE_BASE.'/generations' => Http::response(pixelforgeFixture('generation-queued'), 202)]);
+
+    $generation = pixelforge()->createGeneration(new CreateGenerationParams(
+        prompt: 'A lighthouse on a cliff at dawn, oil painting',
+        size: Size::Landscape,
+        quality: Quality::High,
+        referenceImages: ['https://example.com/style.png'],
+        metadata: ['order_id' => '1042'],
+    ), '6f1c2a9e-3b7d-4e0a-9c55-2d8f1b4e7a10');
+
+    Http::assertSentCount(1);
+    Http::assertSent(fn (Request $request) => sentWithKey($request, 'POST', PIXELFORGE_BASE.'/generations')
+        && $request->header('Idempotency-Key') === ['6f1c2a9e-3b7d-4e0a-9c55-2d8f1b4e7a10']
+        && $request->isJson()
+        && $request->data() === [
+            'prompt' => 'A lighthouse on a cliff at dawn, oil painting',
+            'size' => '1536x1024',
+            'quality' => 'high',
+            'reference_images' => ['https://example.com/style.png'],
+            'metadata' => ['order_id' => '1042'],
+        ]);
+
+    expect($generation)
+        ->id->toBe('gen_01JC2Z8Q4N6V0M3H7X5T9R2B1K')
+        ->status->toBe(GenerationStatus::Queued)
+        ->prompt->toBe('A lighthouse on a cliff at dawn, oil painting')
+        ->size->toBe(Size::Landscape)
+        ->quality->toBe(Quality::High)
+        ->referenceImages->toBe(['https://example.com/style.png'])
+        ->metadata->toBe(['order_id' => '1042'])
+        ->imageUrl->toBeNull()
+        ->imageUrlExpiresAt->toBeNull()
+        ->usage->toBeNull()
+        ->error->toBeNull()
+        ->startedAt->toBeNull()
+        ->completedAt->toBeNull()
+        ->replayed->toBeFalse()
+        ->and($generation->createdAt->toIso8601ZuluString())->toBe('2026-11-04T14:03:11Z');
+});
+
+it('sends the defaults and leaves out empty reference images and metadata', function () {
+    Http::fake([PIXELFORGE_BASE.'/generations' => Http::response(pixelforgeFixture('generation-queued'), 202)]);
+
+    pixelforge()->createGeneration(new CreateGenerationParams('A lighthouse'), 'key-1');
+
+    Http::assertSent(fn (Request $request) => $request->data() === [
+        'prompt' => 'A lighthouse',
+        'size' => '1024x1024',
+        'quality' => 'medium',
+    ]);
+});
+
+it('marks a replayed create and returns the generation as it is now', function () {
+    Http::fake([PIXELFORGE_BASE.'/generations' => Http::response(
+        pixelforgeFixture('generation-succeeded'), 202, ['Idempotent-Replayed' => 'true'],
+    )]);
+
+    $generation = pixelforge()->createGeneration(new CreateGenerationParams('A lighthouse'), 'key-1');
+
+    Http::assertSent(fn (Request $request) => sentWithKey($request, 'POST', PIXELFORGE_BASE.'/generations')
+        && $request->header('Idempotency-Key') === ['key-1']);
+    expect($generation)
+        ->replayed->toBeTrue()
+        ->status->toBe(GenerationStatus::Succeeded);
+});
+
+it('gets a succeeded generation', function () {
+    Http::fake([PIXELFORGE_BASE.'/generations/gen_01JC2Z8Q4N6V0M3H7X5T9R2B1K' => Http::response(pixelforgeFixture('generation-succeeded'))]);
+
+    $generation = pixelforge()->getGeneration('gen_01JC2Z8Q4N6V0M3H7X5T9R2B1K');
+
+    Http::assertSent(fn (Request $request) => sentWithKey($request, 'GET', PIXELFORGE_BASE.'/generations/gen_01JC2Z8Q4N6V0M3H7X5T9R2B1K')
+        && ! $request->hasHeader('Idempotency-Key'));
+    expect($generation)
+        ->status->toBe(GenerationStatus::Succeeded)
+        ->imageUrl->toBe('https://pixelforge.promptedit.dev/images/gen_01JC2Z8Q4N6V0M3H7X5T9R2B1K.png?expires=1762351409&signature=…')
+        ->usage->toEqual(new GenerationUsage(12, 765, 6450, 3184, 10411))
+        ->error->toBeNull()
+        ->replayed->toBeFalse()
+        ->and($generation->imageUrlExpiresAt?->toIso8601ZuluString())->toBe('2026-11-05T14:03:29Z')
+        ->and($generation->startedAt?->toIso8601ZuluString())->toBe('2026-11-04T14:03:13Z')
+        ->and($generation->completedAt?->toIso8601ZuluString())->toBe('2026-11-04T14:03:29Z');
+});
+
+it('gets a failed generation with its error', function () {
+    Http::fake([PIXELFORGE_BASE.'/generations/*' => Http::response(pixelforgeFixture('generation-failed'))]);
+
+    $generation = pixelforge()->getGeneration('gen_01JC2Z8Q4N6V0M3H7X5T9R2B1K');
+
+    expect($generation)
+        ->status->toBe(GenerationStatus::Failed)
+        ->usage->toBeNull()
+        ->error->toEqual(new GenerationError(
+            'internal_error',
+            'Something went wrong on our side while generating. You were not charged; please retry.',
+        ));
+});
+
+it('lists generations with only the given query parameters', function (array $arguments, string $query) {
+    Http::fake([PIXELFORGE_BASE.'/generations*' => Http::response(pixelforgeFixture('generation-list'))]);
+
+    $page = pixelforge()->listGenerations(...$arguments);
+
+    Http::assertSent(fn (Request $request) => sentWithKey($request, 'GET', PIXELFORGE_BASE.'/generations'.$query));
+    expect($page)
+        ->hasMore->toBeTrue()
+        ->nextCursor->toBe('eyJjcmVhdGVkX2F0Ijoi')
+        ->data->toHaveCount(2)
+        ->and($page->data[0]->status)->toBe(GenerationStatus::Succeeded)
+        ->and($page->data[1]->status)->toBe(GenerationStatus::Queued);
+})->with([
+    'no parameters' => [[], ''],
+    'limit and status' => [['limit' => 2, 'status' => GenerationStatus::Succeeded], '?limit=2&status=succeeded'],
+    'cursor only' => [['cursor' => 'eyJjcmVhdGVkX2F0Ijoi'], '?cursor=eyJjcmVhdGVkX2F0Ijoi'],
+    'all three' => [['limit' => 100, 'status' => GenerationStatus::Failed, 'cursor' => 'abc'], '?limit=100&status=failed&cursor=abc'],
+]);
+
+it('refuses a list limit outside 1 to 100 before any request', function (int $limit) {
+    Http::fake();
+
+    expect(fn () => pixelforge()->listGenerations($limit))->toThrow(InvalidArgumentException::class);
+
+    Http::assertNothingSent();
+})->with([0, 101, -1]);
+
+it('gets the pricing', function () {
+    Http::fake([PIXELFORGE_BASE.'/pricing' => Http::response(pixelforgeFixture('pricing'))]);
+
+    $pricing = pixelforge()->getPricing();
+
+    Http::assertSent(fn (Request $request) => sentWithKey($request, 'GET', PIXELFORGE_BASE.'/pricing'));
+    expect($pricing)
+        ->currency->toBe('usd')
+        ->unit->toBe('per_1m_tokens')
+        ->tokens->toBe(pixelforgeFixture('pricing')['tokens']);
+});
+
+it('gets the usage of a UTC date range', function () {
+    Http::fake([PIXELFORGE_BASE.'/usage*' => Http::response(pixelforgeFixture('usage'))]);
+
+    // 2026-11-02 23:30 in New York is 2026-11-03 in UTC.
+    $report = pixelforge()->getUsage(
+        CarbonImmutable::parse('2026-11-01 00:00', 'UTC'),
+        CarbonImmutable::parse('2026-11-02 23:30', 'America/New_York'),
+    );
+
+    Http::assertSent(fn (Request $request) => sentWithKey($request, 'GET', PIXELFORGE_BASE.'/usage?start_date=2026-11-01&end_date=2026-11-03'));
+    expect($report->days)->toHaveCount(2)
+        ->and($report->days[0])
+        ->date->toEqual(CarbonImmutable::parse('2026-11-01', 'UTC'))
+        ->generations->toBe(3)
+        ->inputTextTokens->toBe(41)
+        ->inputImageTokens->toBe(0)
+        ->outputTokens->toBe(3300)
+        ->reasoningTokens->toBe(2950)
+        ->costUsd->toBe('0.169080000')
+        ->and($report->days[1]->costUsd)->toBe('0.000000000')
+        ->and($report->total)
+        ->date->toBeNull()
+        ->generations->toBe(3)
+        ->costUsd->toBe('0.169080000');
+});
+
+it('keeps each rate and cost as the exact string of the fixture, never a float', function () {
+    Http::fake([
+        PIXELFORGE_BASE.'/generations/*' => Http::response(pixelforgeFixture('generation-succeeded')),
+        PIXELFORGE_BASE.'/pricing' => Http::response(pixelforgeFixture('pricing')),
+        PIXELFORGE_BASE.'/usage*' => Http::response(pixelforgeFixture('usage')),
+    ]);
+
+    $rates = [
+        pixelforge()->getGeneration('gen_01JC2Z8Q4N6V0M3H7X5T9R2B1K')->rates,
+        pixelforge()->getPricing()->rates,
+    ];
+    $report = pixelforge()->getUsage(CarbonImmutable::parse('2026-11-01'), CarbonImmutable::parse('2026-11-02'));
+
+    foreach ($rates as $rate) {
+        expect([$rate->inputText, $rate->inputImage, $rate->output, $rate->reasoning])
+            ->toBe(['5.00', '10.00', '40.00', '12.50']);
+    }
+    expect(array_map(fn ($day) => $day->costUsd, [...$report->days, $report->total]))
+        ->toBe(['0.169080000', '0.000000000', '0.169080000']);
+});
+
+it('refuses a rate sent as a JSON number', function () {
+    $fixture = pixelforgeFixture('generation-succeeded');
+    $fixture['rates']['reasoning_tokens'] = 12.5;
+    Http::fake([PIXELFORGE_BASE.'/generations/*' => Http::response($fixture)]);
+
+    expect(fn () => pixelforge()->getGeneration('gen_01JC2Z8Q4N6V0M3H7X5T9R2B1K'))
+        ->toThrow(UnexpectedValueException::class, 'reasoning_tokens as float');
+});
+
+it('throws PixelforgeRequestFailed with the error envelope on a non-2xx answer', function (
+    int $status, string $fixture, array $headers, array $expected,
+) {
+    Http::fake([PIXELFORGE_BASE.'/generations' => Http::response(pixelforgeFixture($fixture), $status, $headers)]);
+
+    try {
+        pixelforge()->createGeneration(new CreateGenerationParams('A lighthouse'), 'key-1');
+        $this->fail('No exception was thrown.');
+    } catch (PixelforgeRequestFailed $e) {
+        expect([
+            'status' => $e->status,
+            'errorCode' => $e->errorCode,
+            'type' => $e->type,
+            'param' => $e->param,
+            'errors' => $e->errors,
+            'retryAfter' => $e->retryAfter,
+        ])->toBe($expected)
+            ->and($e->getMessage())->toContain("POST /generations answered {$status} {$expected['errorCode']}");
+    }
+
+    Http::assertSentCount(1);
+})->with([
+    'validation failed' => [422, 'error-validation-failed', [], [
+        'status' => 422,
+        'errorCode' => 'validation_failed',
+        'type' => 'invalid_request_error',
+        'param' => 'size',
+        'errors' => ['size' => ['The size must be one of: 1024x1024, 1536x1024, 1024x1536.']],
+        'retryAfter' => null,
+    ]],
+    'rate limited' => [429, 'error-rate-limit-exceeded', ['Retry-After' => '30'], [
+        'status' => 429,
+        'errorCode' => 'rate_limit_exceeded',
+        'type' => 'rate_limit_error',
+        'param' => null,
+        'errors' => [],
+        'retryAfter' => 30,
+    ]],
+    'invalid key' => [401, 'error-invalid-api-key', [], [
+        'status' => 401,
+        'errorCode' => 'invalid_api_key',
+        'type' => 'authentication_error',
+        'param' => null,
+        'errors' => [],
+        'retryAfter' => null,
+    ]],
+]);
+
+it('throws PixelforgeRequestFailed on a non-2xx answer with no error envelope', function () {
+    Http::fake([PIXELFORGE_BASE.'/pricing' => Http::response('Bad Gateway', 502)]);
+
+    expect(fn () => pixelforge()->getPricing())->toThrow(function (PixelforgeRequestFailed $e) {
+        expect($e)->status->toBe(502)->errorCode->toBeNull()->type->toBeNull()->errors->toBe([]);
+    });
+});
+
+it('lets a connection error pass through unchanged', function () {
+    Http::fake([PIXELFORGE_BASE.'/*' => Http::failedConnection('cURL error 28: Operation timed out')]);
+
+    expect(fn () => pixelforge()->getGeneration('gen_1'))
+        ->toThrow(ConnectionException::class, 'cURL error 28: Operation timed out');
+});
+
+it('refuses an unknown status, size or quality', function (string $field, string $value) {
+    $fixture = pixelforgeFixture('generation-succeeded');
+    $fixture[$field] = $value;
+    Http::fake([PIXELFORGE_BASE.'/generations/*' => Http::response($fixture)]);
+
+    expect(fn () => pixelforge()->getGeneration('gen_01JC2Z8Q4N6V0M3H7X5T9R2B1K'))
+        ->toThrow(UnexpectedValueException::class, "unknown {$field} \"{$value}\"");
+})->with([
+    ['status', 'cancelled'],
+    ['size', '512x512'],
+    ['quality', 'ultra'],
+]);
+
+it('logs the rate limit headers once per response, without the key', function () {
+    Http::fake([PIXELFORGE_BASE.'/generations/*' => Http::response(
+        pixelforgeFixture('generation-succeeded'), 200, ['X-RateLimit-Limit' => '60', 'X-RateLimit-Remaining' => '57'],
+    )]);
+
+    pixelforge()->getGeneration('gen_01JC2Z8Q4N6V0M3H7X5T9R2B1K');
+
+    expect($this->logged)->toHaveCount(1)
+        ->and($this->logged[0])
+        ->level->toBe('debug')
+        ->message->toBe('Pixelforge rate limit')
+        ->context->toBe([
+            'method' => 'GET',
+            'path' => '/generations/gen_01JC2Z8Q4N6V0M3H7X5T9R2B1K',
+            'limit' => '60',
+            'remaining' => '57',
+        ]);
+});
+
+it('logs nothing for a response with no rate limit headers', function () {
+    Http::fake([PIXELFORGE_BASE.'/pricing' => Http::response(pixelforgeFixture('pricing'))]);
+
+    pixelforge()->getPricing();
+
+    expect($this->logged)->toBe([]);
+});
+
+it('puts the API key in no log line and no exception message', function () {
+    $headers = ['X-RateLimit-Limit' => '60', 'X-RateLimit-Remaining' => '0', 'Retry-After' => '12'];
+    Http::fake([
+        PIXELFORGE_BASE.'/generations' => Http::response(pixelforgeFixture('error-rate-limit-exceeded'), 429, $headers),
+        PIXELFORGE_BASE.'/pricing' => Http::response(pixelforgeFixture('error-invalid-api-key'), 401, $headers),
+        PIXELFORGE_BASE.'/usage*' => Http::failedConnection(),
+    ]);
+
+    $messages = [];
+    foreach ([
+        fn () => pixelforge()->createGeneration(new CreateGenerationParams('A lighthouse'), 'key-1'),
+        fn () => pixelforge()->getPricing(),
+        fn () => pixelforge()->getUsage(now()->toImmutable(), now()->toImmutable()),
+    ] as $call) {
+        try {
+            $call();
+        } catch (Throwable $e) {
+            $messages[] = $e->getMessage();
+        }
+    }
+
+    expect($messages)->toHaveCount(3)
+        ->and($this->logged)->toHaveCount(2)
+        ->and(json_encode([$messages, array_map(fn (MessageLogged $log) => [$log->message, $log->context], $this->logged)]))
+        ->not->toContain(PIXELFORGE_KEY);
+});

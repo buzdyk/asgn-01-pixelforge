@@ -68,6 +68,8 @@ class EnvExampleTest extends TestCase
             'base_url' => 'https://pixelforge.promptedit.dev/v1',
             'api_key' => '',
             'webhook_secret' => '',
+            'connect_timeout' => 5,
+            'timeout' => 15,
         ], $config);
     }
 
