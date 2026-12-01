@@ -59,6 +59,17 @@ inside the container only.
 Ports 8000 and 5173 must be free on the host, or `make shell` fails with "port is already
 allocated": stop the other devcontainer, app or dev server that uses them first.
 
+## Email verification and password reset are off
+
+Production has no mailer, so the app sends no mail. Two Fortify features that need mail are
+turned off:
+
+- Email verification: a new user goes straight to the app, with no verify prompt.
+- Password reset: the login page has no "Forgot password?" link, and the reset routes are gone.
+
+A user who is logged in can still change their password in the security settings. The
+`email_verified_at` column and the `password_reset_tokens` table stay in the schema.
+
 ## Take a page screenshot
 
 Playwright and its headless Chromium are installed globally in the devcontainer. With the app
