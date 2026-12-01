@@ -7,10 +7,13 @@ use App\Models\Generation;
  * tests; these fail when a page does not pass a prop to its component.
  */
 
-/** A JS expression: how many status regions hold the reason. Only the badge's region does. */
+/**
+ * A JS expression: how many status regions hold the reason, and how many of them also hold the
+ * badge's "Failed". The one region that holds the reason must be the badge's region.
+ */
 function reasonRegionsScript(): string
 {
-    return "[...document.querySelectorAll('[role=status]')].filter((region) => region.textContent.includes('Provider error.')).length";
+    return "(() => { const regions = [...document.querySelectorAll('[role=status]')].filter((region) => region.textContent.includes('Provider error.')); return [regions.length, regions.filter((region) => region.textContent.includes('Failed')).length]; })()";
 }
 
 beforeEach(function () {
@@ -36,14 +39,14 @@ test('a failed row shows the message of its code and the note in a status region
     visit(route('history'))
         ->assertSeeIn('[role=status]', 'Provider error. Retrying usually works.')
         ->assertSeeIn('[role=status]', 'You were not charged.')
-        ->assertScript(reasonRegionsScript(), 1)
+        ->assertScript(reasonRegionsScript(), [1, 1])
         ->assertDontSee('please retry')
         ->assertNoJavaScriptErrors();
 
     visit(route('generations.show', $generation))
         ->assertSeeIn('[role=status]', 'Provider error. Retrying usually works.')
         ->assertSeeIn('[role=status]', 'You were not charged.')
-        ->assertScript(reasonRegionsScript(), 1)
+        ->assertScript(reasonRegionsScript(), [1, 1])
         ->assertDontSee('please retry')
         ->assertNoJavaScriptErrors();
 });
