@@ -1,12 +1,15 @@
 <?php
 
+use App\Enums\CreditEntryType;
 use App\Enums\GenerationStatus;
 use App\Models\Charge;
+use App\Models\CreditEntry;
 use App\Models\Generation;
 use App\Pixelforge\Data\Generation as Snapshot;
 use App\Pixelforge\GenerationSync;
 use App\Pixelforge\UnknownGeneration;
 use App\Pricing\InvalidRateException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 const SYNC_PIXELFORGE_ID = 'gen_01JC2Z8Q4N6V0M3H7X5T9R2B1K';
@@ -168,7 +171,30 @@ test('a move to succeeded stores the usage, the image and the cost, and one char
         ->and($charge->provider_cost->nanos())->toBe(305_510_000)
         ->and($charge->user_charge->nanos())->toBe(381_887_500)
         ->and($charge->completed_at->toIso8601String())->toBe('2026-11-04T14:03:29+00:00');
+
+    $entry = CreditEntry::query()->sole();
+    expect($entry->type)->toBe(CreditEntryType::Charge)
+        ->and($entry->amount->nanos())->toBe(-381_887_500)
+        ->and($entry->user_id)->toBe($generation->user_id)
+        ->and($entry->generation_id)->toBe($generation->id)
+        ->and($entry->charge_id)->toBe($charge->id);
 })->with(['pending', 'queued', 'processing']);
+
+test('a failed insert of the charge entry rolls back the charge and the status', function () {
+    $generation = Generation::factory()->processing()->create(['pixelforge_id' => null]);
+    $before = storedRow($generation);
+    DB::beforeExecuting(function (string $query) {
+        if (str_starts_with($query, 'insert into "credit_entries"')) {
+            throw new RuntimeException('The database went away.');
+        }
+    });
+
+    expect(fn () => sync()->apply(syncSnapshot('generation-succeeded', $generation->id)))->toThrow(RuntimeException::class);
+
+    expect(storedRow($generation))->toBe($before)
+        ->and(Charge::query()->count())->toBe(0)
+        ->and(CreditEntry::query()->count())->toBe(0);
+});
 
 test('a succeeded snapshot that cannot be charged throws and leaves the row as it was', function (array $overrides, string $exception) {
     $generation = Generation::factory()->create();
@@ -177,7 +203,8 @@ test('a succeeded snapshot that cannot be charged throws and leaves the row as i
     expect(fn () => sync()->apply(syncSnapshot('generation-succeeded', $generation->id, $overrides)))->toThrow($exception);
 
     expect(storedRow($generation))->toBe($before)
-        ->and(Charge::query()->count())->toBe(0);
+        ->and(Charge::query()->count())->toBe(0)
+        ->and(CreditEntry::query()->count())->toBe(0);
 })->with([
     'null usage' => [['usage' => null], InvalidArgumentException::class],
     'null completed_at' => [['completed_at' => null], InvalidArgumentException::class],
@@ -206,19 +233,22 @@ test('a move to failed stores the error and the timestamps, and charges nothing'
         ->and($row?->usage)->toBeNull()
         ->and($row?->provider_cost)->toBeNull()
         ->and($row?->user_charge)->toBeNull()
-        ->and(Charge::query()->count())->toBe(0);
+        ->and(Charge::query()->count())->toBe(0)
+        ->and(CreditEntry::query()->count())->toBe(0);
 });
 
 test('the same status, an older status or a terminal row writes nothing and charges nothing', function (string $from, string $fixture, array $overrides) {
     $generation = Generation::factory()->{$from}()->create(['pixelforge_id' => SYNC_PIXELFORGE_ID]);
     $before = storedRow($generation);
     $charges = Charge::query()->count();
+    $entries = CreditEntry::query()->count();
 
     $this->travel(5)->minutes();
     sync()->apply(syncSnapshot($fixture, $generation->id, $overrides));
 
     expect(storedRow($generation))->toBe($before)
-        ->and(Charge::query()->count())->toBe($charges);
+        ->and(Charge::query()->count())->toBe($charges)
+        ->and(CreditEntry::query()->count())->toBe($entries);
 })->with([
     'queued, queued again' => ['queued', 'generation-queued', []],
     'processing, processing again' => ['processing', 'generation-queued', ['status' => 'processing']],
@@ -241,7 +271,9 @@ test('the same succeeded snapshot twice leaves the same row and one charge', fun
 
     expect(storedRow($generation))->toBe($after)
         ->and(Charge::query()->where('generation_id', $generation->id)->count())->toBe(1)
-        ->and(Charge::query()->count())->toBe(1);
+        ->and(Charge::query()->count())->toBe(1)
+        ->and(CreditEntry::query()->where('type', CreditEntryType::Charge)->count())->toBe(1)
+        ->and(CreditEntry::query()->count())->toBe(1);
 });
 
 test('succeeded then processing leaves the same row and one charge', function () {
@@ -254,7 +286,8 @@ test('succeeded then processing leaves the same row and one charge', function ()
     sync()->apply(processingSnapshot($generation->id));
 
     expect(storedRow($generation))->toBe($after)
-        ->and(Charge::query()->count())->toBe(1);
+        ->and(Charge::query()->count())->toBe(1)
+        ->and(CreditEntry::query()->count())->toBe(1);
 });
 
 test('a succeeded snapshot on a rejected row writes nothing and logs an error', function () {
@@ -265,7 +298,8 @@ test('a succeeded snapshot on a rejected row writes nothing and logs an error', 
     sync()->apply(syncSnapshot('generation-succeeded', $generation->id));
 
     expect(storedRow($generation))->toBe($before)
-        ->and(Charge::query()->count())->toBe(0);
+        ->and(Charge::query()->count())->toBe(0)
+        ->and(CreditEntry::query()->count())->toBe(0);
     $log->shouldHaveReceived('error')->once()->withArgs(fn (string $message, array $context) => $context === [
         'generation_id' => $generation->id,
         'pixelforge_id' => SYNC_PIXELFORGE_ID,
@@ -282,7 +316,8 @@ test('reject moves a pending row to rejected with the reason', function () {
         ->and($row?->rejected_at?->toDateTimeString())->toBe('2026-12-01 10:00:00')
         ->and($row?->error_message)->toBe('The selected size is invalid.')
         ->and($row?->error_code)->toBeNull()
-        ->and($generation->status)->toBe(GenerationStatus::Rejected);
+        ->and($generation->status)->toBe(GenerationStatus::Rejected)
+        ->and(CreditEntry::query()->count())->toBe(0);
 });
 
 test('reject keeps the Pixelforge error code when given', function () {
