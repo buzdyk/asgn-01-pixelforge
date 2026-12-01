@@ -25,7 +25,7 @@ The numbers, in `services.pixelforge.retry.*` with an env override for each:
 | `cap_seconds`             | `PIXELFORGE_RETRY_CAP_SECONDS`             | 120     |
 | `max_retry_after_seconds` | `PIXELFORGE_RETRY_MAX_RETRY_AFTER_SECONDS` | 600     |
 
-With the defaults, the four retries wait about 3–5, 5–10, 10–20 and 20–40 s: the user gets a final answer within about 75 s, far below 60 requests per minute. A value below 1 is refused.
+With the defaults and no `Retry-After`, the four retries wait about 3–5, 5–10, 10–20 and 20–40 s, about 75 s in all, far below 60 requests per minute. A `Retry-After` can stretch each wait to 600 s, so the four waits are at most 2400 s. A value below 1 is refused.
 
 Rejected options:
 

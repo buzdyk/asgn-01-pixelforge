@@ -136,6 +136,19 @@ it('never passes the clamped Retry-After', function () {
     }
 });
 
+it('waits at most 75 s in all with no Retry-After, and 2400 s with a clamped one', function () {
+    $policy = retryPolicy('max');
+    $total = fn (?int $retryAfter) => array_sum(array_map(
+        fn (int $attempt) => $policy->delay(failedAnswer(Overloaded::class, 503, 'overloaded', $retryAfter), $attempt),
+        range(1, 4),
+    ));
+
+    expect($total(null))->toBe(75)
+        ->and($total(600))->toBe(2400)
+        ->and($total(86400))->toBe(2400)
+        ->and($policy->delay(failedAnswer(Overloaded::class, 503, 'overloaded', 600), 5))->toBeNull();
+});
+
 it('passes the jitter half the backoff, rounded up, and the backoff', function () {
     $calls = [];
     $policy = new RetryPolicy(baseSeconds: 3, jitter: function (int $min, int $max) use (&$calls): int {
