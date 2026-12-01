@@ -77,8 +77,7 @@ class GenerationController extends Controller
     }
 
     /**
-     * Give the new pending row a fresh estimate, save it and dispatch its submit after commit. The
-     * "Try again" cost of a row is the same estimate of its copy (HistoryRowResource).
+     * Give the new pending row a fresh estimate, save it and dispatch its submit after commit.
      */
     private function submit(Generation $generation, GenerationEstimator $estimator): void
     {

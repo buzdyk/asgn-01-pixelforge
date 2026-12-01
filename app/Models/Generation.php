@@ -103,7 +103,6 @@ class Generation extends Model
 
     /**
      * The unsaved "Try again" copy of this row: its params, its user, and this row as its source.
-     * The retry saves it, and the row estimates it to show the cost before the click.
      */
     public function retryCopy(): self
     {

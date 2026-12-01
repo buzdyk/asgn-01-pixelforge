@@ -6,13 +6,10 @@ use App\Models\Generation;
 use Illuminate\Http\Request;
 
 /**
- * The estimate of a new generation over the price list of ADR 0006, by one path for the estimate
- * that a submit stores and the estimate that a page shows before the click.
- *
- * The stored estimate uses PricingCatalog::current(), which fetches once the TTL is over. The
- * shown estimate uses PricingCatalog::cached(), which never fetches, so a polled page stays cheap
- * (ADR 0010). cached() reads the cache on each call, so it is read once per request and kept on
- * the request: History asks for it on each row that can retry.
+ * The estimate of a new generation at the current price list (ADR 0006). A submit stores it at
+ * PricingCatalog::current(); a page shows it at PricingCatalog::cached(), which never fetches. The
+ * shown price list is read once per request and kept on the request: cached() reads the cache on
+ * each call.
  */
 final class GenerationEstimator
 {
