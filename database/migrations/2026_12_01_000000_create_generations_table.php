@@ -23,7 +23,7 @@ return new class extends Migration
             $table->string('quality');
             $table->jsonb('reference_images');
             // Money: bigint nanodollars (ADR 0002). The estimate range is of the user charge, the
-            // 25% markup included (provider cost * 5 / 4), not of the provider cost. Never a charge.
+            // 25% markup included (provider cost * 5 / 4), not of the provider cost.
             $table->bigInteger('estimate_min');
             $table->bigInteger('estimate_max');
             // As received from Pixelforge: the rates stay decimal strings.
