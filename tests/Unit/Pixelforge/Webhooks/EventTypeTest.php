@@ -8,7 +8,6 @@ it('resolves the event type from the body, else the header', function (mixed $bo
     'body type ping' => ['ping', null, 'ping'],
     'body type wins over the header' => ['generation.succeeded', 'ping', 'generation.succeeded'],
     'header only, ping' => [null, 'ping', 'ping'],
-    'body type null, header ping' => [json_decode('{"type": null}', true)['type'], 'ping', 'ping'],
     'body type not a string, header ping' => [['ping'], 'ping', 'ping'],
     'neither' => [null, null, null],
 ]);
