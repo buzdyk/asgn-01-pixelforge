@@ -9,6 +9,10 @@
 .worktrees/
 .pnpm-store/
 
+# The sqlite file that Laravel makes at the root when tests run with DB_CONNECTION=sqlite:
+# tests/bootstrap.php names the database pixelforge_*.
+/pixelforge_*
+
 # Laravel (from the Vue starter kit)
 /.phpunit.cache
 /bootstrap/ssr
