@@ -156,7 +156,9 @@ final class FakeWebhookSender
 
         try {
             return $this->kernel->handle($request)->getStatusCode();
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            report($e);
+
             return null;
         }
     }

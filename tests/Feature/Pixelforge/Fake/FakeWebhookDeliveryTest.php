@@ -15,6 +15,7 @@ use App\Pixelforge\Webhooks\SignatureVerifier;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Lottery;
@@ -141,6 +142,16 @@ it('stops at the first 2xx: no more retries and no warning', function (string $s
     'a 204' => ['204', 0],
     '500, a throw, then 200' => ['500 throw 200', 2],
 ]);
+
+it('reports the exception of a kernel that throws, and retries the delivery', function () {
+    Exceptions::fake();
+
+    $kernel = sendScripted('throw');
+
+    expect($kernel->requests)->toHaveCount(1);
+    Exceptions::assertReported(fn (RuntimeException $e) => $e->getMessage() === 'The kernel threw.');
+    Queue::assertPushed(RetryFakeWebhook::class, 1);
+});
 
 it('retries [duplicate] only after the second immediate delivery fails, and goes on from attempt 3', function (string $script, array $gaps) {
     $kernel = sendScripted($script, Keyword::Duplicate);
