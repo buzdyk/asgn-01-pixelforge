@@ -1,10 +1,10 @@
 <?php
 
+use App\Enums\Pricing\TokenType;
+use App\Exceptions\Pricing\InvalidRateException;
 use App\Pricing\Cost;
 use App\Pricing\CostCalculator;
-use App\Pricing\InvalidRateException;
 use App\Pricing\Rates;
-use App\Pricing\TokenType;
 use App\Pricing\Usage;
 
 // The rates are the docs rates unless a row says otherwise.

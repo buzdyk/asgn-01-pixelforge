@@ -2,6 +2,8 @@
 
 namespace App\Money;
 
+use App\Exceptions\Money\InvalidMoney;
+use App\Exceptions\Money\MoneyOverflow;
 use JsonSerializable;
 
 /**

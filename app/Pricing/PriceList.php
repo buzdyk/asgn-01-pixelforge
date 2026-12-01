@@ -4,6 +4,8 @@ namespace App\Pricing;
 
 use App\Enums\GenerationQuality;
 use App\Enums\GenerationSize;
+use App\Enums\Pricing\PriceSource;
+use App\Exceptions\Pricing\InvalidRateException;
 use Carbon\CarbonImmutable;
 use UnexpectedValueException;
 
@@ -107,7 +109,8 @@ final readonly class PriceList
     private static function basisPoints(mixed $value): int
     {
         $decimal = match (true) {
-            is_int($value), is_float($value) => var_export($value, true),
+            is_float($value) && ! is_finite($value) => throw new UnexpectedValueException('tokens.text_token_variance is not a finite number.'),
+            is_int($value), is_float($value) => json_encode($value, JSON_THROW_ON_ERROR),
             is_string($value) => $value,
             default => throw new UnexpectedValueException('tokens.text_token_variance is '.get_debug_type($value).', expected a number.'),
         };

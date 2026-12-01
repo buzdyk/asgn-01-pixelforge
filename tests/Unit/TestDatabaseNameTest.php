@@ -3,8 +3,8 @@
 namespace Tests\Unit;
 
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\TestCase;
 use RuntimeException;
+use Tests\TestCase;
 use Tests\TestDatabase;
 
 class TestDatabaseNameTest extends TestCase
@@ -13,6 +13,8 @@ class TestDatabaseNameTest extends TestCase
 
     protected function setUp(): void
     {
+        parent::setUp();
+
         $this->envFile = tempnam(sys_get_temp_dir(), 'env');
     }
 
@@ -22,6 +24,8 @@ class TestDatabaseNameTest extends TestCase
         if (is_file($this->envFile)) {
             unlink($this->envFile);
         }
+
+        parent::tearDown();
     }
 
     /** @return array<string, array{?string, array<string, string>, string}> */

@@ -3,9 +3,16 @@
 // Pest types $this in a test closure as its TestCall, so Larastan does not see the methods of
 // Tests\TestCase (get, actingAs, assertGuest...). tests/Pest.php binds the closures of all
 // tests to Tests\TestCase; this stub tells Larastan the same. PHPStan takes only the PHPDoc of
-// a stub; the empty classes are here because it checks a stub against the stubs alone.
+// a stub; the empty classes are here because it checks a stub against the stubs alone. A stub
+// docblock replaces the one of the class, so TestCall gets back the parts of its own docblock that
+// arch() chains on: preset() and expect().
 
 namespace Pest\PendingCalls {
+    /**
+     * @method \Pest\Preset preset()
+     *
+     * @mixin \Pest\Support\HigherOrderCallables
+     */
     class TestCall {}
 
     class BeforeEachCall {}
@@ -13,7 +20,13 @@ namespace Pest\PendingCalls {
     class AfterEachCall {}
 }
 
+namespace Pest {
+    final class Preset {}
+}
+
 namespace Pest\Support {
+    class HigherOrderCallables {}
+
     class HigherOrderTapProxy {}
 }
 

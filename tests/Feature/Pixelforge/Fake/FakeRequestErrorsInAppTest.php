@@ -1,12 +1,12 @@
 <?php
 
 use App\Enums\GenerationStatus;
+use App\Enums\Pricing\PriceSource;
 use App\Jobs\SubmitGeneration;
 use App\Models\Generation;
 use App\Pixelforge\FailureMessage;
 use App\Pixelforge\Pixelforge;
 use App\Pixelforge\RetryPolicy;
-use App\Pricing\PriceSource;
 use App\Pricing\PricingCatalog;
 use Illuminate\Queue\Jobs\FakeJob;
 use Illuminate\Support\Facades\Artisan;

@@ -27,6 +27,9 @@ pest()->extend(TestCase::class)
 pest()->extend(TestCase::class)
     ->in('Unit');
 
+pest()->extend(TestCase::class)
+    ->in('Arch');
+
 // The browser tests (ADR 0017): the plugin serves the app in this process and starts no worker,
 // so each test is its own worker, on the database queue (workQueueAt()).
 pest()->extend(TestCase::class)

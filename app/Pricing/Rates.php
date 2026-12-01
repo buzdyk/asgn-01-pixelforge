@@ -2,9 +2,11 @@
 
 namespace App\Pricing;
 
-use App\Money\InvalidMoney;
+use App\Enums\Pricing\TokenType;
+use App\Exceptions\Money\InvalidMoney;
+use App\Exceptions\Money\MoneyOverflow;
+use App\Exceptions\Pricing\InvalidRateException;
 use App\Money\Money;
-use App\Money\MoneyOverflow;
 
 /**
  * The rates of one generation, fixed when it was created, as nanodollars per token.

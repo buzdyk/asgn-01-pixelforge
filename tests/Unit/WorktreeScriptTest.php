@@ -4,8 +4,8 @@ namespace Tests\Unit;
 
 use Illuminate\Filesystem\Filesystem;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
+use Tests\TestCase;
 
 // Runs scripts/worktree.sh and scripts/worktree-remove.sh in a scratch git repo. A fake `php` on
 // PATH stands in for the PDO step (scripts/worktree-db.php): it keeps the databases in a file. The
@@ -39,6 +39,8 @@ class WorktreeScriptTest extends TestCase
 
     protected function setUp(): void
     {
+        parent::setUp();
+
         $this->tmp = sys_get_temp_dir().'/worktree-test-'.bin2hex(random_bytes(6));
         $this->repo = "{$this->tmp}/repo";
         $this->pg = "{$this->tmp}/pg";
@@ -66,6 +68,8 @@ class WorktreeScriptTest extends TestCase
     protected function tearDown(): void
     {
         (new Filesystem)->deleteDirectory($this->tmp);
+
+        parent::tearDown();
     }
 
     public function test_it_creates_the_databases_and_writes_them_to_env(): void

@@ -3,13 +3,13 @@
 use App\Enums\GenerationQuality;
 use App\Enums\GenerationSize;
 use App\Enums\GenerationStatus;
+use App\Enums\Pricing\PriceSource;
 use App\Jobs\SubmitGeneration;
 use App\Models\Generation;
 use App\Models\User;
 use App\Pricing\CostEstimator;
 use App\Pricing\Estimate;
 use App\Pricing\PriceList;
-use App\Pricing\PriceSource;
 use App\Pricing\PricingCatalog;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\Events\RetrievingKey;

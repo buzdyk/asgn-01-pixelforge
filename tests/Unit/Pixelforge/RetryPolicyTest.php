@@ -1,19 +1,19 @@
 <?php
 
-use App\Pixelforge\Errors\ConcurrencyLimitExceeded;
-use App\Pixelforge\Errors\ContentPolicyViolation;
-use App\Pixelforge\Errors\DailyLimitExceeded;
-use App\Pixelforge\Errors\DateRangeTooLong;
-use App\Pixelforge\Errors\IdempotencyKeyReused;
-use App\Pixelforge\Errors\InvalidApiKey;
-use App\Pixelforge\Errors\NotFound;
-use App\Pixelforge\Errors\Overloaded;
-use App\Pixelforge\Errors\RateLimitExceeded;
-use App\Pixelforge\Errors\ValidationFailed;
-use App\Pixelforge\GenerationOutcomeUnknown;
-use App\Pixelforge\PixelforgeException;
-use App\Pixelforge\PixelforgeRequestFailed;
-use App\Pixelforge\PixelforgeUnreachable;
+use App\Exceptions\Pixelforge\Errors\ConcurrencyLimitExceeded;
+use App\Exceptions\Pixelforge\Errors\ContentPolicyViolation;
+use App\Exceptions\Pixelforge\Errors\DailyLimitExceeded;
+use App\Exceptions\Pixelforge\Errors\DateRangeTooLong;
+use App\Exceptions\Pixelforge\Errors\IdempotencyKeyReused;
+use App\Exceptions\Pixelforge\Errors\InvalidApiKey;
+use App\Exceptions\Pixelforge\Errors\NotFound;
+use App\Exceptions\Pixelforge\Errors\Overloaded;
+use App\Exceptions\Pixelforge\Errors\RateLimitExceeded;
+use App\Exceptions\Pixelforge\Errors\ValidationFailed;
+use App\Exceptions\Pixelforge\GenerationOutcomeUnknown;
+use App\Exceptions\Pixelforge\PixelforgeException;
+use App\Exceptions\Pixelforge\PixelforgeRequestFailed;
+use App\Exceptions\Pixelforge\PixelforgeUnreachable;
 use App\Pixelforge\RetryPolicy;
 use Illuminate\Http\Client\ConnectionException;
 

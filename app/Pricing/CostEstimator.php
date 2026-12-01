@@ -4,6 +4,7 @@ namespace App\Pricing;
 
 use App\Enums\GenerationQuality;
 use App\Enums\GenerationSize;
+use App\Enums\Pricing\TokenType;
 use App\Money\Money;
 use InvalidArgumentException;
 use OverflowException;

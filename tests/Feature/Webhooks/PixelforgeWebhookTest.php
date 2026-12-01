@@ -1,13 +1,13 @@
 <?php
 
 use App\Enums\GenerationStatus;
+use App\Enums\Pixelforge\Webhooks\EventOutcome;
+use App\Exceptions\Pricing\InvalidRateException;
 use App\Http\Middleware\VerifyPixelforgeSignature;
 use App\Models\Charge;
 use App\Models\Generation;
 use App\Models\WebhookEvent;
-use App\Pixelforge\Webhooks\EventOutcome;
 use App\Pixelforge\Webhooks\EventProcessor;
-use App\Pricing\InvalidRateException;
 use Illuminate\Database\QueryException;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Bus;
