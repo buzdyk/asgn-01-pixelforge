@@ -1,8 +1,10 @@
 <?php
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Queue\Events\JobExceptionOccurred;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\TestCase;
@@ -25,7 +27,7 @@ pest()->extend(TestCase::class)
 pest()->extend(TestCase::class)
     ->in('Unit');
 
-// The browser tests (ADR 0014): the plugin serves the app in this process and starts no worker,
+// The browser tests (ADR 0015): the plugin serves the app in this process and starts no worker,
 // so each test is its own worker, on the database queue (workQueueAt()).
 pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
@@ -44,7 +46,8 @@ pest()->browser()->timeout(10_000);
 
 /**
  * Run the queue worker once at the given time, in the test's process: move the clock there, then
- * work the next due job of the database queue. Fails when no job is due at that time.
+ * work the next due job of the database queue. Fails when no job is due at that time, or when the
+ * job throws.
  */
 function workQueueAt(TestCase $test, DateTimeInterface $at): void
 {
@@ -53,8 +56,18 @@ function workQueueAt(TestCase $test, DateTimeInterface $at): void
     expect(DB::table('jobs')->where('available_at', '<=', now()->getTimestamp())->exists())
         ->toBeTrue('No job of the queue is due at '.now()->toIso8601String().'.');
 
+    // The worker catches the exception of a job and exits 0: the event is the one place to see it.
+    $thrown = null;
+    Event::listen(function (JobExceptionOccurred $event) use (&$thrown) {
+        $thrown ??= $event;
+    });
+
     // --sleep=0: the worker sleeps for real when it finds no job.
-    expect(Artisan::call('queue:work', ['--once' => true, '--sleep' => 0]))->toBe(0);
+    Artisan::call('queue:work', ['--once' => true, '--sleep' => 0]);
+
+    if ($thrown !== null) {
+        $test->fail($thrown->job->resolveName().' threw '.get_class($thrown->exception).': '.$thrown->exception->getMessage());
+    }
 }
 
 /**

@@ -89,7 +89,7 @@ jobs:
           php artisan key:generate
           pnpm build
 
-      # The browser tests of composer test drive the Chromium of Playwright (ADR 0014).
+      # The browser tests of composer test drive the Chromium of Playwright (ADR 0015).
       - name: Install Chromium
         run: pnpm exec playwright install --with-deps chromium
 

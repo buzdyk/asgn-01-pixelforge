@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils';
 
 const props = defineProps<{
     status: string;
+    waitingForSlot: boolean;
     stale: boolean;
 }>();
 
@@ -46,7 +47,18 @@ const unknown: Look = {
     class: 'border-neutral-300 bg-neutral-50 text-neutral-900 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100',
 };
 
-const look = computed(() => looks[props.status] ?? unknown);
+// A pending row that waits for a free slot of the provider: the app retries by itself.
+const waitingForSlot: Look = {
+    label: 'Waiting for a free slot',
+    icon: Clock,
+    class: inFlight,
+};
+
+const look = computed(() =>
+    props.status === 'pending' && props.waitingForSlot
+        ? waitingForSlot
+        : (looks[props.status] ?? unknown),
+);
 </script>
 
 <template>
