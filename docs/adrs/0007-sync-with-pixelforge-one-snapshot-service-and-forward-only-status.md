@@ -33,5 +33,5 @@ Rejected options:
 ## Related
 
 - ADR 0005: the charge model and the unique charge per generation.
-- ADR 0006: the ledger.
+- [0011](0011-credits-are-an-append-only-ledger-with-a-hold-at-submit.md): the ledger.
 - [0001](0001-the-stack-and-the-deploy-target.md): Postgres row locks and unique indexes, the queue worker and the scheduler.
