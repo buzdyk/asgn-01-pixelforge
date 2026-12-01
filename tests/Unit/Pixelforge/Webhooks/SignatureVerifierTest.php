@@ -2,42 +2,38 @@
 
 use App\Pixelforge\Webhooks\SignatureVerifier;
 
-const SECRET = 'whsec_test_secret';
-const NOW = 1_764_576_000;
-const PAYLOAD = '{"id":"evt_1","type":"generation.succeeded"}';
+$secret = 'whsec_test_secret';
+$now = 1_764_576_000;
+$payload = '{"id":"evt_1","type":"generation.succeeded"}';
+$sign = fn (int $t, ?string $withSecret = null): string => pixelforgeSignature($payload, $withSecret ?? $secret, $t);
 
-function sign(int $t, string $payload = PAYLOAD, string $secret = SECRET): string
-{
-    return hash_hmac('sha256', $t.'.'.$payload, $secret);
-}
+$signatures = [
+    'valid' => [fn () => 't='.$now.',v1='.$sign($now), $payload, $secret, true],
+    'valid, uppercase hex' => [fn () => 't='.$now.',v1='.strtoupper($sign($now)), $payload, $secret, true],
+    'valid, 300 s old' => [fn () => 't='.($now - 300).',v1='.$sign($now - 300), $payload, $secret, true],
+    'valid, 300 s ahead' => [fn () => 't='.($now + 300).',v1='.$sign($now + 300), $payload, $secret, true],
+    'several v1, the second matches' => [fn () => 't='.$now.',v1='.$sign($now, withSecret: 'whsec_old').',v1='.$sign($now), $payload, $secret, true],
+    'several v1, the first matches' => [fn () => 't='.$now.',v1='.$sign($now).',v1='.$sign($now, withSecret: 'whsec_old'), $payload, $secret, true],
+    'several v1, none matches' => [fn () => 't='.$now.',v1='.$sign($now, withSecret: 'a').',v1='.$sign($now, withSecret: 'b'), $payload, $secret, false],
+    'wrong secret' => [fn () => 't='.$now.',v1='.$sign($now, withSecret: 'whsec_other'), $payload, $secret, false],
+    'body changed by one byte' => [fn () => 't='.$now.',v1='.$sign($now), substr($payload, 0, -1).']', $secret, false],
+    'signed with another t' => [fn () => 't='.$now.',v1='.$sign($now - 1), $payload, $secret, false],
+    '301 s old' => [fn () => 't='.($now - 301).',v1='.$sign($now - 301), $payload, $secret, false],
+    '301 s ahead' => [fn () => 't='.($now + 301).',v1='.$sign($now + 301), $payload, $secret, false],
+    'empty secret' => [fn () => 't='.$now.',v1='.$sign($now, withSecret: ''), $payload, '', false],
+    'empty header' => ['', $payload, $secret, false],
+    'junk' => ['junk', $payload, $secret, false],
+    'no t' => [fn () => 'v1='.$sign($now), $payload, $secret, false],
+    'no v1' => ['t='.$now, $payload, $secret, false],
+    'empty v1' => ['t='.$now.',v1=', $payload, $secret, false],
+    'v1 not hex' => ['t='.$now.',v1=zz', $payload, $secret, false],
+    't not an integer' => [fn () => 't=abc,v1='.$sign($now), $payload, $secret, false],
+    't a decimal' => [fn () => 't='.$now.'.0,v1='.$sign($now), $payload, $secret, false],
+    't negative' => [fn () => 't=-'.$now.',v1='.$sign($now), $payload, $secret, false],
+    't twice' => [fn () => 't='.$now.',t='.$now.',v1='.$sign($now), $payload, $secret, false],
+    'a part with no =' => [fn () => 't='.$now.',junk,v1='.$sign($now), $payload, $secret, false],
+];
 
-dataset('signatures', [
-    'valid' => [fn () => 't='.NOW.',v1='.sign(NOW), PAYLOAD, SECRET, true],
-    'valid, uppercase hex' => [fn () => 't='.NOW.',v1='.strtoupper(sign(NOW)), PAYLOAD, SECRET, true],
-    'valid, 300 s old' => [fn () => 't='.(NOW - 300).',v1='.sign(NOW - 300), PAYLOAD, SECRET, true],
-    'valid, 300 s ahead' => [fn () => 't='.(NOW + 300).',v1='.sign(NOW + 300), PAYLOAD, SECRET, true],
-    'several v1, the second matches' => [fn () => 't='.NOW.',v1='.sign(NOW, secret: 'whsec_old').',v1='.sign(NOW), PAYLOAD, SECRET, true],
-    'several v1, the first matches' => [fn () => 't='.NOW.',v1='.sign(NOW).',v1='.sign(NOW, secret: 'whsec_old'), PAYLOAD, SECRET, true],
-    'several v1, none matches' => [fn () => 't='.NOW.',v1='.sign(NOW, secret: 'a').',v1='.sign(NOW, secret: 'b'), PAYLOAD, SECRET, false],
-    'wrong secret' => [fn () => 't='.NOW.',v1='.sign(NOW, secret: 'whsec_other'), PAYLOAD, SECRET, false],
-    'body changed by one byte' => [fn () => 't='.NOW.',v1='.sign(NOW), substr(PAYLOAD, 0, -1).']', SECRET, false],
-    'signed with another t' => [fn () => 't='.NOW.',v1='.sign(NOW - 1), PAYLOAD, SECRET, false],
-    '301 s old' => [fn () => 't='.(NOW - 301).',v1='.sign(NOW - 301), PAYLOAD, SECRET, false],
-    '301 s ahead' => [fn () => 't='.(NOW + 301).',v1='.sign(NOW + 301), PAYLOAD, SECRET, false],
-    'empty secret' => [fn () => 't='.NOW.',v1='.hash_hmac('sha256', NOW.'.'.PAYLOAD, ''), PAYLOAD, '', false],
-    'empty header' => ['', PAYLOAD, SECRET, false],
-    'junk' => ['junk', PAYLOAD, SECRET, false],
-    'no t' => [fn () => 'v1='.sign(NOW), PAYLOAD, SECRET, false],
-    'no v1' => ['t='.NOW, PAYLOAD, SECRET, false],
-    'empty v1' => ['t='.NOW.',v1=', PAYLOAD, SECRET, false],
-    'v1 not hex' => ['t='.NOW.',v1=zz', PAYLOAD, SECRET, false],
-    't not an integer' => [fn () => 't=abc,v1='.sign(NOW), PAYLOAD, SECRET, false],
-    't a decimal' => [fn () => 't='.NOW.'.0,v1='.sign(NOW), PAYLOAD, SECRET, false],
-    't negative' => [fn () => 't=-'.NOW.',v1='.sign(NOW), PAYLOAD, SECRET, false],
-    't twice' => [fn () => 't='.NOW.',t='.NOW.',v1='.sign(NOW), PAYLOAD, SECRET, false],
-    'a part with no =' => [fn () => 't='.NOW.',junk,v1='.sign(NOW), PAYLOAD, SECRET, false],
-]);
-
-it('verifies a Pixelforge-Signature header', function (string $header, string $payload, string $secret, bool $expected) {
-    expect((new SignatureVerifier)->verify($header, $payload, $secret, NOW))->toBe($expected);
-})->with('signatures');
+it('verifies a Pixelforge-Signature header', function (string $header, string $payload, string $secret, bool $expected) use ($now) {
+    expect((new SignatureVerifier)->verify($header, $payload, $secret, $now))->toBe($expected);
+})->with($signatures);
