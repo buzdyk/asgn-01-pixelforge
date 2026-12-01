@@ -126,11 +126,18 @@ test('the cost of Try again stays in place while the request runs', function () 
     $page = visit(route('history'));
     $page->resize(1280, 720);
 
-    // The left edge of the amount; the idle one stays in the window.
+    // The left edge of the amount and the width of the button; the idle ones stay in the window.
+    // The web font swaps in after the load (font-display: swap) and widens the text, so the idle
+    // read waits for it and for the frame that lays it out.
     $page->script(<<<'JS'
-        () => {
-            window.amountLeft = () => document.querySelector('[data-test=retry-estimate] dd > span').getBoundingClientRect().left;
-            window.idleLeft = window.amountLeft();
+        async () => {
+            window.edges = () => ({
+                amountLeft: document.querySelector('[data-test=retry-estimate] dd > span').getBoundingClientRect().left,
+                buttonWidth: document.querySelector('[data-test=retry-button]').getBoundingClientRect().width,
+            });
+            await document.fonts.ready;
+            await new Promise((resolve) => requestAnimationFrame(resolve));
+            window.idleEdges = window.edges();
         }
         JS);
 
@@ -144,9 +151,14 @@ test('the cost of Try again stays in place while the request runs', function () 
     $page->assertAttribute('[data-test=retry-button]', 'aria-busy', 'true')
         ->assertScript(<<<'JS'
             function () {
-                return JSON.stringify({ moved: window.amountLeft() - window.idleLeft });
+                const busy = window.edges();
+
+                return JSON.stringify({
+                    moved: busy.amountLeft - window.idleEdges.amountLeft,
+                    buttonGrew: busy.buttonWidth - window.idleEdges.buttonWidth,
+                });
             }
-            JS, json_encode(['moved' => 0]));
+            JS, json_encode(['moved' => 0, 'buttonGrew' => 0]));
 
     $retry->release();
 
