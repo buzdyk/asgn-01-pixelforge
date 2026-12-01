@@ -79,7 +79,7 @@ function runAtDelay(AdvanceFakeGeneration $job): void
     app()->call($job->handle(...));
 }
 
-/** Create, then run the processing job and the end job; the end job is returned after it ran. */
+/** Create, then run the processing job and the end job; returns the row after the end. */
 function runLifecycle(string $prompt, GenerationStatus $end = GenerationStatus::Succeeded): FakeGeneration
 {
     $generation = createFake($prompt);
