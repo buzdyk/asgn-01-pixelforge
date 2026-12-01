@@ -417,6 +417,19 @@ test('25 rows in backoff do not starve a healthy stale row that is newer than al
     expect(polledIds())->toBe([$healthy->pixelforge_id]);
 });
 
+test('a full batch of due backoff rows does not take the place of a newer healthy stale row', function () {
+    config(['services.pixelforge.poll.batch' => 10]);
+    foreach (range(1, 10) as $n) {
+        backedOffRow($n % 2 === 0 ? 'queued' : 'processing', 1000 + $n, 300, -1);
+    }
+    $healthy = pollRow('processing', 61);
+    fakeUnchangedPolls();
+
+    runPoll();
+
+    expect(polledIds())->toHaveCount(10)->toContain($healthy->pixelforge_id);
+});
+
 test('a row whose backoff is due is polled again', function () {
     $due = backedOffRow('queued', 300, 120, 0);
     backedOffRow('queued', 400, 120, 1);

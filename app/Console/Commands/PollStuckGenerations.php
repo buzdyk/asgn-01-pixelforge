@@ -61,8 +61,9 @@ class PollStuckGenerations extends Command
 
     /**
      * A snapshot with no change writes nothing, so updated_at stays and the next run polls the
-     * row again. A 429 rate_limit_exceeded stops the polls of this run. A row in backoff is not
-     * selected, so it never takes the place of a healthy stale row in the batch.
+     * row again. A 429 rate_limit_exceeded stops the polls of this run. A row whose backoff is not
+     * due is not selected, and the rows with no backoff sort first, so a row in backoff never takes
+     * the place of a healthy stale row in the batch.
      *
      * @param  array<array-key, mixed>  $config  services.pixelforge.poll, checked
      */
@@ -73,6 +74,7 @@ class PollStuckGenerations extends Command
             ->whereNotNull('pixelforge_id')
             ->where('updated_at', '<', now()->subSeconds($config['stale_seconds']))
             ->where(fn ($query) => $query->whereNull('poll_next_at')->orWhere('poll_next_at', '<=', now()))
+            ->orderByRaw('poll_failing_since is not null')
             ->orderBy('updated_at')
             ->limit($config['batch'])
             ->get(['id', 'pixelforge_id', 'poll_failing_since']);

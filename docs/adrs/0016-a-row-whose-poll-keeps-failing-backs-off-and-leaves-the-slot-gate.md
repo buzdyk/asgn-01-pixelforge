@@ -10,6 +10,7 @@ The poll of [0015](0015-the-poll-of-stuck-generations.md) fetches each `queued` 
 ## Decision
 
 - A backoff for each row. A failed poll of a row, other than a 429 `rate_limit_exceeded`, sets `poll_failing_since` (when it is not set yet) and `poll_next_at = now + clamp(now - poll_failing_since, stale_seconds, max_backoff_seconds)`. The gap thus starts at `stale_seconds` and about doubles from one poll to the next, up to `max_backoff_seconds` (3600). The select of a run leaves out a row whose `poll_next_at` is in the future, so a row in backoff never takes the place of another stale row in the batch. An `apply` that succeeds sets both columns back to null.
+- The order of the select. Rows with no backoff (`poll_failing_since` null) come first, then the oldest `updated_at`. A row whose backoff is due only takes what is left of the batch.
 - The status and `updated_at` of the row do not change. A generation that exists at Pixelforge stays open for a webhook or a later poll, and is charged when it ends ([0008](0008-pixelforge-errors-retries-and-limits.md)).
 - Out of the gate. A row with `poll_failing_since` at least `give_up_seconds` (600) ago does not count in the local slot gate. For such a row, a failed poll of the row logs an error, not a warning.
 - The 429 `concurrency_limit_exceeded` of Pixelforge stays the authority. When a given-up row still holds a slot at Pixelforge, a create gets the 429 and the submit waits for a slot as in ADR 0014.
