@@ -1,15 +1,149 @@
 <script setup lang="ts">
-import { Head } from '@inertiajs/vue3';
+import { Head, useForm } from '@inertiajs/vue3';
+import { computed, nextTick } from 'vue';
+import { store } from '@/actions/App/Http/Controllers/GenerationController';
+import PromptField from '@/components/generate/PromptField.vue';
+import QualityOptions from '@/components/generate/QualityOptions.vue';
+import ReferenceImageRows from '@/components/generate/ReferenceImageRows.vue';
+import SizeOptions from '@/components/generate/SizeOptions.vue';
+import type { GenerateForm } from '@/components/generate/types';
 import Heading from '@/components/Heading.vue';
+import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
+import { shiftRowErrors } from '@/lib/rowErrors';
+
+const form = useForm<GenerateForm>({
+    prompt: '',
+    size: '1024x1024',
+    quality: 'medium',
+    reference_images: [],
+});
+
+// The server keys the error of a row by its index: reference_images.N.
+const errors = computed(
+    () => form.errors as Record<string, string | undefined>,
+);
+const rowErrors = computed(() =>
+    form.reference_images.map(
+        (_, index) => errors.value[`reference_images.${index}`],
+    ),
+);
+
+// After a removal the indexes shift: move each row error with its row.
+function shiftErrors(removed: number): void {
+    const { stale, shifted } = shiftRowErrors(
+        errors.value,
+        'reference_images',
+        removed,
+    );
+
+    // clearErrors() with no field clears every error, not none.
+    if (stale.length > 0) {
+        form.clearErrors(...(stale as (keyof GenerateForm)[]));
+    }
+
+    form.setError(shifted as Partial<Record<keyof GenerateForm, string>>);
+}
+
+// The field of the first error, in the order of the form.
+function firstInvalidField(): HTMLElement | null {
+    const rowInputs = document.querySelectorAll<HTMLInputElement>(
+        '#reference-images input[type="url"]',
+    );
+    const row = rowErrors.value.findIndex(Boolean);
+
+    if (errors.value.prompt) {
+        return document.getElementById('prompt');
+    }
+
+    if (errors.value.size) {
+        return document.querySelector('input[name="size"]:checked');
+    }
+
+    if (errors.value.quality) {
+        return document.querySelector('input[name="quality"]:checked');
+    }
+
+    if (row !== -1) {
+        return rowInputs[row] ?? null;
+    }
+
+    if (errors.value.reference_images) {
+        return rowInputs[0] ?? document.getElementById('reference-images-add');
+    }
+
+    return null;
+}
+
+function submit(): void {
+    // A second click can land before Vue renders the button disabled.
+    if (form.processing) {
+        return;
+    }
+
+    let failed = false;
+
+    form.submit(store(), {
+        onError: () => {
+            failed = true;
+        },
+        // Move focus to the first error, so a screen reader reads it. Not in onError: the add
+        // button, a focus target, stays disabled until the request finishes.
+        onFinish: async () => {
+            if (!failed) {
+                return;
+            }
+
+            await nextTick();
+            firstInvalidField()?.focus();
+        },
+    });
+}
 </script>
 
 <template>
     <Head title="Generate" />
 
-    <div class="flex flex-1 flex-col p-4">
+    <div class="flex flex-1 flex-col gap-6 p-4">
         <Heading
             title="Generate"
             description="Describe an image, see what it costs, and generate it."
         />
+
+        <form
+            class="grid w-full max-w-2xl gap-6"
+            novalidate
+            @submit.prevent="submit"
+        >
+            <PromptField v-model="form.prompt" :error="form.errors.prompt" />
+
+            <SizeOptions v-model="form.size" :error="form.errors.size" />
+
+            <QualityOptions
+                v-model="form.quality"
+                :error="form.errors.quality"
+            />
+
+            <ReferenceImageRows
+                v-model="form.reference_images"
+                :error="form.errors.reference_images"
+                :row-errors="rowErrors"
+                :processing="form.processing"
+                @removed="shiftErrors"
+            />
+
+            <div>
+                <Button
+                    type="submit"
+                    class="w-full sm:w-auto"
+                    :disabled="form.processing"
+                    :aria-busy="form.processing"
+                    data-test="generate-button"
+                >
+                    <Spinner v-if="form.processing" />
+                    Generate
+                </Button>
+            </div>
+        </form>
     </div>
 </template>
