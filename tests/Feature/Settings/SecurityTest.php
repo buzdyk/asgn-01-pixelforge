@@ -67,8 +67,9 @@ test('security page renders without two factor when feature is disabled', functi
         );
 });
 
-test('password can be updated', function () {
-    $user = User::factory()->create();
+test('password can be updated', function (bool $verified) {
+    $factory = User::factory();
+    $user = ($verified ? $factory : $factory->unverified())->create();
 
     $response = $this
         ->actingAs($user)
@@ -84,7 +85,10 @@ test('password can be updated', function () {
         ->assertRedirect(route('security.edit'));
 
     expect(Hash::check('new-password', $user->refresh()->password))->toBeTrue();
-});
+})->with([
+    'verified user' => [true],
+    'unverified user' => [false],
+]);
 
 test('correct password must be provided to update password', function () {
     $user = User::factory()->create();

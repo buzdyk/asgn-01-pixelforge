@@ -43,6 +43,8 @@ return [
         // Seconds. A create answers 202 at once; the image is made in the background.
         'connect_timeout' => 5,
         'timeout' => 15,
+        // Seconds that a fetched price list of GET /v1/pricing stays fresh (ADR 0006).
+        'pricing_ttl' => 3600,
     ],
 
 ];
