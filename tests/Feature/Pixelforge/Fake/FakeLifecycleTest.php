@@ -322,7 +322,7 @@ it('logs a non-2xx answer with the event id, type and status, and does not retry
         ->once();
 });
 
-it('sends with no webhook secret set: the route rejects the delivery and the warning has no secret', function () {
+it('sends with no webhook secret set: the route answers 500 and the warning logs only the event id, type and status', function () {
     config(['services.pixelforge.webhook_secret' => null]);
     $log = Log::spy();
     $deliveries = WebhookDeliveries::record();
