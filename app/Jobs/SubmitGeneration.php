@@ -117,7 +117,7 @@ final class SubmitGeneration implements ShouldQueue
             $delay = $policy->delay($e, $this->priorErrorAttempts + $this->attempts());
 
             if ($delay !== null) {
-                // Every release touches the row, so the poll never takes a waiting row for dead.
+                // Every release touches the row, so the poll does not take a waiting row for dead.
                 $generation->touch();
                 $this->release($delay);
             } else {
