@@ -8,4 +8,4 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-Schedule::command('pixelforge:poll')->everyMinute()->withoutOverlapping()->onOneServer();
+Schedule::command('pixelforge:poll')->everyMinute()->withoutOverlapping(5)->onOneServer();

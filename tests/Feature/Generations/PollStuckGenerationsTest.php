@@ -117,7 +117,7 @@ function expectUnchanged(Generation $generation): void
         ->and(Charge::query()->where('generation_id', $generation->id)->count())->toBe(0);
 }
 
-test('the schedule runs the poll every minute, on one server, with no overlap', function () {
+test('the schedule runs the poll every minute, on one server, with no overlap for at most 5 minutes', function () {
     $events = collect(app(Schedule::class)->events())
         ->filter(fn (ScheduledEvent $event) => str_contains((string) $event->command, 'pixelforge:poll'));
 
@@ -126,6 +126,8 @@ test('the schedule runs the poll every minute, on one server, with no overlap', 
     $event = $events->sole();
     expect($event->expression)->toBe('* * * * *')
         ->and($event->withoutOverlapping)->toBeTrue()
+        // A run killed mid-way keeps its lock until it expires: 5 minutes, not the default day.
+        ->and($event->expiresAt)->toBe(5)
         ->and($event->onOneServer)->toBeTrue();
 });
 

@@ -9,7 +9,7 @@ Webhook delivery is not guaranteed ([Pixelforge docs](https://pixelforge.prompte
 
 ## Decision
 
-The command `pixelforge:poll` runs each minute, on one server, with no overlap. Its limits are in `services.pixelforge.poll.*`.
+The command `pixelforge:poll` runs each minute, on one server, with no overlap. Its overlap lock expires after 5 minutes, so a run that is killed does not stop the poll for a day. Its limits are in `services.pixelforge.poll.*`.
 
 - A stale row. A `queued` or `processing` row with no update for `stale_seconds` (60) is fetched with `GET /v1/generations/{id}`, one call for each row. The result goes to `GenerationSync::apply`, as a webhook does. A snapshot with no change writes nothing, so the next run polls the row again.
 - A dead row. A `pending` row with no update for `dead_pending_seconds` (660) has no live job. The command touches the row and sends `SubmitGeneration` again with the same id, so with the same key. A resend replays the same generation and never creates a second one, so resends have no cap.
