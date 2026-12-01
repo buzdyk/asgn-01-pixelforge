@@ -1,65 +1,42 @@
 <?php
 
-namespace Tests\Feature;
-
 use App\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
-use PHPUnit\Framework\Attributes\DataProvider;
-use Tests\TestCase;
 
-class AppPagesTest extends TestCase
-{
-    use RefreshDatabase;
+$pages = [
+    'generate' => ['generate', 'Generate'],
+    'history' => ['history', 'History'],
+];
 
-    /**
-     * @return array<string, array{string, string}>
-     */
-    public static function pages(): array
-    {
-        return [
-            'generate' => ['generate', 'Generate'],
-            'history' => ['history', 'History'],
-        ];
-    }
+test('guests are redirected to the login page', function (string $route) {
+    $response = $this->get(route($route));
 
-    #[DataProvider('pages')]
-    public function test_guests_are_redirected_to_the_login_page(string $route, string $component): void
-    {
-        $response = $this->get(route($route));
+    $response->assertRedirect(route('login'));
+})->with($pages);
 
-        $response->assertRedirect(route('login'));
-    }
+test('authenticated users can visit the page', function (string $route, string $component) {
+    $this->actingAs(User::factory()->create());
 
-    #[DataProvider('pages')]
-    public function test_authenticated_users_can_visit_the_page(string $route, string $component): void
-    {
-        $this->actingAs(User::factory()->create());
+    $response = $this->get(route($route));
 
-        $response = $this->get(route($route));
+    $response->assertOk();
+    $response->assertInertia(fn (Assert $page) => $page->component($component));
+})->with($pages);
 
-        $response->assertOk();
-        $response->assertInertia(fn (Assert $page) => $page->component($component));
-    }
+test('the dashboard is gone', function () {
+    $this->actingAs(User::factory()->create());
 
-    public function test_the_dashboard_is_gone(): void
-    {
-        $this->actingAs(User::factory()->create());
+    $this->get('/dashboard')->assertNotFound();
+});
 
-        $this->get('/dashboard')->assertNotFound();
-    }
+test('the welcome page is still served to signed in users', function () {
+    $this->actingAs(User::factory()->create());
 
-    public function test_the_welcome_page_is_still_served_to_signed_in_users(): void
-    {
-        $this->actingAs(User::factory()->create());
+    $this->get(route('home'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('Welcome'));
+});
 
-        $this->get(route('home'))
-            ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->component('Welcome'));
-    }
-
-    public function test_passkey_login_redirects_to_generate(): void
-    {
-        $this->assertSame(route('generate', absolute: false), config('passkeys.redirect'));
-    }
-}
+test('passkey login redirects to generate', function () {
+    expect(config('passkeys.redirect'))->toBe(route('generate', absolute: false));
+});
