@@ -15,6 +15,20 @@ worktree_db() {
   echo "pixelforge_$n"
 }
 
+# Prints the name of each worktree of the repo $1 that git lists under $1/.worktrees/, one a line:
+# its path under .worktrees/, which may hold a /. Skips a worktree whose directory is gone.
+worktree_names() {
+  git -C "$1" worktree list --porcelain | while IFS= read -r line; do
+    case $line in
+      "worktree $1/.worktrees/"*)
+        if [ -d "${line#worktree }" ]; then
+          printf '%s\n' "${line#"worktree $1/.worktrees/"}"
+        fi
+        ;;
+    esac
+  done
+}
+
 # Runs the PDO step (scripts/worktree-db.php) with its arguments.
 worktree_pg() {
   php "$here/worktree-db.php" "$@"

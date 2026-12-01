@@ -8,7 +8,8 @@
 # The databases are pixelforge_<n> and pixelforge_<n>_test (see worktree_db in worktree-lib.sh),
 # written to the worktree's .env as DB_DATABASE and DB_TEST_DATABASE. Postgres is reached through
 # PHP PDO with DB_HOST, DB_PORT, DB_USERNAME and DB_PASSWORD; when it is unreachable, the script
-# warns and goes on. It also drops each pixelforge_* database whose worktree is gone (the sweep).
+# warns and goes on. It also drops each pixelforge_* database that no worktree in .worktrees/ claims
+# (the sweep). A NAME may hold a /; one that nests in or around another worktree is refused.
 set -eu
 
 : "${NAME:?NAME is required}" "${BRANCH:?BRANCH is required}" "${BASE:?BASE is required}"
@@ -29,10 +30,21 @@ if [ "$db" = pixelforge_testing ]; then
   echo "worktree: NAME=$NAME would use pixelforge_testing, the test database of the primary checkout" >&2
   exit 1
 fi
-for other in "$root"/.worktrees/*/; do
-  [ -d "$other" ] || continue
-  other=$(basename "$other")
-  [ "$other" != "$NAME" ] || continue
+names=$(worktree_names "$root")
+while IFS= read -r other; do
+  [ -n "$other" ] && [ "$other" != "$NAME" ] || continue
+  case "$NAME/" in
+    "$other/"*)
+      echo "worktree: NAME=$NAME nests with .worktrees/$other" >&2
+      exit 1
+      ;;
+  esac
+  case "$other/" in
+    "$NAME/"*)
+      echo "worktree: NAME=$NAME nests with .worktrees/$other" >&2
+      exit 1
+      ;;
+  esac
   other_db=$(worktree_db "$other")
   case " $other_db ${other_db}_test " in
     *" $db "* | *" $db_test "*)
@@ -40,7 +52,9 @@ for other in "$root"/.worktrees/*/; do
       exit 1
       ;;
   esac
-done
+done <<EOF
+$names
+EOF
 
 made_dir=
 made_branch=
@@ -104,15 +118,18 @@ for name in "$db" "$db_test"; do
   [ "$state" != created ] || made_dbs="$made_dbs $name"
 done
 
-# The sweep. It lists the databases before it reads .worktrees/, and each worktree exists before
+# The sweep. It lists the databases before it lists the worktrees, and each worktree exists before
 # its databases, so a worktree that another run makes at the same time keeps its databases.
 if [ -n "$reachable" ] && databases=$(worktree_pg list); then
   keep=" pixelforge pixelforge_testing "
-  for other in "$root"/.worktrees/*/; do
-    [ -d "$other" ] || continue
-    other_db=$(worktree_db "$(basename "$other")")
+  names=$(worktree_names "$root")
+  while IFS= read -r other; do
+    [ -n "$other" ] || continue
+    other_db=$(worktree_db "$other")
     keep="$keep$other_db ${other_db}_test "
-  done
+  done <<EOF
+$names
+EOF
   for database in $databases; do
     case "$keep" in
       *" $database "*) ;;

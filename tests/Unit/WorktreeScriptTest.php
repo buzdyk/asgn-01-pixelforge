@@ -102,10 +102,13 @@ class WorktreeScriptTest extends TestCase
 
     public function test_it_drops_the_databases_of_worktrees_that_are_gone(): void
     {
-        mkdir("{$this->repo}/.worktrees/Keep.Me", 0777, true);
+        $this->git('worktree', 'add', '--quiet', '-b', 'keep', '.worktrees/Keep.Me');
+        $this->git('worktree', 'add', '--quiet', '-b', 'gone', '.worktrees/gone');
+        (new Filesystem)->deleteDirectory("{$this->repo}/.worktrees/gone");
+        mkdir("{$this->repo}/.worktrees/not-a-worktree");
         $this->setDatabases([
             'pixelforge', 'pixelforge_testing', 'pixelforge_gone', 'pixelforge_gone_test',
-            'pixelforge_keep_me', 'pixelforge_keep_me_test',
+            'pixelforge_keep_me', 'pixelforge_keep_me_test', 'pixelforge_not_a_worktree',
         ]);
 
         $process = $this->worktree('new');
@@ -116,6 +119,35 @@ class WorktreeScriptTest extends TestCase
             'pixelforge_new', 'pixelforge_new_test',
         ], $this->databases());
         $this->assertStringContainsString('dropped pixelforge_gone,', $process->getErrorOutput());
+    }
+
+    public function test_the_sweep_keeps_the_databases_of_a_worktree_whose_name_has_a_slash(): void
+    {
+        $this->assertSame(0, $this->worktree('feat/x')->getExitCode());
+
+        $process = $this->worktree('b');
+
+        $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        $this->assertSame([
+            'pixelforge', 'pixelforge_testing', 'pixelforge_feat_x', 'pixelforge_feat_x_test',
+            'pixelforge_b', 'pixelforge_b_test',
+        ], $this->databases());
+    }
+
+    public function test_it_refuses_a_worktree_inside_another_or_around_another(): void
+    {
+        $this->assertSame(0, $this->worktree('feat')->getExitCode());
+        $this->assertSame(0, $this->worktree('fix/a')->getExitCode());
+
+        $inside = $this->worktree('feat/y');
+        $around = $this->worktree('fix');
+
+        $this->assertSame(1, $inside->getExitCode());
+        $this->assertStringContainsString('NAME=feat/y nests with .worktrees/feat', $inside->getErrorOutput());
+        $this->assertDirectoryDoesNotExist("{$this->repo}/.worktrees/feat/y");
+        $this->assertSame(1, $around->getExitCode());
+        $this->assertStringContainsString('NAME=fix nests with .worktrees/fix/a', $around->getErrorOutput());
+        $this->assertSame(['pixelforge', 'pixelforge_testing', 'pixelforge_feat', 'pixelforge_feat_test', 'pixelforge_fix_a', 'pixelforge_fix_a_test'], $this->databases());
     }
 
     public function test_sigterm_after_the_databases_drops_those_it_created(): void
