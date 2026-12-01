@@ -5,6 +5,7 @@ import { computed } from 'vue';
 import AppLogo from '@/components/AppLogo.vue';
 import AppLogoIcon from '@/components/AppLogoIcon.vue';
 import Breadcrumbs from '@/components/Breadcrumbs.vue';
+import BuyCreditsDialog from '@/components/BuyCreditsDialog.vue';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import {
@@ -188,8 +189,9 @@ const mainNavItems = computed<NavItem[]>(() => [
                         data-slot="balance"
                         class="flex items-center gap-x-1.5 rounded-md border border-sidebar-border/80 px-2 py-1 text-sm whitespace-nowrap"
                     >
+                        <!-- Hidden below sm: the room goes to the Buy credits button. -->
                         <Wallet
-                            class="h-4 w-4 text-muted-foreground"
+                            class="hidden h-4 w-4 text-muted-foreground sm:block"
                             aria-hidden="true"
                         />
                         <span
@@ -201,6 +203,11 @@ const mainNavItems = computed<NavItem[]>(() => [
                             auth.balance
                         }}</span>
                     </div>
+
+                    <BuyCreditsDialog
+                        v-if="auth.balance !== null"
+                        :packs="page.props.creditPacks"
+                    />
 
                     <DropdownMenu>
                         <DropdownMenuTrigger :as-child="true">

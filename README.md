@@ -66,7 +66,9 @@ php artisan tinker --execute "Artisan::queue('tinker', ['--execute' => 'logger(\
 ```
 
 Open <http://localhost:8000> in a browser on the host. From there you can register, log in and
-log out. You can also start the servers one by one: `php artisan serve` and `pnpm dev`.
+log out. A new user starts with a balance of $0.00: "Buy credits" in the header adds a pack of
+$5, $10 or $25, a free test purchase with no real payment. You can also start the servers one by
+one: `php artisan serve` and `pnpm dev`.
 
 To make a login without the register page, for example the demo user of production after the first
 deploy, run `php artisan app:create-user demo@example.com --name="Demo"`: it creates the user with a
