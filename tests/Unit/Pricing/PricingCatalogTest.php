@@ -450,6 +450,51 @@ it('counts a text_token_variance out of range or with more than 4 places as a fa
     'true' => [true],
 ]);
 
+/** 2026-12-01T09:00:00Z, the time of each test: an entry of this time would be fresh. */
+const NOW_TIMESTAMP = 1_796_115_600;
+
+dataset('cached entries that do not parse', [
+    'a string' => [fn () => 'garbage'],
+    'a list' => [fn () => [pixelforgeFixture('pricing'), NOW_TIMESTAMP]],
+    'no response' => [fn () => ['fetched_at' => NOW_TIMESTAMP]],
+    'a response that is not an array' => [fn () => ['response' => json_encode(pixelforgeFixture('pricing')), 'fetched_at' => NOW_TIMESTAMP]],
+    'no fetched_at' => [fn () => ['response' => pixelforgeFixture('pricing')]],
+    'a string fetched_at' => [fn () => ['response' => pixelforgeFixture('pricing'), 'fetched_at' => (string) NOW_TIMESTAMP]],
+    'a float fetched_at' => [fn () => ['response' => pixelforgeFixture('pricing'), 'fetched_at' => (float) NOW_TIMESTAMP]],
+    'a response in eur' => [fn () => ['response' => pricingWith(function (array $p) {
+        $p['currency'] = 'eur';
+
+        return $p;
+    }), 'fetched_at' => NOW_TIMESTAMP]],
+    'a response with a refused rate' => [fn () => ['response' => pricingWith(function (array $p) {
+        $p['rates']['output_tokens'] = '-40.00';
+
+        return $p;
+    }), 'fetched_at' => NOW_TIMESTAMP]],
+]);
+
+it('counts a cached entry that does not parse as none, and falls back when the fetch fails', function (mixed $entry) {
+    Cache::forever('pixelforge.pricing.last_good', $entry);
+    fakePricing(Http::sequence()->pushStatus(503));
+
+    expect(catalog()->current()->source)->toBe(PriceSource::Fallback);
+    Http::assertSentCount(1);
+})->with('cached entries that do not parse');
+
+it('counts a cached entry that does not parse as none, and replaces it with a fetch', function (mixed $entry) {
+    Cache::forever('pixelforge.pricing.last_good', $entry);
+    fakePricing(Http::sequence()->push(pixelforgeFixture('pricing')));
+
+    $priceList = catalog()->current();
+
+    expect($priceList->source)->toBe(PriceSource::Fresh)
+        ->and(priceListValues($priceList))->toBe(fixtureValues());
+    Http::assertSentCount(1);
+
+    expect(catalog()->current()->source)->toBe(PriceSource::Fresh);
+    Http::assertSentCount(1);
+})->with('cached entries that do not parse');
+
 it('bundles a fallback with the values of the pricing fixture', function () {
     $fallback = PriceList::fromArray(
         json_decode((string) file_get_contents(resource_path('pixelforge/pricing-fallback.json')), true, flags: JSON_THROW_ON_ERROR),
