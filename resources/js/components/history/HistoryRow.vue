@@ -54,6 +54,7 @@ const exactEstimate = computed(() => estimateExact(props.row.estimate));
                     :status="row.status"
                     :waiting-for-slot="row.waiting_for_slot"
                     :stale="stale && !row.is_terminal"
+                    :failure="row.failure"
                 />
                 <FailureNote
                     v-if="row.failure"
