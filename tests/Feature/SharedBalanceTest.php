@@ -49,3 +49,22 @@ test('a partial reload that leaves out auth does not sum the balance', function 
 
     expect(collect($queries)->filter(fn (string $sql) => str_contains($sql, 'credit_entries'))->all())->toBe([]);
 });
+
+test('a status poll gets the balance with its props', function () {
+    $charge = Charge::factory()->create(['user_charge' => Money::ofNanos(46_125_000)]);
+    app(CreditLedger::class)->postCharge($charge);
+    $user = User::query()->findOrFail($charge->user_id);
+    $version = $this->actingAs($user)->get(route('history'))->viewData('page')['version'];
+
+    // The only list of useStatusPoll on the History page.
+    $response = $this->actingAs($user)->get(route('history'), [
+        'X-Inertia' => 'true',
+        'X-Inertia-Version' => (string) $version,
+        'X-Inertia-Partial-Component' => 'History',
+        'X-Inertia-Partial-Data' => 'generations,auth.balance',
+    ]);
+
+    $response->assertOk();
+    expect($response->json('props.auth'))->toBe(['balance' => '-$0.0461'])
+        ->and($response->json('props.generations'))->not->toBeNull();
+});

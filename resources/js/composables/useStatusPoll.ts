@@ -10,8 +10,9 @@ export type UseStatusPollReturn = {
 };
 
 /**
- * Reloads only the given props every 2 s while `inFlight` is true (ADR 0010). A failed poll
- * shows no error modal: the page says the status is not current and polls on.
+ * Reloads only the given props every 2 s while `inFlight` is true (ADR 0010), and the balance
+ * of the nav, so a charge shows there with the status that it follows. A failed poll shows no
+ * error modal: the page says the status is not current and polls on.
  */
 export function useStatusPoll(
     only: string[],
@@ -29,7 +30,7 @@ export function useStatusPoll(
     const { start, stop } = usePoll(
         2000,
         {
-            only,
+            only: [...only, 'auth.balance'],
             onHttpException: markStale,
             onNetworkError: markStale,
             onSuccess: () => {
