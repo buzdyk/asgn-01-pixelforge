@@ -2,11 +2,6 @@
 
 use App\Models\User;
 
-/*
- * The Admin item of the nav (ASGN-35): an admin sees it in the desktop nav and in the mobile menu,
- * and a non-admin sees it in neither.
- */
-
 const ADMIN_LINK = 'a[href$="/admin"]';
 
 const MENU_ADMIN_LINK = '[role=dialog] a[href$="/admin"]';

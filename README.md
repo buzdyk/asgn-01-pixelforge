@@ -112,9 +112,9 @@ A user who is logged in can still change their password in the security settings
 
 ## Deploy notes
 
-- Admin: the reviewers' admin login is a user of its own. Make it with `php artisan
-  app:create-user`, then grant admin with `php artisan app:admin <email>` (`--revoke` removes
-  it). No form sets admin.
+- The reviewers' admin login is a second user, apart from the demo user: make it with
+  `php artisan app:create-user <email>` (see above), then run `php artisan app:admin <email>`.
+  `--revoke` removes admin. No form sets it.
 
 ## Take a page screenshot
 

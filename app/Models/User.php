@@ -40,8 +40,8 @@ class User extends Authenticatable implements PasskeyUser
     use HasFactory, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
 
     /**
-     * The default of the column, so a new model has it before a refresh. Only a seeder or
-     * app:admin sets is_admin: it is not fillable.
+     * The default of the column, so a new model has it before a refresh. Not fillable: no form
+     * sets is_admin.
      *
      * @var array<string, mixed>
      */
