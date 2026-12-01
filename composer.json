@@ -55,26 +55,26 @@
             "Composer\\Config::disableProcessTimeout",
             "@php artisan dev"
         ],
-        "lint": [
-            "pint --parallel"
+        "test": [
+            "@php artisan config:clear --ansi",
+            "@php artisan test"
         ],
-        "lint:check": [
+        "lint": [
             "pint --parallel --test"
+        ],
+        "analyse": [
+            "phpstan analyse"
+        ],
+        "format": [
+            "pint --parallel"
         ],
         "ci:check": [
             "Composer\\Config::disableProcessTimeout",
-            "pnpm run check",
-            "pnpm run types:check",
+            "@lint",
+            "@analyse",
+            "pnpm run lint",
+            "pnpm run typecheck",
             "@test"
-        ],
-        "types:check": [
-            "phpstan analyse"
-        ],
-        "test": [
-            "@php artisan config:clear --ansi",
-            "@lint:check",
-            "@types:check",
-            "@php artisan test"
         ],
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",

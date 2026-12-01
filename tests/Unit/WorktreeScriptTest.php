@@ -443,12 +443,24 @@ class WorktreeScriptTest extends TestCase
     /** @return list<string> */
     private function databases(): array
     {
-        return file("{$this->pg}/dbs", FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+        return array_values(array_filter(explode("\n", $this->read("{$this->pg}/dbs"))));
     }
 
     private function env(string $name): string
     {
-        return file_get_contents("{$this->repo}/.worktrees/{$name}/.env");
+        return $this->read("{$this->repo}/.worktrees/{$name}/.env");
+    }
+
+    // Fails the test on a file that is missing, instead of comparing against false.
+    private function read(string $path): string
+    {
+        $contents = @file_get_contents($path);
+
+        if ($contents === false) {
+            $this->fail("Cannot read {$path}.");
+        }
+
+        return $contents;
     }
 
     private function expectedEnv(string $db): string
@@ -456,7 +468,7 @@ class WorktreeScriptTest extends TestCase
         return str_replace(
             ["DB_DATABASE=pixelforge\n", "DB_TEST_DATABASE=pixelforge_testing\n"],
             ["DB_DATABASE={$db}\n", "DB_TEST_DATABASE={$db}_test\n"],
-            file_get_contents("{$this->repo}/.env.example"),
+            $this->read("{$this->repo}/.env.example"),
         );
     }
 }

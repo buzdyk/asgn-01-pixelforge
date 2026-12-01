@@ -7,12 +7,26 @@ Start it with `make shell` (or "Reopen in Container"); `make rebuild` after a ch
 variables of the container environment and `DB_DATABASE` of `.env`; the tests use
 `DB_TEST_DATABASE` of `.env` (`tests/bootstrap.php`). There is no SQLite.
 
-## Tests and type check
+## Checks
 
-In a new worktree, run `composer run setup` first.
+In a new worktree, run `composer run setup` first (it builds the frontend; the tests need
+`public/build/manifest.json` and the type check needs the generated Wayfinder routes).
 
-- PHP tests: `php artisan test`.
-- Type check of the frontend: `pnpm run types:check`.
+Each check runs one tool, only checks, and exits non-zero on any finding. CI runs each as its
+own step.
+
+- `composer test`: Pest on the `pgsql` connection (`config:clear` first). A run on another
+  driver fails `tests/Feature/TestDatabaseTest.php`.
+- `composer lint`: `pint --test`.
+- `composer analyse`: Larastan (`phpstan.neon`, level 7, no baseline) over `app/`, `config/`,
+  `database/`, `routes/` and `tests/`.
+- `pnpm lint`: `vp check` (Vite+ lint and format check of the frontend).
+- `pnpm typecheck`: `vue-tsc --noEmit`.
+
+The fix scripts rewrite files:
+
+- `composer format`: `pint`.
+- `pnpm format`: `vp check --fix`.
 
 ## Screenshots for a PR
 
