@@ -28,10 +28,14 @@ class PollStuckGenerations extends Command
     {
         $config = config()->array('services.pixelforge.poll');
         // RetryPolicy::delay is max(min(Retry-After, max_retry_after_seconds), jitter), and the
-        // jitter reaches cap_seconds: the longest release is the larger of the two.
+        // jitter reaches cap_seconds. A slot wait is max(min(Retry-After, max_retry_after_seconds),
+        // jitter), and its jitter reaches SLOT_WAIT_JITTER_MAX_SECONDS. The longest release is the
+        // largest of the three.
+        $slotWaitJitterMax = SubmitGeneration::SLOT_WAIT_JITTER_MAX_SECONDS;
         $longestDelay = max(
             config()->integer('services.pixelforge.retry.max_retry_after_seconds'),
             config()->integer('services.pixelforge.retry.cap_seconds'),
+            $slotWaitJitterMax,
         );
 
         foreach (['stale_seconds', 'dead_pending_seconds', 'batch'] as $key) {
@@ -43,7 +47,7 @@ class PollStuckGenerations extends Command
         }
 
         if ($config['dead_pending_seconds'] <= $longestDelay) {
-            $this->components->error("services.pixelforge.poll.dead_pending_seconds must be more than the larger of retry.max_retry_after_seconds and retry.cap_seconds ({$longestDelay}).");
+            $this->components->error("services.pixelforge.poll.dead_pending_seconds must be more than the largest of retry.max_retry_after_seconds, retry.cap_seconds and the {$slotWaitJitterMax} s top of a slot-wait jitter ({$longestDelay}).");
 
             return self::FAILURE;
         }

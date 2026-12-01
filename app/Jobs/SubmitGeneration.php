@@ -54,6 +54,9 @@ final class SubmitGeneration implements ShouldQueue
     /** The error code of a row that waited too long for a free slot. */
     public const SLOT_WAIT_CODE = 'concurrency_limit_exceeded';
 
+    /** The top of the jitter of a slot wait, in seconds: the floor of its delay is random up to it. */
+    public const SLOT_WAIT_JITTER_MAX_SECONDS = 10;
+
     /**
      * Any exception fails the job at once: only the RetryPolicy decides on a retry, by release().
      */
@@ -194,7 +197,7 @@ final class SubmitGeneration implements ShouldQueue
         $generation->touch();
 
         $maxRetryAfter = config()->integer('services.pixelforge.retry.max_retry_after_seconds');
-        $delay = max(min($retryAfter ?? 5, $maxRetryAfter), random_int(5, 10));
+        $delay = max(min($retryAfter ?? 5, $maxRetryAfter), random_int(5, self::SLOT_WAIT_JITTER_MAX_SECONDS));
 
         if ($this->job instanceof SyncJob) {
             $this->release($delay);
