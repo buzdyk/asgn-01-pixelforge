@@ -56,13 +56,14 @@ test('pixelforge config from env example', function () {
     }
 
     expect($config)->toBe([
-        'driver' => 'http',
+        'driver' => 'fake',
         'base_url' => 'https://pixelforge.promptedit.dev/v1',
         'api_key' => '',
         'webhook_secret' => '',
         'connect_timeout' => 5,
         'timeout' => 15,
         'pricing_ttl' => 3600,
+        'fake' => ['random_failures' => false],
     ]);
 });
 
