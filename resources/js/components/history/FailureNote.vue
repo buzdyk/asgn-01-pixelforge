@@ -48,7 +48,7 @@ function tryAgain(): void {
                 <!-- The cost before the click (ui.md §1): an estimate at the cached prices. -->
                 <dl v-if="failure.retry_estimate" data-test="retry-estimate">
                     <HistoryAmount
-                        label="Estimate"
+                        label="Try again, estimate"
                         :amount="estimateText(failure.retry_estimate)"
                         :exact="estimateExact(failure.retry_estimate)"
                         class="justify-start!"

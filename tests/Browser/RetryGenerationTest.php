@@ -24,16 +24,18 @@ test('Try again on a row low in History lands on the top of History, on the new 
     $source = Generation::factory()->for($user)->failed()->create(['prompt' => 'The source, at the bottom', 'created_at' => now()->subHour()]);
     Generation::factory()->for($user)->rejected()->count(HistoryController::PER_PAGE - 1)->create(['created_at' => now()->subMinutes(30)]);
 
+    // The cost of "Try again" at the current prices; current() also caches them as fresh.
+    $cost = app(CostEstimator::class)->estimate(app(PricingCatalog::class)->current(), $source->prompt, $source->size, $source->quality, count($source->reference_images));
+
     $this->actingAs($user);
 
     $page = visit(route('history'));
 
-    // The cost of "Try again" shows next to the button before the click (ui.md §1).
-    $cost = app(CostEstimator::class)->estimate(app(PricingCatalog::class)->current(), $source->prompt, $source->size, $source->quality, count($source->reference_images));
-
+    // The cost of "Try again" shows next to the button before the click, with its own label (ui.md §1).
     $page->assertSee('The source, at the bottom')
-        ->assertSeeIn('[data-test=retry-estimate] dt', 'Estimate')
+        ->assertSeeIn('[data-test=retry-estimate] dt', 'Try again, estimate')
         ->assertSeeIn('[data-test=retry-estimate] dd', "{$cost->userMin->format()} – {$cost->userMax->format()}")
+        ->assertDontSee('Prices may be out of date.')
         ->script('window.scrollTo(0, document.body.scrollHeight)');
 
     $page->assertScript('window.scrollY > 0');
