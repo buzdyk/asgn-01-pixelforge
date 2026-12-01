@@ -27,9 +27,11 @@ use UnexpectedValueException;
 /**
  * Sends a pending generation to Pixelforge, with its id as the Idempotency-Key and
  * metadata.local_id, so a retry or a resend replays the same generation (ADR 0007). A retryable
- * error releases the job with the delay of the RetryPolicy (ADR 0012). The row becomes rejected
- * only when no create of it had an unknown outcome and the last answer proves Pixelforge created
- * nothing (ADR 0008): after an unknown outcome it stays pending, for a resend with the same key.
+ * error releases the job with the delay of the RetryPolicy (ADR 0012). Each release and each slot
+ * wait touches the row first, so the poll does not resend a row whose job waits (ADR 0015). The
+ * row becomes rejected only when no create of it had an unknown outcome and the last answer
+ * proves Pixelforge created nothing (ADR 0008): after an unknown outcome it stays pending, for a
+ * resend with the same key.
  *
  * A full slot limit of the account is a wait, not an error (ADR 0014): our own in-flight rows at
  * the limit (the local gate), or a 429 concurrency_limit_exceeded. The row stays pending, and a
@@ -115,6 +117,8 @@ final class SubmitGeneration implements ShouldQueue
             $delay = $policy->delay($e, $this->priorErrorAttempts + $this->attempts());
 
             if ($delay !== null) {
+                // Every release touches the row, so the poll never takes a waiting row for dead.
+                $generation->touch();
                 $this->release($delay);
             } else {
                 $this->giveUp($generation, $sync, $e);
