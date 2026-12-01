@@ -37,6 +37,6 @@ test('the welcome page is still served to signed in users', function () {
         ->assertInertia(fn (Assert $page) => $page->component('Welcome'));
 });
 
-test('passkey login redirects to generate', function () {
+test('the passkey redirect config is the generate path', function () {
     expect(config('passkeys.redirect'))->toBe(route('generate', absolute: false));
 });
