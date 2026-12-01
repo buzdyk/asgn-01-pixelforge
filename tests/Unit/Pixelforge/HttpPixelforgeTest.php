@@ -287,7 +287,8 @@ it('throws PixelforgeRequestFailed with the error envelope on a non-2xx answer',
             'errors' => $e->errors,
             'retryAfter' => $e->retryAfter,
         ])->toBe($expected)
-            ->and($e->getMessage())->toContain("POST /generations answered {$status} {$expected['errorCode']}");
+            ->and($e->getMessage())->toContain("POST /generations answered {$status} {$expected['errorCode']}")
+            ->and($e->errorMessage)->toBe(pixelforgeFixture($fixture)['error']['message']);
     }
 
     Http::assertSentCount(1);
@@ -325,6 +326,7 @@ it('throws PixelforgeRequestFailed on a non-2xx answer with no error envelope', 
         expect($e->status)->toBe(502)
             ->and($e->errorCode)->toBeNull()
             ->and($e->type)->toBeNull()
+            ->and($e->errorMessage)->toBeNull()
             ->and($e->errors)->toBe([]);
     });
 });

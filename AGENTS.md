@@ -21,8 +21,10 @@ each failed check, and exits non-zero when any check failed.
 
 Each check runs one tool, only checks, and exits non-zero on any finding.
 
-- `composer test`: Pest on the `pgsql` connection (`config:clear` first). A run on another
-  driver fails `tests/Feature/TestDatabaseTest.php`.
+- `composer test`: Pest on the `pgsql` connection (`scripts/test`: `config:clear` first). A run
+  on another driver fails `tests/Feature/TestDatabaseTest.php`. The arguments after `--` go to
+  `php artisan test`: `composer test -- tests/Feature/Webhooks/PixelforgeWebhookTest.php` runs
+  one file, `composer test -- --filter=<name>` one test.
 - `composer lint`: `pint --test`.
 - `composer analyse`: Larastan (`phpstan.neon`, level 7, no baseline) over `app/`, `config/`,
   `database/`, `routes/` and `tests/`.
