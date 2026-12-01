@@ -12,6 +12,7 @@ use App\Pixelforge\Fake\FakeGeneration;
 use App\Pixelforge\Fake\FakePixelforge;
 use App\Pixelforge\GenerationStatus;
 use App\Pixelforge\PixelforgeRequestFailed;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Lottery;
 use Tests\Feature\Pixelforge\Fake\FakeRows;
@@ -175,6 +176,40 @@ it('makes one row when two creates with the same key run at once', function () {
         expect($generation->id)->toBe($rivalId)
             ->and($generation->replayed)->toBeTrue()
             ->and(FakeGeneration::query()->where('idempotency_key', 'race-key')->count())->toBe(1);
+    } finally {
+        DB::connection('rival')->table('fake_pixelforge_generations')->where('idempotency_key', 'race-key')->delete();
+        DB::purge('rival');
+    }
+});
+
+it('replays a same-key create that a rival stored before the lock, not a 429', function () {
+    // Two slots are taken. The rival create commits its row with the same key on a connection of
+    // its own, after the first lookup of the key and before the lock, so the count under the lock
+    // sees three active rows.
+    config(['database.connections.rival' => config('database.connections.pgsql')]);
+    $probe = FakeGeneration::query()->findOrFail(FakeRows::pixelforge()->createGeneration(new CreateGenerationParams('A cat'), 'probe-key')->id);
+    $rival = $probe->replicate();
+    $rival->id = 'gen_'.str_repeat('0', 25).'2';
+    $rival->idempotency_key = 'race-key';
+    $rival->created_at = $probe->created_at;
+    $probe->delete();
+    FakeRows::store(['status' => GenerationStatus::Queued]);
+    FakeRows::store(['status' => GenerationStatus::Processing]);
+    $stored = false;
+
+    DB::listen(function (QueryExecuted $query) use ($rival, &$stored) {
+        if (! $stored && $query->connectionName !== 'rival' && str_contains($query->sql, 'idempotency_key')) {
+            $stored = true;
+            $rival->setConnection('rival')->save();
+        }
+    });
+
+    try {
+        $generation = FakeRows::pixelforge()->createGeneration(new CreateGenerationParams('A cat'), 'race-key');
+
+        expect($stored)->toBeTrue()
+            ->and($generation->id)->toBe($rival->id)
+            ->and($generation->replayed)->toBeTrue();
     } finally {
         DB::connection('rival')->table('fake_pixelforge_generations')->where('idempotency_key', 'race-key')->delete();
         DB::purge('rival');

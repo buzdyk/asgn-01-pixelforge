@@ -86,8 +86,16 @@ final class FakePixelforge implements Pixelforge
         }
 
         try {
-            $generation = DB::transaction(function () use ($params, $idempotencyKey, $paramsHash, $keywords): FakeGeneration {
+            return DB::transaction(function () use ($params, $idempotencyKey, $paramsHash, $keywords): Generation {
                 DB::select('select pg_advisory_xact_lock(?)', [self::CREATE_LOCK]);
+
+                // A create with the same key may have stored its row since the lookup above:
+                // answer as its replay, before its row counts toward the limit.
+                $stored = FakeGeneration::query()->where('idempotency_key', $idempotencyKey)->first();
+
+                if ($stored !== null) {
+                    return self::replay($stored, $paramsHash);
+                }
 
                 $active = FakeGeneration::query()
                     ->whereIn('status', [GenerationStatus::Queued, GenerationStatus::Processing])
@@ -97,7 +105,7 @@ final class FakePixelforge implements Pixelforge
                     throw FakeErrors::concurrencyLimitExceeded();
                 }
 
-                return self::store($params, $idempotencyKey, $paramsHash, $keywords);
+                return Generation::fromArray(self::store($params, $idempotencyKey, $paramsHash, $keywords)->toApi());
             });
         } catch (UniqueConstraintViolationException) {
             // A create with the same key stored its row first: answer as its replay.
@@ -106,8 +114,6 @@ final class FakePixelforge implements Pixelforge
                 $paramsHash,
             );
         }
-
-        return Generation::fromArray($generation->toApi());
     }
 
     public function getGeneration(string $id): Generation
