@@ -17,6 +17,15 @@ const props = defineProps<{
 
 const form = useForm({});
 
+// The balance does not cover the max of the estimate of the copy: the button is off before the
+// click (ui.md §1), as Generate is. With no estimate, the submit decides. The server sends the
+// flag again after a purchase (its redirect back reloads the page) and with each poll.
+const short = computed(
+    () =>
+        props.failure.retry_estimate !== null &&
+        props.failure.retry_affordable === false,
+);
+
 // The refusal of a "Try again" that the balance does not cover (ADR 0011): no copy was made.
 const creditsError = computed(
     () => (form.errors as Record<string, string | undefined>).credits,
@@ -33,7 +42,7 @@ watch(
 
 function tryAgain(): void {
     // A second click can land before Vue renders the button disabled.
-    if (form.processing) {
+    if (form.processing || short.value) {
         return;
     }
 
@@ -54,7 +63,7 @@ function tryAgain(): void {
                 type="button"
                 variant="outline"
                 size="sm"
-                :disabled="form.processing"
+                :disabled="form.processing || short"
                 :aria-busy="form.processing"
                 data-test="retry-button"
                 @click="tryAgain"
@@ -94,8 +103,8 @@ function tryAgain(): void {
             </p>
         </div>
         <CreditsNotice
-            v-if="creditsError"
-            :short="false"
+            v-if="short || creditsError"
+            :short="short"
             :error="creditsError"
         />
     </div>

@@ -36,7 +36,7 @@ class EstimateController extends Controller
 
         return response()->json([
             ...self::present($estimate),
-            'affordable' => $ledger->balance($user)->compare($estimate->userMax) >= 0,
+            'affordable' => $ledger->covers($ledger->balance($user), $estimate->userMax),
         ]);
     }
 

@@ -1,9 +1,22 @@
 import type { App } from 'vue';
-import { createApp, defineComponent, h, nextTick } from 'vue';
+import { createApp, defineComponent, h, nextTick, reactive } from 'vue';
 import { router } from '@inertiajs/vue3';
 import type { VisitOptions } from '@inertiajs/core';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import FailureNote from './FailureNote.vue';
+import type { HistoryRow } from './types';
+
+type Failure = NonNullable<HistoryRow['failure']>;
+
+/** The cost of Try again, as the server sends it. */
+const estimate: NonNullable<Failure['retry_estimate']> = {
+    min: '$0.05',
+    max: '$0.20',
+    min_exact: '$0.05',
+    max_exact: '$0.20',
+    source: 'fresh',
+};
 
 /** The stand-in of the shared props. */
 const stubs = vi.hoisted(() => ({
@@ -38,8 +51,23 @@ vi.mock('@inertiajs/vue3', async () => {
 let app: App | undefined;
 let posts: VisitOptions[] = [];
 
-async function render(): Promise<void> {
+let failure: Failure;
+
+async function render(
+    overrides: Partial<
+        Pick<Failure, 'retry_estimate' | 'retry_affordable'>
+    > = {},
+): Promise<void> {
     posts = [];
+    // Reactive, so a test can change the flag as a reload of the props does.
+    failure = reactive({
+        message: 'The provider failed.',
+        note: 'You were not charged.',
+        can_retry: true,
+        retry_estimate: null,
+        retry_affordable: null,
+        ...overrides,
+    }) as Failure;
     // No request leaves the test: the router keeps the options of each post.
     vi.spyOn(router, 'post').mockImplementation(((
         _url: string,
@@ -53,20 +81,24 @@ async function render(): Promise<void> {
     document.body.append(root);
     app = createApp(
         defineComponent({
+            // The cost of Try again has a tooltip; the app layout provides it.
             render: () =>
-                h(FailureNote, {
-                    generationId: 'gen-1',
-                    failure: {
-                        message: 'The provider failed.',
-                        note: 'You were not charged.',
-                        can_retry: true,
-                        retry_estimate: null,
-                    },
-                }),
+                h(TooltipProvider, null, () =>
+                    h(FailureNote, {
+                        generationId: 'gen-1',
+                        failure,
+                    }),
+                ),
         }),
     );
     app.mount(root);
     await nextTick();
+}
+
+function button(): HTMLButtonElement {
+    return document.querySelector<HTMLButtonElement>(
+        '[data-test=retry-button]',
+    )!;
 }
 
 function notEnough(): HTMLElement | null {
@@ -118,5 +150,58 @@ describe('FailureNote and the balance', () => {
 
         expect(resolve({ credits: 'Not enough credits.' })).toBe(true);
         expect(resolve({})).toBe(false);
+    });
+});
+
+describe('FailureNote before the click', () => {
+    it('is off and says why when the balance does not cover the max', async () => {
+        await render({ retry_estimate: estimate, retry_affordable: false });
+
+        expect(button().disabled).toBe(true);
+        expect(notEnough()?.getAttribute('role')).toBe('alert');
+        expect(notEnough()?.textContent).toContain('Not enough credits.');
+        expect(
+            document.querySelector('[data-test=buy-credits-inline-button]'),
+        ).not.toBeNull();
+
+        button().click();
+        expect(posts).toHaveLength(0);
+    });
+
+    it('is on with no notice when the balance covers the max', async () => {
+        await render({ retry_estimate: estimate, retry_affordable: true });
+
+        expect(button().disabled).toBe(false);
+        expect(document.querySelector('[data-test=credits-notice]')).toBeNull();
+
+        button().click();
+        expect(posts).toHaveLength(1);
+    });
+
+    it('is on with no estimate: the submit decides', async () => {
+        await render({ retry_estimate: null, retry_affordable: false });
+
+        expect(button().disabled).toBe(false);
+        expect(document.querySelector('[data-test=credits-notice]')).toBeNull();
+
+        button().click();
+        expect(posts).toHaveLength(1);
+    });
+
+    it('follows the flag when the props change', async () => {
+        await render({ retry_estimate: estimate, retry_affordable: false });
+        expect(button().disabled).toBe(true);
+
+        failure.retry_affordable = true;
+        await nextTick();
+
+        expect(button().disabled).toBe(false);
+        expect(notEnough()).toBeNull();
+
+        failure.retry_affordable = false;
+        await nextTick();
+
+        expect(button().disabled).toBe(true);
+        expect(notEnough()).not.toBeNull();
     });
 });

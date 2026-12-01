@@ -51,7 +51,7 @@ test('a failed or rejected row shows the message of its code and the note', func
     $failure = failureOf($status, $code, $stored);
     $canRetry = $status === GenerationStatus::Failed && $code === 'internal_error';
 
-    expect(array_keys($failure ?? []))->toBe(['message', 'note', 'can_retry', 'retry_estimate'])
+    expect(array_keys($failure ?? []))->toBe(['message', 'note', 'can_retry', 'retry_estimate', 'retry_affordable'])
         ->and($failure['message'] ?? null)->toBe($message)
         ->and($failure['note'] ?? null)->toBe('You were not charged.')
         ->and($failure['can_retry'] ?? null)->toBe($canRetry)
@@ -96,7 +96,8 @@ test('the detail resource has the failure of the row', function () {
     $generation->loadExists('retry');
 
     expect(Arr::except((new GenerationDetailResource($generation))->toArray(request())['failure'], 'retry_estimate'))
-        ->toBe(['message' => FailureMessage::PROVIDER_ERROR, 'note' => FailureMessage::NOTE, 'can_retry' => true]);
+        // The owner has bought no credits.
+        ->toBe(['message' => FailureMessage::PROVIDER_ERROR, 'note' => FailureMessage::NOTE, 'can_retry' => true, 'retry_affordable' => false]);
 });
 
 test('an internal_error row can no longer retry once it has its copy', function () {

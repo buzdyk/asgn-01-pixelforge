@@ -8,6 +8,7 @@ use App\Models\CreditEntry;
 use App\Models\Generation;
 use App\Models\User;
 use App\Money\Money;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use UnexpectedValueException;
 
@@ -19,9 +20,41 @@ final class CreditLedger
 {
     public function balance(User $user): Money
     {
+        return $this->balanceOf($user->id);
+    }
+
+    /**
+     * The balance that a page shows, read once per request and kept on it: the nav and each
+     * "Try again" of a History page share one query. Never for a write: the submit reads the
+     * balance with the row of the user locked.
+     */
+    public function shownBalance(Request $request, int $userId): Money
+    {
+        $key = self::class.'.balance.'.$userId;
+        $balance = $request->attributes->get($key);
+
+        if (! $balance instanceof Money) {
+            $balance = $this->balanceOf($userId);
+            $request->attributes->set($key, $balance);
+        }
+
+        return $balance;
+    }
+
+    /**
+     * Whether a balance pays for work with this estimate max (ADR 0011): the one rule of the
+     * submit, of the affordable flag of the live estimate and of the flag of "Try again".
+     */
+    public function covers(Money $balance, Money $estimateMax): bool
+    {
+        return $balance->compare($estimateMax) >= 0;
+    }
+
+    private function balanceOf(int $userId): Money
+    {
         $sum = DB::scalar(
             'select coalesce(sum(amount), 0)::bigint from credit_entries where user_id = ?',
-            [$user->getKey()],
+            [$userId],
         );
 
         // A driver may return a bigint as a string of digits.

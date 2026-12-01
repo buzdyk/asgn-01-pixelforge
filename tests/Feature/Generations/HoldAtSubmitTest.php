@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
+use Tests\TestCase;
 
 /*
  * The hold at submit and its release at the terminal status (ADR 0011, ASGN-41): one test for
@@ -305,4 +306,94 @@ test('the Generate page has the available balance, with the holds subtracted', f
     $this->actingAs($user)->get(route('generate'))
         ->assertOk()
         ->assertInertia(fn ($page) => $page->component('Generate')->where('auth.balance', '$0.75'));
+});
+
+/** A failed internal_error row of the user whose copy holds holdMax(). */
+function holdRetrySource(User $user): Generation
+{
+    return Generation::factory()->for($user)->failed()->create([
+        'prompt' => 'A lighthouse on a cliff at dawn, oil painting',
+        'size' => GenerationSize::Landscape,
+        'quality' => GenerationQuality::High,
+        'reference_images' => ['https://example.com/style.png'],
+    ]);
+}
+
+/**
+ * The failure field of the source on History or on its detail page.
+ *
+ * @return array<string, mixed>
+ */
+function holdRetryFailure(TestCase $test, User $user, Generation $source, bool $detail): array
+{
+    $props = $test->actingAs($user)
+        ->get($detail ? route('generations.show', $source) : route('history'))
+        ->assertOk()
+        ->viewData('page')['props'];
+
+    $rows = $detail ? [$props['generation']] : $props['generations']['data'];
+    $row = array_values(array_filter($rows, fn (array $row): bool => $row['id'] === $source->id))[0];
+
+    return $row['failure'];
+}
+
+test('History and the detail page say before the click whether the balance, holds subtracted, covers the max of Try again', function (bool $detail, int $held, int $short, bool $affordable) {
+    $user = holdUser(holdMax()->nanos() + $held - $short);
+
+    if ($held !== 0) {
+        Generation::factory()->for($user)->held()->create(['estimate_max' => Money::ofNanos($held)]);
+    }
+
+    $source = holdRetrySource($user);
+    $failure = holdRetryFailure($this, $user, $source, $detail);
+
+    expect($failure['retry_estimate']['max_exact'] ?? null)->toBe(holdMax()->formatFull())
+        ->and($failure['retry_affordable'] ?? null)->toBe($affordable);
+})->with([
+    'History' => false,
+    'detail page' => true,
+])->with([
+    'the balance is the max' => [0, 0, true],
+    'one nanodollar short' => [0, 1, false],
+    'the max after a hold' => [250_000_000, 0, true],
+    'a hold leaves one nanodollar short' => [250_000_000, 1, false],
+]);
+
+test('a row that cannot retry has no retry_affordable', function () {
+    $user = holdUser(0);
+    $source = Generation::factory()->for($user)->failed()->create(['error_code' => 'generation_failed']);
+
+    expect(holdRetryFailure($this, $user, $source, false))->toHaveKey('retry_estimate', null)->toHaveKey('retry_affordable', null);
+});
+
+test('a pack bought on the page turns Try again on: the purchase goes back to the page, which sends the flag again', function (bool $detail) {
+    $user = holdUser(0);
+    $source = holdRetrySource($user);
+    $page = $detail ? route('generations.show', $source) : route('history');
+
+    expect(holdRetryFailure($this, $user, $source, $detail)['retry_affordable'])->toBeFalse();
+
+    $this->actingAs($user)->from($page)
+        ->post(route('credits.purchase'), ['pack' => 'usd_5', 'idempotency_key' => (string) Str::uuid()])
+        ->assertRedirect($page);
+
+    expect(holdRetryFailure($this, $user, $source, $detail)['retry_affordable'])->toBeTrue();
+})->with([
+    'History' => false,
+    'detail page' => true,
+]);
+
+test('History reads the balance once for the nav and all the rows that can retry, not once per row', function () {
+    $user = holdUser(holdMax()->nanos());
+    collect(range(1, 3))->each(fn () => holdRetrySource($user));
+    $reads = 0;
+    DB::listen(function ($query) use (&$reads): void {
+        $reads += str_contains($query->sql, 'sum(amount)') ? 1 : 0;
+    });
+
+    $props = $this->actingAs($user)->get(route('history'))->assertOk()->viewData('page')['props'];
+
+    expect($reads)->toBe(1)
+        ->and($props['auth']['balance'])->toBe(holdMax()->format())
+        ->and(array_map(fn (array $row) => $row['failure']['retry_affordable'], $props['generations']['data']))->toBe([true, true, true]);
 });

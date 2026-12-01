@@ -165,7 +165,7 @@ test('the cost of Try again stays in place while the request runs', function () 
     $page->assertNoJavaScriptErrors();
 });
 
-test('Try again with too few credits shows Not enough credits on the generation page and makes no copy', function () {
+test('Try again with too few credits is off and says why before the click, and a pack bought from the note turns it on', function () {
     $user = User::factory()->create();
     $source = Generation::factory()->for($user)->failed()->create(['prompt' => 'The source, with no credits']);
 
@@ -173,12 +173,22 @@ test('Try again with too few credits shows Not enough credits on the generation 
 
     $page = visit(route('generations.show', $source));
 
-    $page->click('[data-test=retry-button]')
-        ->assertSeeIn('[data-test=not-enough-credits][role=alert]', 'Not enough credits.')
+    // The refusal of the submit after a click is a feature test (Feature/Generations/RetryGenerationTest).
+    $page->assertSeeIn('[data-test=not-enough-credits][role=alert]', 'Not enough credits.')
         ->assertSeeIn('[data-test=available-balance]', '$0.00')
-        ->assertSeeIn('[data-test=buy-credits-inline-button]', 'Buy credits')
-        ->assertPathIs('/generations/'.$source->id)
-        ->assertNoJavaScriptErrors();
+        ->assertDisabled('@retry-button');
 
     expect(Generation::query()->whereNotNull('retry_of_id')->count())->toBe(0);
+
+    $page->click('@buy-credits-inline-button')
+        ->click('@buy-pack-usd_5')
+        ->assertSeeIn('[data-slot=balance]', '$5.00')
+        ->assertMissing('[data-test=not-enough-credits]')
+        ->assertEnabled('@retry-button');
+
+    $page->click('@retry-button')
+        ->assertPathIs('/history')
+        ->assertNoJavaScriptErrors();
+
+    expect(Generation::query()->where('retry_of_id', $source->id)->count())->toBe(1);
 });

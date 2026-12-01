@@ -38,7 +38,7 @@ class SubmitNewGeneration
             $user = User::query()->whereKey($generation->user_id)->lockForUpdate()->firstOrFail();
             $balance = $this->ledger->balance($user);
 
-            if ($balance->compare($generation->estimate_max) < 0) {
+            if (! $this->ledger->covers($balance, $generation->estimate_max)) {
                 throw NotEnoughCredits::for($balance, $generation->estimate_max);
             }
 
