@@ -49,6 +49,13 @@ return [
             // A small share of creates answer 503 overloaded, as the real API does at random.
             'random_failures' => (bool) env('PIXELFORGE_FAKE_RANDOM_FAILURES', false),
         ],
+        // The retry of a failed call (ADR 0012). Seconds, except max_attempts.
+        'retry' => [
+            'max_attempts' => (int) env('PIXELFORGE_RETRY_MAX_ATTEMPTS', 5),
+            'base_seconds' => (int) env('PIXELFORGE_RETRY_BASE_SECONDS', 5),
+            'cap_seconds' => (int) env('PIXELFORGE_RETRY_CAP_SECONDS', 120),
+            'max_retry_after_seconds' => (int) env('PIXELFORGE_RETRY_MAX_RETRY_AFTER_SECONDS', 600),
+        ],
     ],
 
 ];

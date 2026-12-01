@@ -6,6 +6,7 @@ use App\Pixelforge\Fake\FakePixelforge;
 use App\Pixelforge\HttpPixelforge;
 use App\Pixelforge\Pixelforge;
 use App\Pixelforge\PixelforgeNotConfigured;
+use App\Pixelforge\RetryPolicy;
 use App\Pricing\CostCalculator;
 use App\Pricing\PricingCatalog;
 use Illuminate\Contracts\Cache\Repository as Cache;
@@ -15,8 +16,8 @@ use Illuminate\Support\ServiceProvider;
 class PixelforgeServiceProvider extends ServiceProvider
 {
     /**
-     * Bind the Pixelforge driver that services.pixelforge.driver names, and the price list of
-     * the estimate.
+     * Bind the Pixelforge driver that services.pixelforge.driver names, the price list of the
+     * estimate, and the retry policy of a failed call.
      */
     public function register(): void
     {
@@ -37,6 +38,17 @@ class PixelforgeServiceProvider extends ServiceProvider
             ttl: $this->app->make(Repository::class)->integer('services.pixelforge.pricing_ttl'),
             fallbackPath: resource_path('pixelforge/pricing-fallback.json'),
         ));
+
+        $this->app->singleton(RetryPolicy::class, function (): RetryPolicy {
+            $config = $this->app->make(Repository::class);
+
+            return new RetryPolicy(
+                maxAttempts: $config->integer('services.pixelforge.retry.max_attempts'),
+                baseSeconds: $config->integer('services.pixelforge.retry.base_seconds'),
+                capSeconds: $config->integer('services.pixelforge.retry.cap_seconds'),
+                maxRetryAfterSeconds: $config->integer('services.pixelforge.retry.max_retry_after_seconds'),
+            );
+        });
     }
 
     private function http(Repository $config): HttpPixelforge
