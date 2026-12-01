@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\EstimateController;
 use App\Http\Controllers\GenerationController;
 use App\Http\Controllers\HistoryController;
 use Illuminate\Http\Request;
@@ -18,6 +19,7 @@ Route::middleware(['auth'])->group(function () {
     Route::inertia('generate', 'Generate')->name('generate');
     Route::get('history', [HistoryController::class, 'index'])->name('history');
     Route::post('generations', [GenerationController::class, 'store'])->name('generations.store');
+    Route::post('generations/estimate', EstimateController::class)->middleware('throttle:estimates')->name('generations.estimate');
     Route::get('generations/{generation}', [GenerationController::class, 'show'])->name('generations.show');
 });
 
