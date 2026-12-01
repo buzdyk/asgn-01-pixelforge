@@ -9,7 +9,7 @@ final readonly class CreateGenerationParams
 {
     /**
      * @param  list<string>  $referenceImages
-     * @param  array<string, string>  $metadata
+     * @param  array<array-key, string>  $metadata  A numeric key such as "42" is an int in PHP.
      */
     public function __construct(
         public string $prompt,
@@ -22,7 +22,7 @@ final readonly class CreateGenerationParams
     /**
      * The body of POST /generations: only the documented keys, since Pixelforge rejects any other.
      *
-     * @return array{prompt: string, size: string, quality: string, reference_images?: list<string>, metadata?: array<string, string>}
+     * @return array{prompt: string, size: string, quality: string, reference_images?: list<string>, metadata?: object}
      */
     public function toBody(): array
     {
@@ -36,9 +36,9 @@ final readonly class CreateGenerationParams
             $body['reference_images'] = $this->referenceImages;
         }
 
-        // An empty metadata array would encode as a JSON list, not an object.
+        // As an object, so that numeric keys such as "0" encode as a JSON object, not a list.
         if ($this->metadata !== []) {
-            $body['metadata'] = $this->metadata;
+            $body['metadata'] = (object) $this->metadata;
         }
 
         return $body;

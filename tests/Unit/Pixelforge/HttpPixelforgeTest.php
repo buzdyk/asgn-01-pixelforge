@@ -74,7 +74,7 @@ it('creates a generation with only the documented keys and the idempotency key',
     Http::assertSent(fn (Request $request) => sentWithKey($request, 'POST', PIXELFORGE_BASE.'/generations')
         && $request->header('Idempotency-Key') === ['6f1c2a9e-3b7d-4e0a-9c55-2d8f1b4e7a10']
         && $request->isJson()
-        && $request->data() === [
+        && json_decode($request->body(), true) === [
             'prompt' => 'A lighthouse on a cliff at dawn, oil painting',
             'size' => '1536x1024',
             'quality' => 'high',
@@ -109,6 +109,17 @@ it('sends the defaults and leaves out empty reference images and metadata', func
         'size' => '1024x1024',
         'quality' => 'medium',
     ]);
+});
+
+it('sends and reads metadata with numeric keys as a JSON object', function () {
+    $fixture = pixelforgeFixture('generation-queued');
+    $fixture['metadata'] = (object) ['42' => 'x'];
+    Http::fake([PIXELFORGE_BASE.'/generations' => Http::response($fixture, 202)]);
+
+    $generation = pixelforge()->createGeneration(new CreateGenerationParams('A lighthouse', metadata: ['0' => 'x']), 'key-1');
+
+    Http::assertSent(fn (Request $request) => str_contains($request->body(), '"metadata":{"0":"x"}'));
+    expect($generation->metadata)->toBe(['42' => 'x']);
 });
 
 it('marks a replayed create and returns the generation as it is now', function () {

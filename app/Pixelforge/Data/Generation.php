@@ -11,7 +11,7 @@ final readonly class Generation
 {
     /**
      * @param  list<string>  $referenceImages
-     * @param  array<string, string>  $metadata
+     * @param  array<array-key, string>  $metadata  A numeric key such as "42" is an int in PHP.
      */
     public function __construct(
         public string $id,

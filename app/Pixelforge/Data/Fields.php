@@ -107,21 +107,26 @@ final class Fields
     }
 
     /**
+     * A JSON object of strings. PHP stores a numeric key such as "42" as an int, so the keys are
+     * ints or strings.
+     *
      * @param  array<array-key, mixed>  $data
-     * @return array<string, string>
+     * @return array<array-key, string>
      */
     public static function stringMap(array $data, string $key): array
     {
         $value = self::array($data, $key);
+        $map = [];
 
         foreach ($value as $name => $item) {
-            if (! is_string($name) || ! is_string($item)) {
+            if (! is_string($item)) {
                 throw self::unexpected($key, 'an object of strings', $value);
             }
+
+            $map[$name] = $item;
         }
 
-        /** @var array<string, string> $value */
-        return $value;
+        return $map;
     }
 
     /**
