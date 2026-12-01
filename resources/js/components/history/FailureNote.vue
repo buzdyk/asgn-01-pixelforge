@@ -37,7 +37,11 @@ function tryAgain(): void {
         return;
     }
 
-    form.submit(RetryGenerationController(props.generationId));
+    // A refusal keeps the scroll, so its alert stays in view on a long History page; the
+    // redirect to the new generation of a success starts at the top.
+    form.submit(RetryGenerationController(props.generationId), {
+        preserveScroll: 'errors',
+    });
 }
 </script>
 

@@ -99,4 +99,24 @@ describe('FailureNote and the balance', () => {
 
         expect(notEnough()).toBeNull();
     });
+
+    it('keeps the scroll on a refusal of Try again, not on the redirect of a success', async () => {
+        await render();
+
+        document
+            .querySelector<HTMLButtonElement>('[data-test=retry-button]')!
+            .click();
+        expect(posts).toHaveLength(1);
+
+        const preserve = posts[0]!.preserveScroll;
+        const resolve = (errors: Record<string, string>): boolean =>
+            typeof preserve === 'function'
+                ? preserve({ props: { errors } } as never)
+                : preserve === 'errors'
+                  ? Object.keys(errors).length > 0
+                  : Boolean(preserve);
+
+        expect(resolve({ credits: 'Not enough credits.' })).toBe(true);
+        expect(resolve({})).toBe(false);
+    });
 });
