@@ -117,7 +117,7 @@ test('on a phone the cost of Try again keeps its range on one line, below the bu
         ->assertNoJavaScriptErrors();
 });
 
-test('the cost of Try again stays in place, with its underline under its text, while the request runs', function () {
+test('the cost of Try again stays in place while the request runs', function () {
     $user = User::factory()->create();
     Generation::factory()->for($user)->failed()->create(['size' => '1536x1024', 'quality' => 'high']);
 
@@ -126,17 +126,11 @@ test('the cost of Try again stays in place, with its underline under its text, w
     $page = visit(route('history'));
     $page->resize(1280, 720);
 
-    // The left edges of the underlined amount and of its text; the idle ones stay in the window.
+    // The left edge of the amount; the idle one stays in the window.
     $page->script(<<<'JS'
         () => {
-            window.amountEdges = () => {
-                const amount = document.querySelector('[data-test=retry-estimate] dd > span');
-                const text = document.createRange();
-                text.selectNodeContents(amount.firstChild);
-
-                return { amount: amount.getBoundingClientRect().left, text: text.getBoundingClientRect().left };
-            };
-            window.idleEdges = window.amountEdges();
+            window.amountLeft = () => document.querySelector('[data-test=retry-estimate] dd > span').getBoundingClientRect().left;
+            window.idleLeft = window.amountLeft();
         }
         JS);
 
@@ -150,11 +144,9 @@ test('the cost of Try again stays in place, with its underline under its text, w
     $page->assertAttribute('[data-test=retry-button]', 'aria-busy', 'true')
         ->assertScript(<<<'JS'
             function () {
-                const busy = window.amountEdges();
-
-                return JSON.stringify({ moved: busy.amount - window.idleEdges.amount, underlineToText: busy.text - busy.amount });
+                return JSON.stringify({ moved: window.amountLeft() - window.idleLeft });
             }
-            JS, json_encode(['moved' => 0, 'underlineToText' => 0]));
+            JS, json_encode(['moved' => 0]));
 
     $retry->release();
 

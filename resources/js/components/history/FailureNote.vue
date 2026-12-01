@@ -44,8 +44,7 @@ function tryAgain(): void {
                     @click="tryAgain"
                 >
                     <!-- The spinner takes the place of the icon, so the button keeps its width
-                         and the cost next to it does not move. A move left its dotted underline
-                         behind on screen. -->
+                         and the cost next to it does not move. -->
                     <Spinner v-if="form.processing" />
                     <RotateCcw v-else aria-hidden="true" />
                     Try again
