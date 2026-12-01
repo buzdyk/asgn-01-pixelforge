@@ -49,6 +49,7 @@ const estimateExact = computed(
                 <!-- A terminal status never changes, so only an in-flight one goes stale. -->
                 <StatusBadge
                     :status="row.status"
+                    :waiting-for-slot="row.waiting_for_slot"
                     :stale="stale && !row.is_terminal"
                 />
             </div>
