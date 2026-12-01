@@ -3,6 +3,7 @@
 namespace App\Pricing;
 
 use InvalidArgumentException;
+use Throwable;
 
 /**
  * A rate that the calculator cannot charge exactly: missing, not a decimal string, negative,
@@ -15,10 +16,10 @@ final class InvalidRateException extends InvalidArgumentException
         return new self(sprintf('The rate "%s" is missing.', $type->value));
     }
 
-    public static function invalid(TokenType $type, mixed $value, string $reason): self
+    public static function invalid(TokenType $type, mixed $value, string $reason, ?Throwable $previous = null): self
     {
         $shown = is_string($value) ? sprintf('"%s"', $value) : get_debug_type($value);
 
-        return new self(sprintf('The rate "%s" of %s is refused: %s.', $type->value, $shown, $reason));
+        return new self(sprintf('The rate "%s" of %s is refused: %s.', $type->value, $shown, $reason), previous: $previous);
     }
 }

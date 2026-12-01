@@ -97,6 +97,15 @@ it('refuses a rate it cannot charge exactly', function (array $rates) {
     'missing key' => [array_diff_key(docsRates(), ['input_image_tokens' => true])],
 ]);
 
+it('says why Money refused a rate', function (mixed $rate, string $message) {
+    expect(fn () => Rates::fromArray(docsRates(['input_text_tokens' => $rate])))
+        ->toThrow(fn (InvalidRateException $e) => expect($e->getMessage())->toBe($message));
+})->with([
+    'malformed' => ['abc', 'The rate "input_text_tokens" of "abc" is refused: it is not a decimal string.'],
+    'int' => [5, 'The rate "input_text_tokens" of int is refused: it is not a decimal string.'],
+    'past the range of Money' => ['99999999999.00', 'The rate "input_text_tokens" of "99999999999.00" is refused: it is past the range of Money.'],
+]);
+
 it('refuses a usage that is not a count of tokens', function (array $usage) {
     expect(fn () => Usage::fromArray($usage))->toThrow(InvalidArgumentException::class);
 })->with([
