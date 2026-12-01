@@ -30,6 +30,14 @@ class GenerationFactory extends Factory
     ];
 
     /**
+     * The estimated provider cost of the default generation, in nanodollars. The estimate columns
+     * hold the user charge of this range: the provider cost * 5 / 4.
+     */
+    public const ESTIMATED_PROVIDER_COST_MIN = 40_000_000;
+
+    public const ESTIMATED_PROVIDER_COST_MAX = 320_000_000;
+
+    /**
      * Define the model's default state.
      *
      * @return array<string, mixed>
@@ -44,8 +52,8 @@ class GenerationFactory extends Factory
             'size' => fake()->randomElement(GenerationSize::cases()),
             'quality' => fake()->randomElement(GenerationQuality::cases()),
             'reference_images' => [],
-            'estimate_min' => Money::ofNanos(50_000_000),
-            'estimate_max' => Money::ofNanos(400_000_000),
+            'estimate_min' => self::userCharge(self::ESTIMATED_PROVIDER_COST_MIN),
+            'estimate_max' => self::userCharge(self::ESTIMATED_PROVIDER_COST_MAX),
             'rates' => null,
             'usage' => null,
             'provider_cost' => null,
@@ -128,5 +136,11 @@ class GenerationFactory extends Factory
             'error_message' => 'The selected size is invalid.',
             'rejected_at' => now()->subMinutes(9),
         ]);
+    }
+
+    /** The user charge of a provider cost: the cost plus 25% (ADR 0002). */
+    private static function userCharge(int $providerCostNanos): Money
+    {
+        return Money::ofNanos(intdiv($providerCostNanos * 5, 4));
     }
 }

@@ -6,6 +6,7 @@ use App\Enums\GenerationStatus;
 use App\Models\Generation;
 use App\Models\User;
 use App\Money\Money;
+use Database\Factories\GenerationFactory;
 use Illuminate\Database\Eloquent\MassAssignmentException;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -50,6 +51,14 @@ test('the money columns read as Money, and a null one as null', function () {
 
     expect($succeeded->provider_cost)->toBeInstanceOf(Money::class)
         ->and($succeeded->user_charge)->toBeInstanceOf(Money::class);
+});
+
+test('the factory estimate is the user charge of a provider cost range: the cost * 5 / 4', function () {
+    $generation = Generation::factory()->create()->fresh();
+
+    expect($generation->estimate_min->nanos())->toBe(intdiv(GenerationFactory::ESTIMATED_PROVIDER_COST_MIN * 5, 4))
+        ->and($generation->estimate_max->nanos())->toBe(intdiv(GenerationFactory::ESTIMATED_PROVIDER_COST_MAX * 5, 4))
+        ->and(GenerationFactory::ESTIMATED_PROVIDER_COST_MIN)->toBeLessThan(GenerationFactory::ESTIMATED_PROVIDER_COST_MAX);
 });
 
 test('the rates read back as the strings that Pixelforge sent', function () {

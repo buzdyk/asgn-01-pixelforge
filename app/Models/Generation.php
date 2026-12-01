@@ -28,8 +28,8 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property GenerationSize $size
  * @property GenerationQuality $quality
  * @property list<string> $reference_images
- * @property Money $estimate_min
- * @property Money $estimate_max
+ * @property Money $estimate_min The low end of the estimated user charge (provider cost * 5 / 4), not a charge.
+ * @property Money $estimate_max The high end of the estimated user charge (provider cost * 5 / 4), not a charge.
  * @property array<string, string>|null $rates USD per 1M tokens, as received.
  * @property array<string, int>|null $usage
  * @property Money|null $provider_cost
