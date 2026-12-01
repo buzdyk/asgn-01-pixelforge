@@ -22,7 +22,7 @@ The fake sends a webhook for each status change. It signs the webhook with `PIXE
 
 The fake never runs in production. The binding refuses the `fake` driver when the environment is `production`.
 
-The tests of the client use `Http::fake()` with `Http::preventStrayRequests()` at the level of the client (`docs/agents/stack.md`). The fake driver is for a run of the app and for the e2e test. It does not replace the tests of the client.
+The tests of the client use `Http::fake()` with `Http::preventStrayRequests()` at the level of the client, as the stack rules of the team require. The fake driver is for a run of the app and for the e2e test. It does not replace the tests of the client.
 
 Rejected options:
 
