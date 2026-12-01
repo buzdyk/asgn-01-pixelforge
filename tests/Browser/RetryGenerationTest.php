@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Pricing\CostEstimator;
 use App\Pricing\PriceSource;
 use App\Pricing\PricingCatalog;
+use Tests\Browser\HeldRequests;
 
 /*
  * "Try again" from a row low in History: the server redirects to History, where the new pending
@@ -114,4 +115,48 @@ test('on a phone the cost of Try again keeps its range on one line, below the bu
             }
             JS, json_encode(['amount' => 1, 'label' => 1, 'belowButton' => true]))
         ->assertNoJavaScriptErrors();
+});
+
+test('the cost of Try again stays in place, with its underline under its text, while the request runs', function () {
+    $user = User::factory()->create();
+    Generation::factory()->for($user)->failed()->create(['size' => '1536x1024', 'quality' => 'high']);
+
+    $this->actingAs($user);
+
+    $page = visit(route('history'));
+    $page->resize(1280, 720);
+
+    // The left edges of the underlined amount and of its text; the idle ones stay in the window.
+    $page->script(<<<'JS'
+        () => {
+            window.amountEdges = () => {
+                const amount = document.querySelector('[data-test=retry-estimate] dd > span');
+                const text = document.createRange();
+                text.selectNodeContents(amount.firstChild);
+
+                return { amount: amount.getBoundingClientRect().left, text: text.getBoundingClientRect().left };
+            };
+            window.idleEdges = window.amountEdges();
+        }
+        JS);
+
+    // The page sends no other Inertia request: the only row is terminal, so nothing polls.
+    $retry = HeldRequests::withHeader($page, 'X-Inertia', 'true');
+
+    $page->click('[data-test=retry-button]');
+    $retry->assertHeld(1);
+
+    // A move of the amount when the spinner shows left its dotted underline behind on screen.
+    $page->assertAttribute('[data-test=retry-button]', 'aria-busy', 'true')
+        ->assertScript(<<<'JS'
+            function () {
+                const busy = window.amountEdges();
+
+                return JSON.stringify({ moved: busy.amount - window.idleEdges.amount, underlineToText: busy.text - busy.amount });
+            }
+            JS, json_encode(['moved' => 0, 'underlineToText' => 0]));
+
+    $retry->release();
+
+    $page->assertNoJavaScriptErrors();
 });

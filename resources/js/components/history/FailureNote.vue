@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
+import { RotateCcw } from '@lucide/vue';
 import { retry } from '@/actions/App/Http/Controllers/GenerationController';
 import { estimateExact, estimateText } from '@/components/history/estimate';
 import HistoryAmount from '@/components/history/HistoryAmount.vue';
@@ -42,7 +43,11 @@ function tryAgain(): void {
                     data-test="retry-button"
                     @click="tryAgain"
                 >
+                    <!-- The spinner takes the place of the icon, so the button keeps its width
+                         and the cost next to it does not move. A move left its dotted underline
+                         behind on screen. -->
                     <Spinner v-if="form.processing" />
+                    <RotateCcw v-else aria-hidden="true" />
                     Try again
                 </Button>
                 <!-- The cost before the click (ui.md §1): an estimate at the cached prices.
