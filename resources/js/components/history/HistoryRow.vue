@@ -1,9 +1,12 @@
 <script setup lang="ts">
+import { Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
+import { estimateExact, estimateText } from '@/components/history/estimate';
 import HistoryAmount from '@/components/history/HistoryAmount.vue';
 import HistoryImage from '@/components/history/HistoryImage.vue';
 import StatusBadge from '@/components/history/StatusBadge.vue';
 import type { HistoryRow } from '@/components/history/types';
+import { show } from '@/routes/generations';
 
 const props = defineProps<{
     row: HistoryRow;
@@ -19,14 +22,8 @@ const createdAt = computed(() =>
     dateTime.format(new Date(props.row.created_at)),
 );
 
-const estimate = computed(() =>
-    props.row.estimate.min === props.row.estimate.max
-        ? props.row.estimate.min
-        : `${props.row.estimate.min} – ${props.row.estimate.max}`,
-);
-const estimateExact = computed(
-    () => `${props.row.estimate.min_exact} – ${props.row.estimate.max_exact}`,
-);
+const estimate = computed(() => estimateText(props.row.estimate));
+const exactEstimate = computed(() => estimateExact(props.row.estimate));
 </script>
 
 <template>
@@ -41,7 +38,12 @@ const estimateExact = computed(
             class="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:justify-between"
         >
             <div class="flex min-w-0 flex-col gap-1.5">
-                <p class="text-sm font-medium break-words">{{ row.prompt }}</p>
+                <Link
+                    :href="show(row.id)"
+                    class="rounded-sm text-sm font-medium break-words underline-offset-4 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                >
+                    {{ row.prompt }}
+                </Link>
                 <p class="text-xs text-muted-foreground">
                     {{ row.size }} · {{ row.quality }} quality ·
                     <time :datetime="row.created_at">{{ createdAt }}</time>
@@ -57,7 +59,7 @@ const estimateExact = computed(
                 <HistoryAmount
                     label="Estimate"
                     :amount="estimate"
-                    :exact="estimateExact"
+                    :exact="exactEstimate"
                 />
                 <HistoryAmount
                     v-if="row.charge?.kind === 'charged'"
