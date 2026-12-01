@@ -322,6 +322,28 @@ it('logs a non-2xx answer with the event id, type and status, and does not retry
         ->once();
 });
 
+it('sends with no webhook secret set: the route rejects the delivery and the warning has no secret', function () {
+    config(['services.pixelforge.webhook_secret' => null]);
+    $log = Log::spy();
+    $deliveries = WebhookDeliveries::record();
+    $generation = createFake();
+
+    runAtDelay(pushedJob($generation->id, GenerationStatus::Processing));
+
+    expect($generation->refresh()->status)->toBe(GenerationStatus::Processing)
+        ->and($deliveries->all)->toHaveCount(1)
+        ->and($deliveries->all[0]['status'])->toBe(500);
+
+    $log->shouldHaveReceived('warning')
+        ->with('Fake Pixelforge webhook not delivered.', [
+            'event_id' => $deliveries->all[0]['event_id'],
+            'type' => 'generation.processing',
+            'status' => 500,
+        ])
+        ->once();
+    pushedJob($generation->id, GenerationStatus::Succeeded);
+});
+
 it('signs each delivery as the docs say, with a fresh timestamp', function () {
     $deliveries = WebhookDeliveries::record();
     $generation = FakeRows::store(['status' => GenerationStatus::Processing, 'keywords' => ['duplicate']]);
