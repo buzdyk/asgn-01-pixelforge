@@ -4,7 +4,8 @@
 
 Start it with `make shell` (or "Reopen in Container"); `make rebuild` after a change to
 `.devcontainer/`. See the README. The app uses the `postgres` service through the `DB_*`
-variables of the container environment; the tests always use in-memory SQLite.
+variables of the container environment; the tests use its `pixelforge_testing` database
+(`phpunit.xml`). There is no SQLite.
 
 ## Tests and type check
 

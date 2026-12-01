@@ -6,7 +6,7 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 # PHP 8.4 CLI with the extensions of the Laravel Vue starter kit, pdo_pgsql for the postgres
-# service of docker-compose.yml (SQLite stays for the tests), plus Composer.
+# service of docker-compose.yml, plus Composer.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends software-properties-common unzip \
  && add-apt-repository -y ppa:ondrej/php \
