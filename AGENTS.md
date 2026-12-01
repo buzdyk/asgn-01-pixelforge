@@ -10,7 +10,8 @@ variables of the container environment and `DB_DATABASE` of `.env`; the tests us
 ## Checks
 
 In a new worktree, run `composer run setup` first (it builds the frontend; the tests need
-`public/build/manifest.json` and the type check needs the generated Wayfinder routes).
+`public/build/manifest.json` and the type check needs the generated Wayfinder routes; it also
+installs the Chromium of Playwright for the browser tests).
 
 Before each push, run `composer ci:check` and fix each failure, also in files the PR did not
 touch. A PR with red CI is not merged.
@@ -24,7 +25,9 @@ Each check runs one tool, only checks, and exits non-zero on any finding.
 - `composer test`: Pest on the `pgsql` connection (`scripts/test`: `config:clear` first). A run
   on another driver fails `tests/Feature/TestDatabaseTest.php`. The arguments after `--` go to
   `php artisan test`: `composer test -- tests/Feature/Webhooks/PixelforgeWebhookTest.php` runs
-  one file, `composer test -- --filter=<name>` one test.
+  one file, `composer test -- --filter=<name>` one test. The `Browser` suite (`tests/Browser/`)
+  drives Chromium with the Pest browser plugin; the test runs the queue and moves the clock
+  itself (ADR 0015).
 - `composer lint`: `pint --test`.
 - `composer analyse`: Larastan (`phpstan.neon`, level 7, no baseline) over `app/`, `config/`,
   `database/`, `routes/` and `tests/`.
