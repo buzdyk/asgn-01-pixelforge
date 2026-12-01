@@ -19,10 +19,8 @@ export type UseEstimateReturn = {
 };
 
 /**
- * The live estimate of the Generate form (ASGN-27). The server computes it: the browser has no
- * copy of the price math and shows only the strings that the server formatted (ADR 0002, 0004).
- * One request after each pause of 300 ms in the edits; a newer request cancels the one in flight,
- * and an old answer never replaces a newer one.
+ * A server-computed estimate of the form's input (ADR 0002, 0004). One request after each 300 ms
+ * pause in the edits; an edit drops the answer of any older request.
  */
 export function useEstimate(input: () => EstimateInput): UseEstimateReturn {
     const state = ref<EstimateState>({ kind: 'estimating' });
@@ -83,7 +81,7 @@ export function useEstimate(input: () => EstimateInput): UseEstimateReturn {
                 return false;
             },
         }).catch(() => {
-            // A cancel, an HTTP error or a network error: the callbacks above set the state.
+            // The callbacks set the state; a cancelled request leaves it to the newer one.
         });
     }
 

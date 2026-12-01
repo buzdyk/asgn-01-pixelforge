@@ -34,7 +34,7 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * The live estimate of the Generate form asks once per edit, after a 300 ms debounce.
+     * 120 estimates a minute per user: one per 300 ms pause in the edits, with room to spare.
      */
     protected function configureRateLimits(): void
     {

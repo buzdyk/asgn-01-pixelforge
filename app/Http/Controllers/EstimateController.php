@@ -13,9 +13,8 @@ use App\Pricing\TokenType;
 use Illuminate\Http\JsonResponse;
 
 /**
- * The live estimate of the Generate form (ASGN-27). It runs the same estimator on the same price
- * list as the submit, so the range of the form is what the submit stores. The response has
- * user amounts only, as formatted strings (ADR 0002, 0004, 0005): no provider cost, no rate.
+ * A live estimate: the estimator and price list of the submit (ASGN-27). User amounts only, as
+ * formatted strings (ADR 0004, 0005): no provider cost, no rate.
  */
 class EstimateController extends Controller
 {
