@@ -97,6 +97,24 @@ test('the rows are newest first, then by id, 20 per page', function () {
         ->and($second['links']['prev'])->toContain('page=1');
 });
 
+test('a page past the end redirects to the last page', function () {
+    $user = User::factory()->create();
+    Generation::factory()->count(3)->for($user)->create();
+
+    $this->actingAs($user)
+        ->get(route('history', ['page' => 5]))
+        ->assertRedirect(route('history', ['page' => 1]));
+});
+
+test('a user with no generations past page 1 gets the empty list, not a redirect', function () {
+    $this->actingAs(User::factory()->create())
+        ->get(route('history', ['page' => 2]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('generations.data', 0)
+            ->where('generations.meta.total', 0));
+});
+
 test('a row has the fields of the contract', function () {
     $generation = Generation::factory()->succeeded()->create();
 
