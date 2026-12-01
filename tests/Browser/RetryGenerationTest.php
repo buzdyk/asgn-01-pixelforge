@@ -147,7 +147,7 @@ test('the cost of Try again stays in place while the request runs', function () 
     $page->click('[data-test=retry-button]');
     $retry->assertHeld(1);
 
-    // A move of the amount when the spinner shows left its dotted underline behind on screen.
+    // The amount does not move when the spinner shows.
     $page->assertAttribute('[data-test=retry-button]', 'aria-busy', 'true')
         ->assertScript(<<<'JS'
             function () {
