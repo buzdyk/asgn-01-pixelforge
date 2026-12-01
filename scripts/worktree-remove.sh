@@ -1,0 +1,31 @@
+#!/bin/sh
+# Drop the databases of .worktrees/$NAME, then remove the worktree. Keeps its branch.
+#   NAME   required
+# When Postgres is unreachable, removes the worktree, warns and exits 0. A worktree with
+# uncommitted changes stops the script before it drops anything.
+set -eu
+
+: "${NAME:?NAME is required}"
+
+. "$(dirname "$0")/worktree-lib.sh"
+
+root=$(git rev-parse --show-toplevel)
+dir=$root/.worktrees/$NAME
+
+if [ -d "$dir" ] && [ -n "$(git -C "$dir" status --porcelain)" ]; then
+  echo "worktree-remove: $dir has uncommitted changes; commit or discard them first" >&2
+  exit 1
+fi
+
+db=$(worktree_db "$NAME")
+for name in "$db" "${db}_test"; do
+  if ! worktree_pg drop "$name"; then
+    echo "worktree-remove: warning: databases $db and ${db}_test were not dropped; make worktree drops them later" >&2
+    break
+  fi
+done
+
+if [ -d "$dir" ]; then
+  git -C "$root" worktree remove "$dir"
+fi
+git -C "$root" worktree prune

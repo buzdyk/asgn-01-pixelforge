@@ -1,0 +1,21 @@
+# Shared by scripts/worktree.sh and scripts/worktree-remove.sh. Source it after `set -eu`.
+LC_ALL=C
+export LC_ALL
+
+here=$(cd "$(dirname "$0")" && pwd)
+
+# The dev database of the worktree named $1: pixelforge_<n>, where <n> is the name lowercased with
+# each byte outside [a-z0-9_] replaced by _. Its test database adds _test. A Postgres name has at
+# most 63 bytes, so a <n> over 47 bytes is cut to 38 and gets _ and 8 hex digits of a hash of $1.
+worktree_db() {
+  n=$(printf '%s' "$1" | tr 'A-Z' 'a-z' | sed 's/[^a-z0-9_]/_/g')
+  if [ "${#n}" -gt 47 ]; then
+    n=$(printf '%s' "$n" | cut -c1-38)_$(printf '%08x' "$(printf '%s' "$1" | cksum | cut -d' ' -f1)")
+  fi
+  echo "pixelforge_$n"
+}
+
+# Runs the PDO step (scripts/worktree-db.php) with its arguments.
+worktree_pg() {
+  php "$here/worktree-db.php" "$@"
+}

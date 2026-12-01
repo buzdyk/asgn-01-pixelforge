@@ -1,0 +1,258 @@
+<?php
+
+namespace Tests\Unit;
+
+use Illuminate\Filesystem\Filesystem;
+use PHPUnit\Framework\TestCase;
+use Symfony\Component\Process\Process;
+
+// Runs scripts/worktree.sh and scripts/worktree-remove.sh in a scratch git repo. A fake `php` on
+// PATH stands in for the PDO step (scripts/worktree-db.php): it keeps the databases in a file.
+class WorktreeScriptTest extends TestCase
+{
+    private const FAKE_PHP = <<<'SH'
+        #!/bin/sh
+        # $1 is scripts/worktree-db.php, $2 the command, $3 the database.
+        echo "$2${3:+ $3}" >>"$FAKE_PG/calls"
+        if [ -e "$FAKE_PG/down" ]; then echo "worktree-db: cannot connect to Postgres" >&2; exit 3; fi
+        case "$2" in
+          list)
+            [ ! -e "$FAKE_PG/term-on-list" ] || kill -TERM "$(cat "$FAKE_PG/pid")"
+            cat "$FAKE_PG/dbs" ;;
+          create)
+            if grep -qx "$3" "$FAKE_PG/dbs"; then echo exists; else echo "$3" >>"$FAKE_PG/dbs"; echo created; fi ;;
+          drop)
+            grep -vx "$3" "$FAKE_PG/dbs" >"$FAKE_PG/dbs.tmp" || true
+            mv "$FAKE_PG/dbs.tmp" "$FAKE_PG/dbs" ;;
+        esac
+        SH;
+
+    private string $tmp;
+
+    private string $repo;
+
+    private string $pg;
+
+    protected function setUp(): void
+    {
+        $this->tmp = sys_get_temp_dir().'/worktree-test-'.bin2hex(random_bytes(6));
+        $this->repo = "{$this->tmp}/repo";
+        $this->pg = "{$this->tmp}/pg";
+        $root = dirname(__DIR__, 2);
+
+        mkdir("{$this->repo}/scripts", 0777, true);
+        mkdir($this->pg);
+        mkdir("{$this->tmp}/bin");
+        foreach (['worktree.sh', 'worktree-remove.sh', 'worktree-lib.sh'] as $script) {
+            copy("{$root}/scripts/{$script}", "{$this->repo}/scripts/{$script}");
+        }
+        copy("{$root}/.env.example", "{$this->repo}/.env.example");
+        file_put_contents("{$this->repo}/.gitignore", ".worktrees/\n.env\n");
+        file_put_contents("{$this->tmp}/bin/php", self::FAKE_PHP);
+        chmod("{$this->tmp}/bin/php", 0755);
+        $this->setDatabases(['pixelforge', 'pixelforge_testing']);
+
+        $this->git('init', '--quiet', '-b', 'main');
+        $this->git('add', '.');
+        $this->git('commit', '--quiet', '-m', 'init');
+    }
+
+    protected function tearDown(): void
+    {
+        (new Filesystem)->deleteDirectory($this->tmp);
+    }
+
+    public function test_it_creates_the_databases_and_writes_them_to_env(): void
+    {
+        $process = $this->worktree('Feat-X.1');
+
+        $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        $this->assertStringContainsString("WORKTREE={$this->repo}/.worktrees/Feat-X.1", $process->getOutput());
+        $this->assertSame(['pixelforge', 'pixelforge_testing', 'pixelforge_feat_x_1', 'pixelforge_feat_x_1_test'], $this->databases());
+        $this->assertSame($this->expectedEnv('pixelforge_feat_x_1'), $this->env('Feat-X.1'));
+    }
+
+    public function test_it_creates_the_worktree_and_env_and_warns_when_postgres_is_unreachable(): void
+    {
+        touch("{$this->pg}/down");
+
+        $process = $this->worktree('a');
+
+        $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        $this->assertStringContainsString('warning: databases pixelforge_a and pixelforge_a_test were not created', $process->getErrorOutput());
+        $this->assertDirectoryExists("{$this->repo}/.worktrees/a");
+        $this->assertSame($this->expectedEnv('pixelforge_a'), $this->env('a'));
+        $this->assertSame(['pixelforge', 'pixelforge_testing'], $this->databases());
+    }
+
+    public function test_a_second_run_changes_nothing(): void
+    {
+        $this->worktree('a');
+        file_put_contents("{$this->repo}/.worktrees/a/.env", "DB_DATABASE=mine\n");
+        $calls = file_get_contents("{$this->pg}/calls");
+        $this->setDatabases(['pixelforge', 'pixelforge_testing', 'pixelforge_a', 'pixelforge_a_test', 'pixelforge_gone']);
+
+        $process = $this->worktree('a');
+
+        $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        $this->assertSame($calls, file_get_contents("{$this->pg}/calls"));
+        $this->assertSame("DB_DATABASE=mine\n", $this->env('a'));
+        $this->assertSame(['pixelforge', 'pixelforge_testing', 'pixelforge_a', 'pixelforge_a_test', 'pixelforge_gone'], $this->databases());
+    }
+
+    public function test_it_drops_the_databases_of_worktrees_that_are_gone(): void
+    {
+        mkdir("{$this->repo}/.worktrees/Keep.Me", 0777, true);
+        $this->setDatabases([
+            'pixelforge', 'pixelforge_testing', 'pixelforge_gone', 'pixelforge_gone_test',
+            'pixelforge_keep_me', 'pixelforge_keep_me_test',
+        ]);
+
+        $process = $this->worktree('new');
+
+        $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        $this->assertSame([
+            'pixelforge', 'pixelforge_testing', 'pixelforge_keep_me', 'pixelforge_keep_me_test',
+            'pixelforge_new', 'pixelforge_new_test',
+        ], $this->databases());
+        $this->assertStringContainsString('dropped pixelforge_gone,', $process->getErrorOutput());
+    }
+
+    public function test_sigterm_after_the_databases_drops_those_it_created(): void
+    {
+        $this->setDatabases(['pixelforge', 'pixelforge_testing', 'pixelforge_t_test']);
+        touch("{$this->pg}/term-on-list");
+
+        $process = $this->worktree('t');
+
+        $this->assertSame(143, $process->getExitCode(), $process->getErrorOutput());
+        $this->assertSame(['pixelforge', 'pixelforge_testing', 'pixelforge_t_test'], $this->databases());
+        $this->assertDirectoryDoesNotExist("{$this->repo}/.worktrees/t");
+        $this->assertSame('', $this->git('branch', '--list', 'wt-t')->getOutput());
+    }
+
+    public function test_a_name_over_the_postgres_limit_is_cut_and_hashed(): void
+    {
+        $long = str_repeat('a', 60);
+
+        $this->assertSame(0, $this->worktree($long)->getExitCode());
+        $this->assertSame(0, $this->worktree($long.'b')->getExitCode());
+
+        [, , $first, $firstTest, $second, $secondTest] = $this->databases();
+        $this->assertMatchesRegularExpression('/^pixelforge_a{38}_[0-9a-f]{8}$/', $first);
+        $this->assertMatchesRegularExpression('/^pixelforge_a{38}_[0-9a-f]{8}$/', $second);
+        $this->assertNotSame($first, $second);
+        $this->assertSame("{$first}_test", $firstTest);
+        $this->assertSame("{$second}_test", $secondTest);
+        $this->assertSame(63, strlen($firstTest));
+        $this->assertSame($this->expectedEnv($first), $this->env($long));
+    }
+
+    public function test_it_refuses_a_name_whose_databases_clash(): void
+    {
+        $this->assertSame(0, $this->worktree('x')->getExitCode());
+
+        $testing = $this->worktree('Testing');
+        $clash = $this->worktree('x_test');
+
+        $this->assertSame(1, $testing->getExitCode());
+        $this->assertStringContainsString('would use pixelforge_testing', $testing->getErrorOutput());
+        $this->assertSame(1, $clash->getExitCode());
+        $this->assertStringContainsString('clash with those of .worktrees/x', $clash->getErrorOutput());
+        $this->assertDirectoryDoesNotExist("{$this->repo}/.worktrees/Testing");
+        $this->assertDirectoryDoesNotExist("{$this->repo}/.worktrees/x_test");
+    }
+
+    public function test_remove_drops_the_databases_then_the_worktree(): void
+    {
+        $this->worktree('a');
+        $this->worktree('b');
+
+        $process = $this->runScript('scripts/worktree-remove.sh', ['NAME' => 'a']);
+
+        $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        $this->assertSame(['pixelforge', 'pixelforge_testing', 'pixelforge_b', 'pixelforge_b_test'], $this->databases());
+        $this->assertDirectoryDoesNotExist("{$this->repo}/.worktrees/a");
+        $this->assertStringNotContainsString('.worktrees/a', $this->git('worktree', 'list')->getOutput());
+    }
+
+    public function test_remove_removes_the_worktree_and_warns_when_postgres_is_unreachable(): void
+    {
+        $this->worktree('a');
+        touch("{$this->pg}/down");
+
+        $process = $this->runScript('scripts/worktree-remove.sh', ['NAME' => 'a']);
+
+        $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        $this->assertStringContainsString('warning: databases pixelforge_a and pixelforge_a_test were not dropped', $process->getErrorOutput());
+        $this->assertDirectoryDoesNotExist("{$this->repo}/.worktrees/a");
+    }
+
+    public function test_remove_keeps_a_worktree_with_uncommitted_changes_and_its_databases(): void
+    {
+        $this->worktree('a');
+        file_put_contents("{$this->repo}/.worktrees/a/new.txt", 'work');
+
+        $process = $this->runScript('scripts/worktree-remove.sh', ['NAME' => 'a']);
+
+        $this->assertSame(1, $process->getExitCode());
+        $this->assertStringContainsString('uncommitted changes', $process->getErrorOutput());
+        $this->assertFileExists("{$this->repo}/.worktrees/a/new.txt");
+        $this->assertSame(['pixelforge', 'pixelforge_testing', 'pixelforge_a', 'pixelforge_a_test'], $this->databases());
+    }
+
+    private function worktree(string $name): Process
+    {
+        return $this->runScript('scripts/worktree.sh', [
+            'NAME' => $name, 'BRANCH' => "wt-{$name}", 'BASE' => 'main', 'WORKTREE_SKIP_FETCH' => '1',
+        ]);
+    }
+
+    /** @param array<string, string> $env */
+    private function runScript(string $script, array $env): Process
+    {
+        // The fake php sends SIGTERM to the pid in $FAKE_PG/pid; exec keeps that pid for the script.
+        $process = new Process(['sh', '-c', 'echo $$ >"$FAKE_PG/pid"; exec sh "$0"', $script], $this->repo, [
+            ...$env,
+            'FAKE_PG' => $this->pg,
+            'PATH' => "{$this->tmp}/bin:".getenv('PATH'),
+        ]);
+        $process->run();
+
+        return $process;
+    }
+
+    private function git(string ...$args): Process
+    {
+        $process = new Process(['git', '-c', 'user.name=test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', ...$args], $this->repo);
+        $process->mustRun();
+
+        return $process;
+    }
+
+    /** @param list<string> $names */
+    private function setDatabases(array $names): void
+    {
+        file_put_contents("{$this->pg}/dbs", implode('', array_map(fn ($name) => "{$name}\n", $names)));
+    }
+
+    /** @return list<string> */
+    private function databases(): array
+    {
+        return file("{$this->pg}/dbs", FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+    }
+
+    private function env(string $name): string
+    {
+        return file_get_contents("{$this->repo}/.worktrees/{$name}/.env");
+    }
+
+    private function expectedEnv(string $db): string
+    {
+        return str_replace(
+            ["DB_DATABASE=pixelforge\n", "DB_TEST_DATABASE=pixelforge_testing\n"],
+            ["DB_DATABASE={$db}\n", "DB_TEST_DATABASE={$db}_test\n"],
+            file_get_contents("{$this->repo}/.env.example"),
+        );
+    }
+}
