@@ -15,10 +15,10 @@ class HistoryController extends Controller
 
     /**
      * The generations of the user, newest first. The page polls this prop (ADR 0010), so it
-     * stays one paginated query (the exists of each "Try again" copy is a subquery of it). When a
-     * row can retry, the price list of its cost is read once for the page (GenerationEstimator),
-     * not once per row. A page past the end redirects to the last page, so a stale page number
-     * does not show a list that looks empty.
+     * stays one paginated query (the exists of each "Try again" copy is a subquery of it). The
+     * cost of "Try again" reads the cached price list once for the page and makes no Pixelforge
+     * call. A page past the end redirects to the last page, so a stale page number does not show
+     * a list that looks empty.
      */
     public function index(Request $request): Response|RedirectResponse
     {

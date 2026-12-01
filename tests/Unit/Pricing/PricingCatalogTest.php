@@ -543,3 +543,30 @@ it('bundles a fallback with the values of the pricing fixture', function () {
     expect(priceListValues($fallback))->toBe(priceListValues($fixture))
         ->and(priceListValues($fallback))->toBe(fixtureValues());
 });
+
+it('gives the cached copy for display, Fresh then Stale by its age, with no request and no lock', function () {
+    fakePricing(Http::sequence()->push(pixelforgeFixture('pricing'))->push(pixelforgeFixture('pricing')));
+    catalog()->current();
+
+    expect(catalog()->cached()->source)->toBe(PriceSource::Fresh);
+
+    $this->travel(2)->hours();
+    $stale = catalog()->cached();
+
+    expect($stale->source)->toBe(PriceSource::Stale)
+        ->and($stale->fetchedAt?->toIso8601String())->toBe('2026-12-01T09:00:00+00:00')
+        ->and(priceListValues($stale))->toBe(fixtureValues());
+    Http::assertSentCount(1);
+
+    // The fetch lock is free: cached() did not take it, and did not leave it taken.
+    $lock = Cache::lock('pixelforge.pricing.fetch', 30);
+    expect($lock->get())->toBeTrue();
+    $lock->release();
+});
+
+it('gives the bundled copy for display when nothing is cached, with no request', function () {
+    fakePricing(Http::sequence()->push(pixelforgeFixture('pricing')));
+
+    expect(catalog()->cached()->source)->toBe(PriceSource::Fallback);
+    Http::assertNothingSent();
+});

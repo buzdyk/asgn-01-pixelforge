@@ -90,9 +90,9 @@ class HistoryRowResource extends JsonResource
      * The message of the error code, never the provider text (ADR 0017), and the note that failed
      * work cost nothing (ADR 0005). Null unless the row failed or was rejected. can_retry is true
      * for an internal_error failure with no "Try again" copy yet: the query loads retry_exists.
-     * retry_estimate is the cost of "Try again" before the click (ui.md §1): the estimate that the
-     * retry would store for the copy, at the current price list, not the stored estimate of the
-     * row. Null when the row cannot retry.
+     * retry_estimate is the cost of "Try again" before the click (ui.md §1): the estimate of the
+     * copy at the cached price list, not the stored estimate of the row. It makes no Pixelforge
+     * call, so the poll stays cheap (ADR 0010). Null when the row cannot retry.
      *
      * @return array{message: string, note: string, can_retry: bool, retry_estimate: array{min: string, max: string, min_exact: string, max_exact: string}|null}|null
      */
@@ -105,7 +105,7 @@ class HistoryRowResource extends JsonResource
         }
 
         $canRetry = $generation->failedWithRetryableError() && ! $generation->retry_exists;
-        $retryEstimate = $canRetry ? app(GenerationEstimator::class)->estimate($request, $generation->retryCopy()) : null;
+        $retryEstimate = $canRetry ? app(GenerationEstimator::class)->shown($request, $generation->retryCopy()) : null;
 
         return [
             'message' => $message,

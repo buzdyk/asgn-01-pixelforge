@@ -11,7 +11,6 @@ use App\Models\Generation;
 use App\Pricing\GenerationEstimator;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -21,8 +20,8 @@ class GenerationController extends Controller
 {
     /**
      * One generation of the user. The page polls this prop while the generation is in flight
-     * (ADR 0010), so it stays one query by key, plus the exists query of its "Try again" copy,
-     * and the price list of the cost of "Try again" when the row can retry.
+     * (ADR 0010), so it stays one query by key, plus the exists query of its "Try again" copy.
+     * The cost of "Try again" reads the cached price list and makes no Pixelforge call.
      */
     public function show(Generation $generation): Response
     {
@@ -52,7 +51,7 @@ class GenerationController extends Controller
         ]);
         $generation->user_id = $request->user()->id;
 
-        $this->submit($request, $generation, $estimator);
+        $this->submit($generation, $estimator);
 
         return to_route('history');
     }
@@ -62,14 +61,14 @@ class GenerationController extends Controller
      * params, by the same path as store. The unique index on retry_of_id allows one copy per
      * source, so a second retry, also a concurrent one, makes no row and dispatches no job.
      */
-    public function retry(Request $request, Generation $generation, GenerationEstimator $estimator): RedirectResponse
+    public function retry(Generation $generation, GenerationEstimator $estimator): RedirectResponse
     {
         Gate::authorize('view', $generation);
 
         abort_unless($generation->failedWithRetryableError(), 409);
 
         try {
-            $this->submit($request, $generation->retryCopy(), $estimator);
+            $this->submit($generation->retryCopy(), $estimator);
         } catch (UniqueConstraintViolationException) {
             // The source already has its copy: the rollback also drops the job.
         }
@@ -81,9 +80,9 @@ class GenerationController extends Controller
      * Give the new pending row a fresh estimate, save it and dispatch its submit after commit. The
      * "Try again" cost of a row is the same estimate of its copy (HistoryRowResource).
      */
-    private function submit(Request $request, Generation $generation, GenerationEstimator $estimator): void
+    private function submit(Generation $generation, GenerationEstimator $estimator): void
     {
-        $estimate = $estimator->estimate($request, $generation);
+        $estimate = $estimator->estimate($generation);
 
         $generation->estimate_min = $estimate->userMin;
         $generation->estimate_max = $estimate->userMax;

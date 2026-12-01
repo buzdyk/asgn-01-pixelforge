@@ -214,6 +214,7 @@ function retrySourceEstimateNow(): Estimate
 test('History reads the price list once for all the rows that can retry, not once per row', function () {
     $user = User::factory()->create();
     $sources = collect(range(1, 3))->map(fn () => retrySource($user));
+    $cost = retryCostNow();
     $reads = 0;
     Event::listen(RetrievingKey::class, function (RetrievingKey $event) use (&$reads): void {
         $reads += $event->key === 'pixelforge.pricing.last_good' ? 1 : 0;
@@ -223,9 +224,29 @@ test('History reads the price list once for all the rows that can retry, not onc
 
     expect($reads)->toBe(1)
         ->and(array_column($rows, 'id'))->toEqualCanonicalizing($sources->pluck('id')->all())
-        ->and(array_map(fn (array $row) => $row['failure']['retry_estimate'], $rows))->each->toBe(retryCostNow());
+        ->and(array_map(fn (array $row) => $row['failure']['retry_estimate'], $rows))->each->toBe($cost);
+    // Only the fetch of retryCostNow: History makes none.
     Http::assertSentCount(1);
 });
+
+test('History and the detail page make no Pixelforge call for the cost of Try again once the price list is past its TTL', function (bool $detail) {
+    $user = User::factory()->create();
+    $source = retrySource($user);
+    $cost = retryCostNow();
+    $this->travel(config()->integer('services.pixelforge.pricing_ttl') + 1)->seconds();
+
+    $failure = $detail
+        ? $this->actingAs($user)->get(route('generations.show', $source))->assertOk()->viewData('page')['props']['generation']['failure']
+        : $this->actingAs($user)->get(route('history'))->assertOk()->viewData('page')['props']['generations']['data'][0]['failure'];
+
+    expect($failure['can_retry'] ?? null)->toBeTrue()
+        ->and($failure['retry_estimate'] ?? null)->toBe($cost);
+    // Only the fetch of retryCostNow, before the TTL: the page does not fetch the aged price list.
+    Http::assertSentCount(1);
+})->with([
+    'History' => false,
+    'detail page' => true,
+]);
 
 test('the History row and the detail page show the cost of Try again at the current prices, and the retry stores it', function () {
     $user = User::factory()->create();
@@ -241,10 +262,10 @@ test('the History row and the detail page show the cost of Try again at the curr
     );
     $source = retrySource($user);
     $source->forceFill(['estimate_min' => $old->userMin, 'estimate_max' => $old->userMax])->save();
+    $cost = retryCostNow();
 
     $row = $this->actingAs($user)->get(route('history'))->assertOk()->viewData('page')['props']['generations']['data'][0];
     $detail = $this->actingAs($user)->get(route('generations.show', $source))->assertOk()->viewData('page')['props']['generation'];
-    $cost = retryCostNow();
 
     expect($row['failure']['retry_estimate'])->toBe($cost)
         ->and($detail['failure']['retry_estimate'])->toBe($cost)
