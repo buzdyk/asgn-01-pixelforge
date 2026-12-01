@@ -9,3 +9,12 @@ test('git ignores a stray sqlite file of the test database at the root', functio
 
     expect($process->getExitCode())->toBe(0, $process->getErrorOutput());
 });
+
+// The proof skill writes .walkthrough/<branch>/output.md at the root. vp check (pnpm lint) follows
+// .gitignore, so composer ci:check fails while the file is there and not ignored.
+test('git ignores the proof output in .walkthrough/ at the root', function () {
+    $process = new Process(['git', 'check-ignore', '--quiet', '.walkthrough/some-branch/output.md'], dirname(__DIR__, 2));
+    $process->run();
+
+    expect($process->getExitCode())->toBe(0, $process->getErrorOutput());
+});
