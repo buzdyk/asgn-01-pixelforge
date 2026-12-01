@@ -872,6 +872,24 @@ test('a create is sent with create_sent_at set, and any answer clears it', funct
     'a timeout' => [fn () => Http::failedConnection('cURL error 28: Operation timed out'), true],
 ]);
 
+test('a 2xx is applied while create_sent_at is still stored, and the marker is cleared after', function () {
+    $generation = Generation::factory()->create();
+    Http::fake([SUBMIT_URL => Http::response(createdBody($generation), 202)]);
+    $seen = [];
+    Generation::updated(function (Generation $row) use ($generation, &$seen) {
+        if ($row->id === $generation->id && $row->wasChanged('status') && $row->status === GenerationStatus::Queued) {
+            $seen[] = Generation::query()->find($row->id)?->create_sent_at?->toDateTimeString();
+        }
+    });
+
+    runSubmit($generation)->assertNotFailed();
+
+    // A worker that dies between the apply and the clear leaves the marker set.
+    expect($seen)->toBe(['2026-12-01 10:00:00'])
+        ->and($generation->fresh()?->status)->toBe(GenerationStatus::Queued)
+        ->and($generation->fresh()?->create_sent_at)->toBeNull();
+});
+
 test('a job that starts on a row with create_sent_at set marks the outcome unknown, then sends again with the same key', function (?string $unknownSince, string $expected) {
     $generation = Generation::factory()->create([
         'create_sent_at' => now()->subMinutes(11),
