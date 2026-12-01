@@ -68,6 +68,10 @@ php artisan tinker --execute "Artisan::queue('tinker', ['--execute' => 'logger(\
 Open <http://localhost:8000> in a browser on the host. From there you can register, log in and
 log out. You can also start the servers one by one: `php artisan serve` and `pnpm dev`.
 
+To make a login without the register page, for example the demo user of production after the first
+deploy, run `php artisan app:create-user demo@example.com --name="Demo"`: it creates the user with a
+random 24-character password and prints the password once.
+
 The devcontainer publishes port 8000 (the PHP server) and port 5173 (Vite, with HMR) to the host.
 It sets `SERVER_HOST` and `VITE_HOST` to `0.0.0.0`, so both servers listen on all interfaces
 inside the container only.
