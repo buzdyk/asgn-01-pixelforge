@@ -97,3 +97,69 @@ jobs:
       # fails, and its summary names each failed check.
       - name: Checks
         run: composer ci:check
+
+  # scripts/prod-check builds and boots the app as Laravel Cloud will, in a throwaway worktree with
+  # the production environment only, on an empty database of its own: pixelforge_prodcheck.
+  prod-check:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_DB: pixelforge
+          POSTGRES_USER: pixelforge
+          POSTGRES_PASSWORD: pixelforge
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U pixelforge -d pixelforge"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_DATABASE: pixelforge
+      DB_USERNAME: pixelforge
+      DB_PASSWORD: pixelforge
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_pgsql
+          tools: composer:v2
+          coverage: none
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: '12.23.0'
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          # The default Node of Laravel Cloud (https://laravel.com/cloud/docs/runtimes.md).
+          node-version: '26'
+
+      - name: Get Composer cache directory
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Composer packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: ${{ runner.os }}-composer-prod-${{ hashFiles('composer.lock') }}
+          restore-keys: ${{ runner.os }}-composer-prod-
+
+      - name: Production dry run
+        run: composer prod:check
