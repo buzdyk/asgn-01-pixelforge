@@ -8,7 +8,8 @@
         "dev": "vp dev",
         "lint": "vp check",
         "format": "vp check --fix",
-        "typecheck": "vue-tsc --noEmit"
+        "typecheck": "vue-tsc --noEmit",
+        "test": "vp test run"
     },
     "dependencies": {
         "@inertiajs/vite": "^3.0.0",
@@ -33,6 +34,7 @@
         "@types/node": "^22.13.5",
         "@vitejs/plugin-vue": "^6.0.0",
         "concurrently": "^10.0.3",
+        "happy-dom": "^21.0.4",
         "playwright": "^1.65.1",
         "typescript": "^5.2.2",
         "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001",
