@@ -18,9 +18,8 @@ use InvalidArgumentException;
 
 /**
  * The one writer of the status of a generation, of its charge and of its charge entry (ADR 0007,
- * ADR 0005, ADR 0011). Each call
- * locks the row in one transaction and moves it only forward, so a replay, a duplicate or an
- * older snapshot changes nothing, and a generation is charged at most once.
+ * ADR 0005, ADR 0011). Each call locks the row in one transaction and moves it only forward, so a
+ * replay, a duplicate or an older snapshot changes nothing, and a generation is charged at most once.
  */
 final class GenerationSync
 {
