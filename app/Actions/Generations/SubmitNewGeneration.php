@@ -9,8 +9,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Gives a new pending row a fresh estimate, saves it and dispatches its submit to Pixelforge
- * after commit (ADR 0008): the request never sends the create. A new generation and the copy of
- * "Try again" take this one path.
+ * after commit (ADR 0008): the request never sends the create.
  */
 class SubmitNewGeneration
 {
