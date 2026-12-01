@@ -59,19 +59,23 @@ For more steps (log in, click, wait), write a script and point `NODE_PATH` at th
 modules:
 
 ```js
-// shot.mjs
-import { chromium } from 'playwright';
+// shot.cjs
+const { chromium } = require('playwright');
 
-const [url, path] = process.argv.slice(2);
-const browser = await chromium.launch();
-const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
-await page.goto(url, { waitUntil: 'networkidle' });
-await page.screenshot({ path, fullPage: true });
-await browser.close();
+(async () => {
+  const [url, path] = process.argv.slice(2);
+  const browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  await page.goto(url, { waitUntil: 'networkidle' });
+  await page.screenshot({ path, fullPage: true });
+  await browser.close();
+})();
 ```
 
+The script is CommonJS: `NODE_PATH` works for `require`, and the ES module loader ignores it.
+
 ```bash
-NODE_PATH="$(npm root -g)" node shot.mjs http://localhost:8000/login login.png
+NODE_PATH="$(npm root -g)" node shot.cjs http://localhost:8000/login login.png
 ```
 
 ## Tests

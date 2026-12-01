@@ -21,8 +21,9 @@ In the devcontainer, with the app running (`composer run dev`):
 playwright screenshot --browser chromium --full-page http://localhost:8000/login login.png
 ```
 
-For a script, run it with `NODE_PATH="$(npm root -g)"` so `import { chromium } from 'playwright'`
-resolves; see the README. Keep screenshots out of git.
+For a script, write it as CommonJS (`.cjs`) and run it with `NODE_PATH="$(npm root -g)"` so
+`require('playwright')` resolves; the ES module loader ignores `NODE_PATH`. See the README.
+Keep screenshots out of git.
 
 ## Worktrees
 
