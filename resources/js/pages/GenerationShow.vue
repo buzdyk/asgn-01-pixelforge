@@ -61,6 +61,7 @@ const { stale, lastUpdated } = useStatusPoll(['generation'], inFlight);
                             :status="generation.status"
                             :waiting-for-slot="generation.waiting_for_slot"
                             :stale="stale && !generation.is_terminal"
+                            :failure="generation.failure"
                         />
                         <FailureNote
                             v-if="generation.failure"
