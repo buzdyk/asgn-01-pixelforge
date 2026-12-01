@@ -8,7 +8,7 @@ use InvalidArgumentException;
 /**
  * Whether to send a failed Pixelforge call again, and after how many seconds (ADR 0012). The
  * delay backs off exponentially with a jitter that is never 0, and a Retry-After header is a
- * minimum under it. The job releases itself with the delay, so a worker never sleeps.
+ * minimum under it.
  */
 final class RetryPolicy
 {
