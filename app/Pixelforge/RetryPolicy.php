@@ -2,6 +2,8 @@
 
 namespace App\Pixelforge;
 
+use App\Exceptions\Pixelforge\PixelforgeException;
+use App\Exceptions\Pixelforge\PixelforgeRequestFailed;
 use Closure;
 use InvalidArgumentException;
 

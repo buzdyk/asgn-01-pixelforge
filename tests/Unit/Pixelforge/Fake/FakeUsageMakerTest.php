@@ -2,7 +2,7 @@
 
 use App\Enums\GenerationQuality;
 use App\Enums\GenerationSize;
-use App\Pixelforge\Fake\FakeGeneration;
+use App\Models\FakeGeneration;
 use App\Pixelforge\Fake\FakeUsageMaker;
 
 /**

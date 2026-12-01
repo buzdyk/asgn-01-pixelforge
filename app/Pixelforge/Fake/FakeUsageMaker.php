@@ -2,6 +2,7 @@
 
 namespace App\Pixelforge\Fake;
 
+use App\Models\FakeGeneration;
 use Random\IntervalBoundary;
 use Random\Randomizer;
 

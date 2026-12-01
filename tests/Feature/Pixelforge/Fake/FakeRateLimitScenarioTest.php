@@ -2,10 +2,10 @@
 
 use App\Enums\GenerationStatus;
 use App\Jobs\SubmitGeneration;
+use App\Models\FakeGeneration;
 use App\Models\Generation;
 use App\Models\User;
 use App\Pixelforge\Fake\AdvanceFakeGeneration;
-use App\Pixelforge\Fake\FakeGeneration;
 use Carbon\CarbonImmutable;
 use Illuminate\Queue\Jobs\FakeJob;
 use Illuminate\Support\Carbon;

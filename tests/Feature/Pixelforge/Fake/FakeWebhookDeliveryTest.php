@@ -1,16 +1,16 @@
 <?php
 
 use App\Enums\GenerationStatus as AppStatus;
+use App\Enums\Pixelforge\Fake\Keyword;
+use App\Enums\Pixelforge\GenerationStatus;
 use App\Models\Charge;
+use App\Models\FakeGeneration;
 use App\Models\Generation;
 use App\Models\User;
 use App\Models\WebhookEvent;
 use App\Pixelforge\Data\CreateGenerationParams;
-use App\Pixelforge\Fake\FakeGeneration;
 use App\Pixelforge\Fake\FakeWebhookSender;
-use App\Pixelforge\Fake\Keyword;
 use App\Pixelforge\Fake\RetryFakeWebhook;
-use App\Pixelforge\GenerationStatus;
 use App\Pixelforge\Webhooks\SignatureVerifier;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;

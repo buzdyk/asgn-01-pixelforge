@@ -2,7 +2,7 @@
 
 namespace App\Pixelforge\Fake;
 
-use App\Pixelforge\PixelforgeRequestFailed;
+use App\Exceptions\Pixelforge\PixelforgeRequestFailed;
 
 /**
  * The documented error answers of Pixelforge (https://pixelforge.promptedit.dev/docs#errors). Each
