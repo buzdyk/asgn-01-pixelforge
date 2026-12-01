@@ -7,7 +7,7 @@ use Illuminate\Foundation\Queue\Queueable;
 use RuntimeException;
 
 /**
- * A queued job that throws, for the tests of workQueueAt().
+ * A queued job that throws.
  */
 class ThrowingJob implements ShouldQueue
 {
