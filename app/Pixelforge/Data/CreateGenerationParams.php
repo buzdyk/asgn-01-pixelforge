@@ -2,8 +2,8 @@
 
 namespace App\Pixelforge\Data;
 
-use App\Pixelforge\Quality;
-use App\Pixelforge\Size;
+use App\Enums\GenerationQuality;
+use App\Enums\GenerationSize;
 
 final readonly class CreateGenerationParams
 {
@@ -13,8 +13,8 @@ final readonly class CreateGenerationParams
      */
     public function __construct(
         public string $prompt,
-        public Size $size = Size::Square,
-        public Quality $quality = Quality::Medium,
+        public GenerationSize $size = GenerationSize::Square,
+        public GenerationQuality $quality = GenerationQuality::Medium,
         public array $referenceImages = [],
         public array $metadata = [],
     ) {}

@@ -31,7 +31,8 @@ final class CostCalculator
         return new Cost($providerCost, self::markUp($providerCost), $lines);
     }
 
-    private static function markUp(Money $providerCost): Money
+    /** The user charge of a provider cost. */
+    public static function markUp(Money $providerCost): Money
     {
         $marked = self::multiply($providerCost->nanos(), self::MARKUP_NUMERATOR);
 

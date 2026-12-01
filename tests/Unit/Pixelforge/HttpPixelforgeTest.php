@@ -1,13 +1,13 @@
 <?php
 
+use App\Enums\GenerationQuality;
+use App\Enums\GenerationSize;
 use App\Pixelforge\Data\CreateGenerationParams;
 use App\Pixelforge\Data\GenerationError;
 use App\Pixelforge\Data\GenerationUsage;
 use App\Pixelforge\GenerationStatus;
 use App\Pixelforge\Pixelforge;
 use App\Pixelforge\PixelforgeRequestFailed;
-use App\Pixelforge\Quality;
-use App\Pixelforge\Size;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
@@ -64,8 +64,8 @@ it('creates a generation with only the documented keys and the idempotency key',
 
     $generation = pixelforge()->createGeneration(new CreateGenerationParams(
         prompt: 'A lighthouse on a cliff at dawn, oil painting',
-        size: Size::Landscape,
-        quality: Quality::High,
+        size: GenerationSize::Landscape,
+        quality: GenerationQuality::High,
         referenceImages: ['https://example.com/style.png'],
         metadata: ['order_id' => '1042'],
     ), '6f1c2a9e-3b7d-4e0a-9c55-2d8f1b4e7a10');
@@ -85,8 +85,8 @@ it('creates a generation with only the documented keys and the idempotency key',
     expect($generation->id)->toBe('gen_01JC2Z8Q4N6V0M3H7X5T9R2B1K')
         ->and($generation->status)->toBe(GenerationStatus::Queued)
         ->and($generation->prompt)->toBe('A lighthouse on a cliff at dawn, oil painting')
-        ->and($generation->size)->toBe(Size::Landscape)
-        ->and($generation->quality)->toBe(Quality::High)
+        ->and($generation->size)->toBe(GenerationSize::Landscape)
+        ->and($generation->quality)->toBe(GenerationQuality::High)
         ->and($generation->referenceImages)->toBe(['https://example.com/style.png'])
         ->and($generation->metadata)->toBe(['order_id' => '1042'])
         ->and($generation->imageUrl)->toBeNull()
