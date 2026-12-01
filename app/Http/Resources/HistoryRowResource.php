@@ -32,6 +32,8 @@ class HistoryRowResource extends JsonResource
             'quality' => $generation->quality->value,
             'status' => $generation->status->value,
             'is_terminal' => $generation->status->isTerminal(),
+            // The slot wait of ADR 0014; waiting_since stays as a record after the row moves on.
+            'waiting_for_slot' => $generation->status === GenerationStatus::Pending && $generation->waiting_since !== null,
             'image' => $this->image($generation),
             'estimate' => [
                 'min' => $generation->estimate_min->format(),
