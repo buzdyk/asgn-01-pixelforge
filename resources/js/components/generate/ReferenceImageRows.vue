@@ -69,7 +69,7 @@ function update(index: number, value: string | number): void {
     <fieldset
         id="reference-images"
         class="grid gap-2"
-        aria-describedby="reference-images-hint reference-images-error"
+        aria-describedby="reference-images-hint"
     >
         <legend class="mb-2 text-sm leading-none font-medium">
             Reference images

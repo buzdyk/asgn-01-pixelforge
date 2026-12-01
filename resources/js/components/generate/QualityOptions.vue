@@ -16,7 +16,7 @@ const options: { value: GenerationQuality; label: string }[] = [
 </script>
 
 <template>
-    <fieldset class="grid gap-2" aria-describedby="quality-error">
+    <fieldset class="grid gap-2">
         <legend class="mb-2 text-sm leading-none font-medium">Quality</legend>
         <div class="grid grid-cols-3 gap-2 sm:gap-3">
             <label
