@@ -15,8 +15,8 @@ defineProps<{
         v-if="charges.length === 0"
         class="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground"
     >
-        No generation of this user was charged in this range. Pick a wider range
-        on the report to see older charges.
+        No generation of this user was charged in this range. Pick another range
+        on the report.
     </p>
     <ReportTable v-else caption="Charged generations of the user">
         <template #head>

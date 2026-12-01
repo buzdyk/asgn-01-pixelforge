@@ -11,7 +11,8 @@ use DateTimeInterface;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * A charge copies the user, the costs and the completed_at of its succeeded generation.
+ * A charge copies the user, the costs and the completed_at of its succeeded generation; the
+ * completedAt, onDay and amounts states set them on the charge only.
  *
  * @extends Factory<Charge>
  */
