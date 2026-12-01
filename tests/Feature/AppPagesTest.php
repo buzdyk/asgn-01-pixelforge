@@ -40,3 +40,11 @@ test('the welcome page is still served to signed in users', function () {
 test('the passkey redirect config is the generate path', function () {
     expect(config('passkeys.redirect'))->toBe(route('generate', absolute: false));
 });
+
+test('the pages share no sidebar state', function () {
+    $this->actingAs(User::factory()->create());
+
+    $this->withUnencryptedCookie('sidebar_state', 'false')
+        ->get(route('generate'))
+        ->assertInertia(fn (Assert $page) => $page->missing('sidebarOpen'));
+});
