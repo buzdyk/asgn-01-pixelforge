@@ -45,13 +45,14 @@ function tryAgain(): void {
                     <Spinner v-if="form.processing" />
                     Try again
                 </Button>
-                <!-- The cost before the click (ui.md §1): an estimate at the cached prices. -->
+                <!-- The cost before the click (ui.md §1): an estimate at the cached prices.
+                     The range never splits; in a narrow row the amount goes below its label. -->
                 <dl v-if="failure.retry_estimate" data-test="retry-estimate">
                     <HistoryAmount
                         label="Try again, estimate"
                         :amount="estimateText(failure.retry_estimate)"
                         :exact="estimateExact(failure.retry_estimate)"
-                        class="justify-start!"
+                        class="flex-wrap justify-start! gap-y-0.5 [&_dd]:whitespace-nowrap"
                     />
                 </dl>
             </div>

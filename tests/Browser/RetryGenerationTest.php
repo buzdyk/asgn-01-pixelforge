@@ -82,3 +82,36 @@ test('the cost of Try again says that the prices may be out of date when no fetc
         ->assertScript("document.querySelector('[data-test=retry-estimate-out-of-date]')?.closest('li')?.querySelector('[data-test=retry-button]') !== null")
         ->assertNoJavaScriptErrors();
 });
+
+test('on a phone the cost of Try again keeps its range on one line, below the button', function () {
+    $user = User::factory()->create();
+    // The widest range: a large image at high quality.
+    Generation::factory()->for($user)->failed()->create(['size' => '1536x1024', 'quality' => 'high']);
+
+    $this->actingAs($user);
+
+    // The column of amounts of the row leaves too little width for the label and the range side by side.
+    visit(route('history'))
+        ->resize(390, 844)
+        ->assertVisible('[data-test=retry-estimate]')
+        ->assertScript(<<<'JS'
+            function () {
+                // An inline box has one client rect for each line that it spans.
+                const lines = (text) => {
+                    const range = document.createRange();
+                    range.selectNodeContents(text);
+
+                    return range.getClientRects().length;
+                };
+                const button = document.querySelector('[data-test=retry-button]').getBoundingClientRect();
+                const estimate = document.querySelector('[data-test=retry-estimate]');
+
+                return JSON.stringify({
+                    amount: estimate.querySelector('dd > span').getClientRects().length,
+                    label: lines(estimate.querySelector('dt').firstChild),
+                    belowButton: estimate.getBoundingClientRect().top >= button.bottom,
+                });
+            }
+            JS, json_encode(['amount' => 1, 'label' => 1, 'belowButton' => true]))
+        ->assertNoJavaScriptErrors();
+});
