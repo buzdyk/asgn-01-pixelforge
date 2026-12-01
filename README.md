@@ -66,15 +66,15 @@ worker moves each generation to `processing` 1 to 3 s after the create, and to `
 10 s after it. Each change sends a signed webhook through the real webhook route. A keyword
 anywhere in the prompt, in any case, triggers a behaviour:
 
-| Keyword | Behaviour |
-| -- | -- |
-| `[blocked]` | The create answers 400 `content_policy_violation`. |
-| `[overloaded]` | The create answers 503 `overloaded`. |
-| `[fail]` | The generation ends `failed` with `generation_failed`. |
-| `[succeed]` | The generation never fails at random. |
-| `[slow]` | The generation ends 60 to 90 s after the create. |
-| `[duplicate]` | Each webhook event is delivered twice. |
-| `[reorder]` | Fake only: after `generation.succeeded`, the `generation.processing` event is sent again. |
+| Keyword        | Behaviour                                                                                 |
+| -------------- | ----------------------------------------------------------------------------------------- |
+| `[blocked]`    | The create answers 400 `content_policy_violation`.                                        |
+| `[overloaded]` | The create answers 503 `overloaded`.                                                      |
+| `[fail]`       | The generation ends `failed` with `generation_failed`.                                    |
+| `[succeed]`    | The generation never fails at random.                                                     |
+| `[slow]`       | The generation ends 60 to 90 s after the create.                                          |
+| `[duplicate]`  | Each webhook event is delivered twice.                                                    |
+| `[reorder]`    | Fake only: after `generation.succeeded`, the `generation.processing` event is sent again. |
 
 With `PIXELFORGE_FAKE_RANDOM_FAILURES=true`, about 1 create in 20 answers 503 `overloaded` and
 about 1 generation in 20 ends `failed` with `internal_error`.
