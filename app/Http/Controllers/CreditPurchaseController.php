@@ -6,11 +6,13 @@ use App\Credits\PurchaseCredits;
 use App\Http\Requests\PurchaseCreditsRequest;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 /**
  * Buy credits (ASGN-39): a fake purchase of a fixed pack, with no real payment. A resend of the
- * same key buys nothing more and gets the same answer.
+ * same key buys nothing more and gets the answer of the first purchase; the key of another user
+ * is refused.
  */
 class CreditPurchaseController extends Controller
 {
@@ -18,11 +20,13 @@ class CreditPurchaseController extends Controller
     {
         /** @var User $user */
         $user = $request->user();
-        $pack = $request->pack();
+        $added = $purchase->handle($user, $request->pack(), $request->string('idempotency_key')->toString());
 
-        $purchase->handle($user, $pack, $request->string('idempotency_key')->toString());
+        if ($added === null) {
+            throw ValidationException::withMessages(['idempotency_key' => 'Close the dialog and open it again.']);
+        }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => "Added {$pack->amount()->format()} to your balance."]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => "Added {$added->format()} to your balance."]);
 
         return back(303);
     }
