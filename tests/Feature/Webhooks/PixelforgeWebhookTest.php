@@ -271,6 +271,18 @@ it('stores the event and applies a known generation in one transaction', functio
     'failed' => ['generation.failed', 'generation-failed', [], GenerationStatus::Failed],
 ]);
 
+it('stores the payload as sent, with an empty JSON object kept an object', function () {
+    $body = webhookEventBody('generation.succeeded', webhookGeneration('generation-succeeded', null, ['metadata' => new stdClass]));
+
+    postSignedWebhook($this, $body)->assertOk();
+
+    // jsonb drops the whitespace and the key order of the body: compare decoded, with objects kept.
+    $payload = DB::table('webhook_events')->value('payload');
+    expect($payload)->toBeString()
+        ->and(json_decode($payload))->toEqual(json_decode($body))
+        ->and(json_decode($payload)->data->object->metadata)->toEqual(new stdClass);
+});
+
 it('stores an event of an unknown generation with no processed_at and logs a warning', function (Closure $localId) {
     $other = Generation::factory()->queued()->create(['pixelforge_id' => 'gen_other']);
     $before = $other->fresh()?->getAttributes();
@@ -408,7 +420,7 @@ it('applies one of two deliveries of one event that race, and answers 200 to bot
     DB::beforeExecuting(function (string $query) use (&$other, $body) {
         if ($other === null && str_starts_with($query, 'insert into "webhook_events"')) {
             $other = false;
-            $other = app(EventProcessor::class)->process('evt_123', 'generation.succeeded', json_decode($body, true));
+            $other = app(EventProcessor::class)->process('evt_123', 'generation.succeeded', $body);
         }
     });
 

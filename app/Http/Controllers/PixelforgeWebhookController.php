@@ -33,7 +33,7 @@ class PixelforgeWebhookController extends Controller
         }
 
         try {
-            $this->events->process($eventId, $type, $request->json()->all());
+            $this->events->process($eventId, $type, $request->getContent());
         } catch (Throwable $e) {
             // The message of a DB error holds its bindings, the payload among them.
             Log::error('Pixelforge webhook: the event was not processed and is rolled back.', [

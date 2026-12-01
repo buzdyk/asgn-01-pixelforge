@@ -23,19 +23,21 @@ final class EventProcessor
     public function __construct(private readonly GenerationSync $sync) {}
 
     /**
-     * @param  array<array-key, mixed>  $body  the whole decoded event body
+     * @param  string  $payload  the verified raw event body, stored as Pixelforge sent it
      */
-    public function process(string $eventId, string $type, array $body): EventOutcome
+    public function process(string $eventId, string $type, string $payload): EventOutcome
     {
-        $object = is_array($body['data'] ?? null) ? ($body['data']['object'] ?? null) : null;
+        // The decoded body only reads data.object: decoding turns an empty JSON object into [].
+        $body = json_decode($payload, true, flags: JSON_THROW_ON_ERROR);
+        $object = is_array($body) && is_array($body['data'] ?? null) ? ($body['data']['object'] ?? null) : null;
         $pixelforgeId = is_array($object) && is_string($object['id'] ?? null) ? $object['id'] : null;
 
-        return DB::transaction(function () use ($eventId, $type, $body, $object, $pixelforgeId): EventOutcome {
+        return DB::transaction(function () use ($eventId, $type, $payload, $object, $pixelforgeId): EventOutcome {
             $stored = WebhookEvent::query()->insertOrIgnore([
                 'event_id' => $eventId,
                 'type' => $type,
                 'pixelforge_id' => $pixelforgeId,
-                'payload' => json_encode($body, JSON_THROW_ON_ERROR),
+                'payload' => $payload,
                 'received_at' => now(),
             ]);
 
