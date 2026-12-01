@@ -1,8 +1,8 @@
 #!/bin/sh
 # Drop the databases of .worktrees/$NAME, then remove the worktree. Keeps its branch.
 #   NAME   required; a plain relative path (no leading or trailing /, no empty, . or .. part)
-# When Postgres is unreachable, removes the worktree, warns and exits 0. On any other error of
-# Postgres, it exits 1 and keeps the worktree. A worktree with uncommitted changes stops the script
+# When no Postgres server answers, removes the worktree, warns and exits 0. On any other error of
+# Postgres, a failed login too, it exits 1 and keeps the worktree. A worktree with uncommitted changes stops the script
 # before it drops anything.
 set -eu
 
