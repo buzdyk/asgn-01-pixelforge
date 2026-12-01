@@ -27,6 +27,8 @@ out.
 The devcontainer publishes port 8000 (the PHP server) and port 5173 (Vite) to the host.
 `SERVER_HOST=0.0.0.0` in `.env` makes the PHP server listen on them; `.env.example` sets it. If
 your `.env` predates it, add that line. After a change to `.devcontainer/`, run `make rebuild`.
+Ports 8000 and 5173 must be free on the host, or `make shell` fails with "port is already
+allocated": stop the other devcontainer, app or dev server that uses them first.
 
 ## Tests
 
