@@ -26,6 +26,9 @@ final class FailureMessage
     /** Each failed or rejected row cost nothing (ADR 0005). */
     public const NOTE = 'You were not charged.';
 
+    /** The generic text that the submit job stored before ADR 0017; an old row may still hold it. */
+    private const OLD_GENERIC = 'Something went wrong on our side. You were not charged.';
+
     /**
      * Null while the row is in flight or succeeded.
      */
@@ -41,7 +44,7 @@ final class FailureMessage
                 'content_policy_violation' => self::CONTENT_POLICY,
                 'rate_limit_exceeded', 'overloaded', 'concurrency_limit_exceeded' => self::BUSY,
                 'daily_limit_exceeded' => self::DAILY_LIMIT,
-                'validation_failed' => $errorMessage !== null && $errorMessage !== '' ? $errorMessage : self::GENERIC,
+                'validation_failed' => in_array($errorMessage, [null, '', self::OLD_GENERIC], true) ? self::GENERIC : $errorMessage,
                 default => self::GENERIC,
             },
             GenerationStatus::Pending, GenerationStatus::Queued, GenerationStatus::Processing, GenerationStatus::Succeeded => null,

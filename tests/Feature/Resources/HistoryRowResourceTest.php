@@ -68,6 +68,7 @@ test('an old row that holds the provider text shows the message of its code', fu
     'failed internal_error' => [GenerationStatus::Failed, 'internal_error', 'Something went wrong on our side while generating. You were not charged; please retry.', FailureMessage::PROVIDER_ERROR],
     'failed generation_failed' => [GenerationStatus::Failed, 'generation_failed', "The model couldn't produce an image for the prompt. You were not charged.", FailureMessage::GENERATION_FAILED],
     'rejected with the old generic text' => [GenerationStatus::Rejected, 'invalid_api_key', 'Something went wrong on our side. You were not charged.', FailureMessage::GENERIC],
+    'rejected validation_failed with the old generic text' => [GenerationStatus::Rejected, 'validation_failed', 'Something went wrong on our side. You were not charged.', FailureMessage::GENERIC],
     'rejected content_policy_violation' => [GenerationStatus::Rejected, 'content_policy_violation', 'Your prompt was flagged by our safety system.', FailureMessage::CONTENT_POLICY],
 ]);
 
