@@ -192,7 +192,10 @@ const mainNavItems = computed<NavItem[]>(() => [
                             class="h-4 w-4 text-muted-foreground"
                             aria-hidden="true"
                         />
-                        <span class="text-muted-foreground">Balance</span>
+                        <span
+                            class="sr-only text-muted-foreground sm:not-sr-only"
+                            >Balance</span
+                        >
                         {{ ' ' }}
                         <span class="font-medium tabular-nums">{{
                             auth.balance

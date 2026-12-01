@@ -14,33 +14,25 @@ function chargedUser(): User
     return User::query()->findOrFail($charge->user_id);
 }
 
-/**
- * How the header draws the app name of its logo link: 'full', 'cut' by its truncate span, or
- * 'hidden' (its box clipped to nothing, sr-only, so only screen readers get it).
- */
+/** How the header draws the app name of its logo link: 'full', or 'cut' by its truncate span. */
 function appNameScript(): string
 {
     return <<<'JS'
 (() => {
     const span = document.querySelector('a[href$="/generate"] span.truncate');
-    const box = span.parentElement.getBoundingClientRect();
-    if (box.width <= 1 && box.height <= 1) return 'hidden';
     return span.scrollWidth <= span.clientWidth ? 'full' : 'cut';
 })()
 JS;
 }
 
-test('at 390 px the header shows only the logo icon, with the name kept for screen readers', function () {
+test('at 390 px the header shows the app name in full, and the badge keeps its label for screen readers', function () {
     $this->actingAs(chargedUser());
 
     visit(route('generate'))
         ->resize(390, 844)
         ->assertSeeIn('[data-slot=balance]', '-$0.0805')
-        ->assertScript(appNameScript(), 'hidden')
-        ->assertScript(
-            "document.querySelector('a[href$=\"/generate\"] span.truncate').closest('a').textContent.trim()",
-            config('app.name'),
-        )
+        ->assertScript(appNameScript(), 'full')
+        ->assertScript("document.querySelector('[data-slot=balance]').textContent.trim().split(/\\s+/)", ['Balance', '-$0.0805'])
         ->assertNoJavaScriptErrors();
 });
 
