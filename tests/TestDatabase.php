@@ -5,8 +5,7 @@ namespace Tests;
 use Dotenv\Dotenv;
 use RuntimeException;
 
-// Picks the database of the tests before Laravel boots (tests/bootstrap.php): DB_TEST_DATABASE of
-// .env, or pixelforge_testing. Each worktree names its own (scripts/worktree.sh).
+// The test database: DB_TEST_DATABASE of .env, or pixelforge_testing. Stops when it equals the dev database.
 final class TestDatabase
 {
     /**

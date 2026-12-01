@@ -1,6 +1,6 @@
 <?php
 
-// The Postgres step of scripts/worktree.sh and scripts/worktree-remove.sh, over PDO.
+// Lists, creates and drops the pixelforge_* databases over PDO.
 //   php scripts/worktree-db.php list           prints each database named pixelforge_*, one a line
 //   php scripts/worktree-db.php create <name>  creates <name> unless it exists; prints "created" or "exists"
 //   php scripts/worktree-db.php drop <name>    drops <name> if it exists

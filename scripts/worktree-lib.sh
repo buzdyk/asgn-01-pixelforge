@@ -1,4 +1,4 @@
-# Shared by scripts/worktree.sh and scripts/worktree-remove.sh. Source it after `set -eu`.
+# Source it after `set -eu`.
 LC_ALL=C
 export LC_ALL
 
@@ -29,7 +29,6 @@ worktree_names() {
   done
 }
 
-# Runs the PDO step (scripts/worktree-db.php) with its arguments.
 worktree_pg() {
   php "$here/worktree-db.php" "$@"
 }
