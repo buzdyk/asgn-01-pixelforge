@@ -9,6 +9,7 @@ use App\Pricing\TokenType;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\ResponseSequence;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Mockery\MockInterface;
@@ -206,6 +207,28 @@ it('returns the last good copy as stale when the fetch fails, and waits 60 s to 
         ->and($fresh->fetchedAt?->toIso8601String())->toBe('2026-12-01T11:01:00+00:00');
     Http::assertSentCount(3);
     $log->shouldHaveReceived('warning')->once();
+});
+
+it('returns the copy it has, with no request and no warning, while another caller fetches', function () {
+    $log = Log::spy();
+    fakePricing(Http::sequence()->push(pixelforgeFixture('pricing'))->push(pixelforgeFixture('pricing')));
+    catalog()->current();
+    $this->travel(2)->hours();
+
+    $fetching = Cache::lock('pixelforge.pricing.fetch', 30);
+    expect($fetching->get())->toBeTrue();
+
+    $priceList = catalog()->current();
+
+    expect($priceList->source)->toBe(PriceSource::Stale)
+        ->and($priceList->fetchedAt?->toIso8601String())->toBe('2026-12-01T09:00:00+00:00');
+    Http::assertSentCount(1);
+    $log->shouldNotHaveReceived('warning');
+
+    $fetching->release();
+
+    expect(catalog()->current()->source)->toBe(PriceSource::Fresh);
+    Http::assertSentCount(2);
 });
 
 it('returns the bundled fallback when the fetch fails and no good copy exists, and waits 60 s to fetch again', function () {

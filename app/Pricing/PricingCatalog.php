@@ -7,6 +7,7 @@ use App\Pixelforge\Pixelforge;
 use App\Pixelforge\PixelforgeNotConfigured;
 use App\Pixelforge\PixelforgeRequestFailed;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Cache\LockProvider;
 use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Http\Client\HttpClientException;
@@ -27,6 +28,12 @@ final class PricingCatalog
     private const FAILED_KEY = 'pixelforge.pricing.failed';
 
     private const RETRY_SECONDS = 60;
+
+    /** Held during a fetch, so that only one caller waits on Pixelforge at a time. */
+    private const FETCH_LOCK_KEY = 'pixelforge.pricing.fetch';
+
+    /** Longer than the connect timeout and the timeout of the request together. */
+    private const FETCH_LOCK_SECONDS = 30;
 
     private ?PriceList $fallback = null;
 
@@ -52,6 +59,19 @@ final class PricingCatalog
             return $lastGood ?? $this->fallback();
         }
 
+        $store = $this->cache->getStore();
+
+        if (! $store instanceof LockProvider) {
+            throw new LogicException('The cache store of the price list must support locks.');
+        }
+
+        // Another caller is fetching: it does not wait, and it takes the copy it has.
+        $lock = $store->lock(self::FETCH_LOCK_KEY, self::FETCH_LOCK_SECONDS);
+
+        if (! $lock->get()) {
+            return $lastGood ?? $this->fallback();
+        }
+
         try {
             return $this->fetch();
         } catch (PixelforgeNotConfigured|PixelforgeRequestFailed|HttpClientException|UnexpectedValueException|InvalidRateException $e) {
@@ -65,6 +85,8 @@ final class PricingCatalog
             ]);
 
             return $priceList;
+        } finally {
+            $lock->release();
         }
     }
 
