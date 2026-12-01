@@ -58,6 +58,7 @@ const { stale, lastUpdated } = useStatusPoll(['generation'], inFlight);
                         <!-- A terminal status never changes, so only an in-flight one goes stale. -->
                         <StatusBadge
                             :status="generation.status"
+                            :waiting-for-slot="generation.waiting_for_slot"
                             :stale="stale && !generation.is_terminal"
                         />
                         <GenerationDetails :generation="generation" />

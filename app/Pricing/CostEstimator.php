@@ -4,6 +4,7 @@ namespace App\Pricing;
 
 use App\Enums\GenerationQuality;
 use App\Enums\GenerationSize;
+use App\Money\Money;
 use InvalidArgumentException;
 use OverflowException;
 
@@ -56,7 +57,20 @@ final class CostEstimator
             userMax: $max->userCharge,
             tokens: $tokens,
             source: $prices->source,
+            userMinParts: self::userParts($min),
+            userMaxParts: self::userParts($max),
         );
+    }
+
+    /**
+     * The user amount of each provider line. Each rate is a multiple of 4 nanodollars (ADR 0002),
+     * so each markup is exact and the parts add up to the user charge.
+     *
+     * @return array<string, Money>
+     */
+    private static function userParts(Cost $cost): array
+    {
+        return array_map(CostCalculator::markUp(...), $cost->lines);
     }
 
     /**
