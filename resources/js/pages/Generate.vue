@@ -2,6 +2,7 @@
 import { Head, useForm } from '@inertiajs/vue3';
 import { computed, nextTick } from 'vue';
 import { store } from '@/actions/App/Http/Controllers/GenerationController';
+import EstimatePanel from '@/components/generate/EstimatePanel.vue';
 import PromptField from '@/components/generate/PromptField.vue';
 import QualityOptions from '@/components/generate/QualityOptions.vue';
 import ReferenceImageRows from '@/components/generate/ReferenceImageRows.vue';
@@ -10,6 +11,7 @@ import type { GenerateForm } from '@/components/generate/types';
 import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
+import { useEstimate } from '@/composables/useEstimate';
 import { shiftRowErrors } from '@/lib/rowErrors';
 
 const form = useForm<GenerateForm>({
@@ -18,6 +20,14 @@ const form = useForm<GenerateForm>({
     quality: 'medium',
     reference_images: [],
 });
+
+// A preview only: the submit estimates again on the server and stores its own result.
+const { state: estimate, refresh: refreshEstimate } = useEstimate(() => ({
+    prompt: form.prompt,
+    size: form.size,
+    quality: form.quality,
+    reference_image_count: form.reference_images.length,
+}));
 
 // The server keys the error of a row by its index: reference_images.N.
 const errors = computed(
@@ -132,7 +142,9 @@ function submit(): void {
                 @removed="shiftErrors"
             />
 
-            <div>
+            <div
+                class="flex flex-col gap-4 sm:flex-row sm:items-start sm:gap-6"
+            >
                 <Button
                     type="submit"
                     class="w-full sm:w-auto"
@@ -143,6 +155,12 @@ function submit(): void {
                     <Spinner v-if="form.processing" />
                     Generate
                 </Button>
+
+                <EstimatePanel
+                    :state="estimate"
+                    class="sm:flex-1"
+                    @retry="refreshEstimate"
+                />
             </div>
         </form>
     </div>
