@@ -91,6 +91,14 @@ test('pixelforge config from env example', function () {
     ]);
 });
 
+test('the pixelforge key line of each env example is empty', function (string $path) {
+    // The local key lives in .devcontainer/.env, which is gitignored; no key goes into git.
+    $values = Dotenv::parse(File::get(base_path($path)));
+
+    expect($values)->toHaveKey('PIXELFORGE_API_KEY')
+        ->and($values['PIXELFORGE_API_KEY'])->toBe('');
+})->with(['.env.example', '.devcontainer/.env.example']);
+
 test('tests use the fake pixelforge driver', function () {
     expect(config('services.pixelforge.driver'))->toBe('fake');
 });

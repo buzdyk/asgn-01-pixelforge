@@ -125,6 +125,44 @@ and the scheduler share it. A create with an empty prompt or one over 4,000 char
 over 500 characters answers 422 `validation_failed`. A usage range over 92 days answers 422
 `date_range_too_long`, and a list cursor that is not a `next_cursor` 422 `validation_failed`.
 
+## The real Pixelforge
+
+With `PIXELFORGE_DRIVER=http`, the app calls the real API with the local key. Pixelforge only
+delivers webhooks to public URLs, so the local key has no webhook URL, and there is no tunnel:
+local runs settle through the poll only (`php artisan pixelforge:poll`, ADR
+[0015](docs/adrs/0015-the-poll-of-stuck-generations.md)).
+
+| Setting                         | Where                | Value                                                                     |
+| ------------------------------- | -------------------- | ------------------------------------------------------------------------- |
+| `PIXELFORGE_API_KEY`            | `.devcontainer/.env` | The local key. Keep the line in `.env` empty. Never commit a key.         |
+| `PIXELFORGE_DRIVER`             | `.env`               | `http` (the default stays `fake`).                                        |
+| `PIXELFORGE_WEBHOOK_SECRET`     | `.env`               | Not read by the http driver. Keep the `whsec_` value of `composer setup`. |
+| `PIXELFORGE_POLL_EVERY_SECONDS` | `.env`               | `10`                                                                      |
+| `PIXELFORGE_POLL_STALE_SECONDS` | `.env`               | `5`                                                                       |
+| Webhook URL of the local key    | Pixelforge dashboard | None.                                                                     |
+
+1. Put the local key in `.devcontainer/.env` and run `make rebuild`. The container env wins over
+   `.env`, so the app reads the key from there; check it with `test -n "$PIXELFORGE_API_KEY"`.
+2. In `.env`, set the driver and the two poll lines (they are commented out in `.env.example`):
+
+    ```dotenv
+    PIXELFORGE_DRIVER=http
+    PIXELFORGE_POLL_EVERY_SECONDS=10
+    PIXELFORGE_POLL_STALE_SECONDS=5
+    ```
+
+3. Run `php artisan config:clear`, then `composer run dev`: its scheduler runs the poll. Without
+   the scheduler, a generation stays `queued` or `processing`.
+
+A generation settles about 10 s after it ends at Pixelforge (the next poll), plus up to 2 s for
+the page refresh of ADR [0010](docs/adrs/0010-live-status-by-inertia-polling.md). The log shows
+no webhook request. The account allows 3 generations queued or processing at once; a 4th submit
+waits for a free slot (ADR 0014). Each generation costs real money. The fake prompt keywords
+(`[fail]`, `[slow]` and the rest) do nothing on the real API: they are only part of the prompt.
+
+To switch back to the fake, set `PIXELFORGE_DRIVER=fake` and run `php artisan config:clear`.
+Drop or comment out the two poll lines to get webhook-speed fake runs with the 60 s defaults.
+
 ## Email verification and password reset are off
 
 Production has no mailer, so the app sends no mail. Two Fortify features that need mail are
