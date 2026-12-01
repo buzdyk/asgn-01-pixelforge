@@ -99,12 +99,11 @@ const mainNavItems: NavItem[] = [
                                     >
                                         <Link
                                             :href="item.href"
-                                            class="flex items-center gap-x-3 rounded-lg px-3 py-2 text-sm font-medium hover:bg-accent"
+                                            class="relative flex items-center gap-x-3 rounded-lg px-3 py-2 text-sm hover:bg-neutral-100 dark:hover:bg-neutral-900"
                                             :class="
-                                                whenCurrentUrl(
-                                                    item.href,
-                                                    `${activeItemStyles} bg-accent`,
-                                                )
+                                                isCurrentUrl(item.href)
+                                                    ? `${activeItemStyles} font-semibold`
+                                                    : 'font-medium'
                                             "
                                             :aria-current="
                                                 isCurrentUrl(item.href)
@@ -112,6 +111,11 @@ const mainNavItems: NavItem[] = [
                                                     : undefined
                                             "
                                         >
+                                            <span
+                                                v-if="isCurrentUrl(item.href)"
+                                                aria-hidden="true"
+                                                class="absolute inset-y-1 left-0 w-1 rounded-full bg-black dark:bg-white"
+                                            ></span>
                                             <component
                                                 v-if="item.icon"
                                                 :is="item.icon"
