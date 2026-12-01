@@ -3,6 +3,8 @@
 Status: accepted
 Date: 2026-12-01
 
+[0019](0019-the-fake-can-lose-webhooks.md) adds a second fake-only keyword, `[lost]`, and a switch that sends no webhook.
+
 ## Context
 
 The app sends each generation to Pixelforge and gets the status changes as signed webhooks. A run against the real API needs a Pixelforge account, an API key and a public tunnel for the webhooks. A grader who clicks through the app does not have these. The e2e browser test (ASGN-43) runs in CI, which cannot have them either.
