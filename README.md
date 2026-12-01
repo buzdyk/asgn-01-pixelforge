@@ -50,9 +50,17 @@ Then start the app:
 composer run dev
 ```
 
-This runs the PHP server, the queue worker, the log viewer and Vite. Open
-<http://localhost:8000> in a browser on the host. From there you can register, log in and log
-out. You can also start the servers one by one: `php artisan serve` and `pnpm dev`.
+This runs the PHP server, the queue worker, the scheduler (`schedule:work`), the log viewer and
+Vite; `php artisan dev:list` lists them. To check the queue worker, queue a job from another
+terminal; the queue process runs it and the log viewer shows `queue ok` (a closure from
+`tinker --execute` cannot be queued, so this queues a `tinker` command instead):
+
+```bash
+php artisan tinker --execute "Artisan::queue('tinker', ['--execute' => 'logger(\"queue ok\")']);"
+```
+
+Open <http://localhost:8000> in a browser on the host. From there you can register, log in and
+log out. You can also start the servers one by one: `php artisan serve` and `pnpm dev`.
 
 The devcontainer publishes port 8000 (the PHP server) and port 5173 (Vite, with HMR) to the host.
 It sets `SERVER_HOST` and `VITE_HOST` to `0.0.0.0`, so both servers listen on all interfaces
