@@ -333,6 +333,18 @@ it('signs each delivery as the docs say, with a fresh timestamp', function () {
         ->and($event['data'])->toBe(['object' => $generation->toApi()])
         ->and($deliveries->all[0]['event_id'])->toBe($event['id'])
         ->and($deliveries->all[0]['type'])->toBe('generation.processing');
+
+    // A resend of the same body later, as for [reorder], is signed at the time of its delivery.
+    $this->travel(7)->seconds();
+    app(FakeWebhookSender::class)->resend($generation, $deliveries->all[0]['body']);
+
+    $later = now()->getTimestamp();
+    $resent = $deliveries->all[2];
+
+    expect($later)->toBe($t + 7)
+        ->and($resent['body'])->toBe($deliveries->all[0]['body'])
+        ->and($resent['signature'])->toBe('t='.$later.',v1='.hash_hmac('sha256', $later.'.'.$resent['body'], FAKE_WEBHOOK_SECRET))
+        ->and($resent['status'])->toBe(200);
 });
 
 it('runs a create to the end, and the route answers 200 to each event', function (string $prompt, GenerationStatus $end, array $types) {
