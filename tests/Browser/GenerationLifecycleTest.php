@@ -6,7 +6,6 @@ use App\Models\FakeGeneration;
 use App\Models\Generation;
 use App\Models\WebhookEvent;
 use App\Pixelforge\FailureMessage;
-use App\Pixelforge\Fake\FakePixelforge;
 use Pest\Browser\Api\PendingAwaitablePage;
 use Tests\TestCase;
 
@@ -43,8 +42,8 @@ function submitFromNewAccount(string $prompt): PendingAwaitablePage
 
 /**
  * Work the submit, then each move of the fake: to processing at most 3 s after the create, to the
- * end at most 10 s after it. History shows each status in turn. $beforeEnd runs while the row is
- * processing.
+ * end at most 30 s after that (33 s after the create). History shows each status in turn.
+ * $beforeEnd runs while the row is processing.
  */
 function runFakeLifecycle(TestCase $test, PendingAwaitablePage $page, string $end, ?Closure $beforeEnd = null): void
 {
@@ -60,7 +59,7 @@ function runFakeLifecycle(TestCase $test, PendingAwaitablePage $page, string $en
         $beforeEnd();
     }
 
-    workQueueAt($test, $createdAt->addSeconds(10));
+    workQueueAt($test, $createdAt->addSeconds(3 + 30));
     $page->assertSeeIn('[role=status]', $end);
 }
 
@@ -77,6 +76,9 @@ beforeEach(function () {
 });
 
 test('a plain prompt shows queued, processing, then succeeded with the image and the charge', function () {
+    // The session outlives the jump of a day below, so History can load again after it.
+    config(['session.lifetime' => 2 * 24 * 60]);
+
     $page = submitFromNewAccount('A lighthouse on a cliff at dawn, oil painting');
 
     runFakeLifecycle($this, $page, 'Succeeded');
@@ -85,12 +87,21 @@ test('a plain prompt shows queued, processing, then succeeded with the image and
     $charge = Charge::query()->where('generation_id', $generation->id)->sole();
 
     expect($generation->status)->toBe(GenerationStatus::Succeeded)
-        ->and($generation->image_url)->toBe(url(FakePixelforge::PLACEHOLDER_IMAGE));
+        ->and($generation->image_url)->toStartWith(route('fake-pixelforge.image', $generation->pixelforge_id).'?expires=');
 
-    // The image of the fake, served by the test's server, and loaded.
+    // The image of the fake at the size of the generation, through its signed URL, and loaded.
     $page->assertScript("document.querySelector('li img')?.getAttribute('src') ?? null", $generation->image_url)
-        ->assertScript("document.querySelector('li img').complete && document.querySelector('li img').naturalWidth > 0")
+        ->assertScript("document.querySelector('li img').complete && document.querySelector('li img').naturalWidth + 'x' + document.querySelector('li img').naturalHeight", $generation->size->value)
         ->assertScript(chargedAmountScript(), $charge->user_charge->format())
+        ->assertNoJavaScriptErrors();
+
+    // A day later the signed URL answers 403, and History shows the image as expired.
+    $this->travel(25)->hours();
+
+    $page->assertScript("fetch(document.querySelector('li img').src, { cache: 'no-store' }).then((response) => response.status)", 403)
+        ->navigate(route('history'))
+        ->assertSee('Image expired')
+        ->assertScript("document.querySelector('li img')", null)
         ->assertNoJavaScriptErrors();
 });
 

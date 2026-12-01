@@ -59,9 +59,6 @@ final class FakePixelforge implements Pixelforge
         ],
     ];
 
-    /** The image of each succeeded generation, a file of public/. */
-    public const PLACEHOLDER_IMAGE = 'fake-pixelforge-placeholder.png';
-
     /** Generations queued or processing at once. */
     private const CONCURRENCY_LIMIT = 3;
 

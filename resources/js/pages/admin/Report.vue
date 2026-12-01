@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { Head } from '@inertiajs/vue3';
+import { Head, router } from '@inertiajs/vue3';
+import { AlertCircle } from '@lucide/vue';
+import { computed, ref } from 'vue';
 import DayTable from '@/components/admin/DayTable.vue';
 import ReportFilter from '@/components/admin/ReportFilter.vue';
 import type {
@@ -7,16 +9,42 @@ import type {
     ReportDay,
     ReportRange,
     ReportUserRow,
+    UsageComparison,
 } from '@/components/admin/types';
 import UserTable from '@/components/admin/UserTable.vue';
 import Heading from '@/components/Heading.vue';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
 
-defineProps<{
+const props = defineProps<{
     range: ReportRange;
     days: ReportDay[];
     users: ReportUserRow[];
     totals: ReportAmounts;
+    // Deferred: it loads after the page, from GET /v1/usage of Pixelforge.
+    usageComparison?: UsageComparison;
 }>();
+
+const reloading = ref(false);
+
+const loading = computed(
+    () => props.usageComparison === undefined || reloading.value,
+);
+
+const error = computed(() =>
+    !loading.value && props.usageComparison && 'error' in props.usageComparison
+        ? props.usageComparison.error
+        : null,
+);
+
+function retry(): void {
+    router.reload({
+        only: ['usageComparison'],
+        onStart: () => (reloading.value = true),
+        onFinish: () => (reloading.value = false),
+    });
+}
 </script>
 
 <template>
@@ -34,7 +62,41 @@ defineProps<{
             <h3 class="text-base font-medium">
                 Per day, {{ range.from }} to {{ range.to }}
             </h3>
-            <DayTable :days="days" :totals="totals" />
+            <p class="text-sm text-muted-foreground">
+                The Pixelforge column shows the generations and the cost that
+                Pixelforge reports for each day, and whether they match ours.
+            </p>
+            <p
+                role="status"
+                class="flex min-h-5 items-center gap-2 text-sm text-muted-foreground"
+            >
+                <template v-if="loading">
+                    <Spinner />
+                    Loading Pixelforge's usage…
+                </template>
+            </p>
+            <Alert v-if="error" variant="destructive">
+                <AlertCircle class="size-4" />
+                <AlertDescription
+                    class="flex flex-wrap items-center justify-between gap-3"
+                >
+                    <span>{{ error }}</span>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        @click="retry"
+                    >
+                        Try again
+                    </Button>
+                </AlertDescription>
+            </Alert>
+            <DayTable
+                :days="days"
+                :totals="totals"
+                :comparison="usageComparison"
+                :reloading="reloading"
+            />
         </section>
 
         <section class="flex flex-col gap-3">

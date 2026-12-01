@@ -1,9 +1,9 @@
 <?php
 
+use App\Enums\CreditPack;
 use App\Models\Generation;
 use App\Models\User;
 use App\Money\Money;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
@@ -182,9 +182,13 @@ test('the props never hold the provider cost, a provider rate, the usage or the 
 
     $response = $this->actingAs($generation->user)->get(route('generations.show', $generation))->assertOk();
     $props = $response->viewData('page')['props'];
-    // Without the shared packs of Buy credits: "$5.00" there is a pack, not a provider rate.
-    $json = (string) json_encode(Arr::except($props, ['creditPacks']));
     $keys = detailKeys($props);
+
+    // The credit packs are a shared constant ($5.00, $10.00, $25.00) that equals provider rates
+    // by chance. They are pinned to the constant, then left out of the search of the amounts.
+    expect($props['creditPacks'])->toBe(CreditPack::options());
+    unset($props['creditPacks']);
+    $json = (string) json_encode($props);
 
     expect($keys)->not->toContain('provider_cost')
         ->and($keys)->not->toContain('usage')

@@ -20,7 +20,8 @@ Composer, Node LTS, pnpm, Playwright with Chromium, Claude Code, tmux, `gh` and 
 `postgres` service (Postgres 19, the major of production) with its data in a named volume.
 
 1. Fill in `.devcontainer/.env` (created from `.devcontainer/.env.example` on the first start):
-   `GH_TOKEN`, `LINEAR_API_KEY`, `GIT_USER_NAME` and `GIT_USER_EMAIL`.
+   `GH_TOKEN`, `LINEAR_API_KEY`, `GIT_USER_NAME` and `GIT_USER_EMAIL`, and `PIXELFORGE_API_KEY`
+   for a run against the real Pixelforge (see [The real Pixelforge](#the-real-pixelforge)).
 2. Start it: "Reopen in Container" in VS Code, or `make shell` in a terminal. After a change to
    `.devcontainer/`, run `make rebuild`.
 
@@ -87,7 +88,9 @@ allocated": stop the other devcontainer, app or dev server that uses them first.
 
 With `PIXELFORGE_DRIVER=fake` (the default), Pixelforge runs in the app (ADR 0009). The queue
 worker moves each generation to `processing` 1 to 3 s after the create, and to `succeeded` 5 to
-10 s after it. Each change sends a signed webhook through the real webhook route. A keyword
+30 s after that. Each change sends a signed webhook through the real webhook route. The
+`image_url` of a succeeded generation is a signed URL of the app that serves a placeholder PNG of
+its size, and answers 403 from `image_url_expires_at`, 24 h after the end. A keyword
 anywhere in the prompt, in any case, triggers a behaviour:
 
 | Keyword        | Behaviour                                                                                 |
@@ -96,7 +99,7 @@ anywhere in the prompt, in any case, triggers a behaviour:
 | `[overloaded]` | The create answers 503 `overloaded`.                                                      |
 | `[fail]`       | The generation ends `failed` with `generation_failed`.                                    |
 | `[succeed]`    | The generation never fails, and no event is duplicated, at random.                        |
-| `[slow]`       | The generation ends 60 to 90 s after the create.                                          |
+| `[slow]`       | The generation ends 60 to 90 s after it starts processing.                                |
 | `[duplicate]`  | Each webhook event is delivered twice.                                                    |
 | `[reorder]`    | Fake only: after `generation.succeeded`, the `generation.processing` event is sent again. |
 | `[lost]`       | Fake only: no webhook event of the generation is delivered; the poll settles it.          |
@@ -128,6 +131,44 @@ and the scheduler share it. A create with an empty prompt or one over 4,000 char
 4 reference images or one that is not an http(s) URL, or metadata over 20 keys or with a value
 over 500 characters answers 422 `validation_failed`. A usage range over 92 days answers 422
 `date_range_too_long`, and a list cursor that is not a `next_cursor` 422 `validation_failed`.
+
+## The real Pixelforge
+
+With `PIXELFORGE_DRIVER=http`, the app calls the real API with the local key. Pixelforge only
+delivers webhooks to public URLs, so the local key has no webhook URL, and there is no tunnel:
+local runs settle through the poll only (`php artisan pixelforge:poll`, ADR
+[0015](docs/adrs/0015-the-poll-of-stuck-generations.md)).
+
+| Setting                         | Where                | Value                                                                     |
+| ------------------------------- | -------------------- | ------------------------------------------------------------------------- |
+| `PIXELFORGE_API_KEY`            | `.devcontainer/.env` | The local key. Keep the line in `.env` empty. Never commit a key.         |
+| `PIXELFORGE_DRIVER`             | `.env`               | `http` (the default stays `fake`).                                        |
+| `PIXELFORGE_WEBHOOK_SECRET`     | `.env`               | Not read by the http driver. Keep the `whsec_` value of `composer setup`. |
+| `PIXELFORGE_POLL_EVERY_SECONDS` | `.env`               | `10`                                                                      |
+| `PIXELFORGE_POLL_STALE_SECONDS` | `.env`               | `5`                                                                       |
+| Webhook URL of the local key    | Pixelforge dashboard | None.                                                                     |
+
+1. Put the local key in `.devcontainer/.env` and run `make rebuild`. The container env wins over
+   `.env`, so the app reads the key from there; check it with `test -n "$PIXELFORGE_API_KEY"`.
+2. In `.env`, set the driver and the two poll lines (they are commented out in `.env.example`):
+
+    ```dotenv
+    PIXELFORGE_DRIVER=http
+    PIXELFORGE_POLL_EVERY_SECONDS=10
+    PIXELFORGE_POLL_STALE_SECONDS=5
+    ```
+
+3. Run `php artisan config:clear`, then `composer run dev`: its scheduler runs the poll. Without
+   the scheduler, a generation stays `queued` or `processing`.
+
+A generation settles up to 10 s after it ends at Pixelforge (the next poll), plus up to 2 s for
+the page refresh of ADR [0010](docs/adrs/0010-live-status-by-inertia-polling.md). The log shows
+no webhook request. The account allows 3 generations queued or processing at once; a 4th submit
+waits for a free slot (ADR 0014). Each generation costs real money. The fake prompt keywords
+(`[fail]`, `[slow]` and the rest) do nothing on the real API: they are only part of the prompt.
+
+To switch back to the fake, set `PIXELFORGE_DRIVER=fake` and run `php artisan config:clear`.
+Drop or comment out the two poll lines to get webhook-speed fake runs with the 60 s defaults.
 
 ## Email verification and password reset are off
 
