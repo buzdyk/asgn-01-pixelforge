@@ -17,6 +17,12 @@ export type Auth = {
     balance: string | null;
 };
 
+// A pack of the Buy credits dialog: the key the form sends, and Money::format() of its amount.
+export type CreditPack = {
+    key: string;
+    label: string;
+};
+
 export type Passkey = {
     id: number;
     name: string;

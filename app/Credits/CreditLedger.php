@@ -34,6 +34,22 @@ final class CreditLedger
     }
 
     /**
+     * The purchase entry of a pack. Call it in a transaction with the row of the user locked: a
+     * second purchase with the key fails at the unique index.
+     */
+    public function postPurchase(User $user, Money $amount, string $idempotencyKey): CreditEntry
+    {
+        $entry = new CreditEntry;
+        $entry->user_id = $user->id;
+        $entry->type = CreditEntryType::Purchase;
+        $entry->amount = $amount;
+        $entry->idempotency_key = $idempotencyKey;
+        $entry->save();
+
+        return $entry;
+    }
+
+    /**
      * The charge entry of a saved charges row. Call it in the transaction that saved the row: a
      * second charge for the generation fails at the unique index.
      */

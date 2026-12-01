@@ -20,6 +20,7 @@ const page = vi.hoisted(() => ({
             },
             balance: null as string | null,
         },
+        creditPacks: [{ key: 'usd_5', label: '$5.00' }],
     },
 }));
 
@@ -27,6 +28,11 @@ vi.mock('@inertiajs/vue3', async () => {
     const vue = await import('vue');
 
     return {
+        useForm: (
+            await vi.importActual<typeof import('@inertiajs/vue3')>(
+                '@inertiajs/vue3',
+            )
+        ).useForm,
         usePage: () => page,
         router: { flushAll: () => undefined },
         // A plain anchor: the header needs no navigation in this test.
@@ -100,9 +106,21 @@ describe('AppHeader', () => {
         expect(shownAtEachWidth(badge)).toBe(true);
     });
 
-    it('shows no balance for a null balance', async () => {
+    it('shows the Buy credits button next to the balance, at each width', async () => {
+        const root = await render('$0.00');
+
+        const button = root.querySelector('[data-test=buy-credits-button]')!;
+        expect(button.textContent?.trim()).toBe('Buy credits');
+        expect(
+            button.previousElementSibling?.matches('[data-slot=balance]'),
+        ).toBe(true);
+        expect(shownAtEachWidth(button)).toBe(true);
+    });
+
+    it('shows no balance and no Buy credits button for a null balance', async () => {
         const root = await render(null);
 
         expect(root.querySelector('[data-slot=balance]')).toBeNull();
+        expect(root.querySelector('[data-test=buy-credits-button]')).toBeNull();
     });
 });

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\CreditPurchaseController;
 use App\Http\Controllers\EstimateController;
 use App\Http\Controllers\GenerationController;
 use App\Http\Controllers\HistoryController;
@@ -23,6 +24,7 @@ Route::middleware(['auth'])->group(function () {
     Route::post('generations/estimate', EstimateController::class)->middleware('throttle:estimates')->name('generations.estimate');
     Route::get('generations/{generation}', [GenerationController::class, 'show'])->name('generations.show');
     Route::post('generations/{generation}/retry', RetryGenerationController::class)->name('generations.retry');
+    Route::post('credits/purchases', CreditPurchaseController::class)->name('credits.purchase');
 });
 
 require __DIR__.'/settings.php';
