@@ -21,6 +21,7 @@ Route::middleware(['auth'])->group(function () {
     Route::post('generations', [GenerationController::class, 'store'])->name('generations.store');
     Route::post('generations/estimate', EstimateController::class)->middleware('throttle:estimates')->name('generations.estimate');
     Route::get('generations/{generation}', [GenerationController::class, 'show'])->name('generations.show');
+    Route::post('generations/{generation}/retry', [GenerationController::class, 'retry'])->name('generations.retry');
 });
 
 require __DIR__.'/settings.php';

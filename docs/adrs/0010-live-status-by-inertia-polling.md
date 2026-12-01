@@ -31,7 +31,7 @@ Rejected options:
 
 ## Consequences
 
-- Each poll is one authorized GET of the page with a partial reload of `generations`. The page's controller must stay cheap: one paginated query.
+- Each poll is one authorized GET of the page with a partial reload of `generations`. The page's controller must stay cheap: one paginated query, plus at most one cache read of the price list when a row shows the cost of "Try again" (`PricingCatalog::cached()`, ADR 0006). A poll never calls Pixelforge.
 - The page must tell the terminal statuses apart from the in-flight ones, to know when to start and stop the poll.
 - A status reaches the page up to 2 s plus the time of one request after the server writes it, and later in a hidden tab.
 - A failed poll never shows an old status as live, and the page recovers by itself on the next good response.

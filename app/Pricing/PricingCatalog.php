@@ -98,6 +98,16 @@ final class PricingCatalog
         }
     }
 
+    /**
+     * The price list for a page that shows an estimate: the last good copy, Fresh or Stale by its
+     * age, else the bundled one. One cache read. It never fetches and never takes the lock, so a
+     * polled page never waits on Pixelforge (ADR 0010).
+     */
+    public function cached(): PriceList
+    {
+        return $this->lastGood() ?? $this->fallback();
+    }
+
     private function fetch(): PriceList
     {
         $response = self::response($this->container->make(Pixelforge::class)->getPricing());

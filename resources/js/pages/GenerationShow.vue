@@ -64,6 +64,7 @@ const { stale, lastUpdated } = useStatusPoll(['generation'], inFlight);
                         />
                         <FailureNote
                             v-if="generation.failure"
+                            :generation-id="generation.id"
                             :failure="generation.failure"
                         />
                         <GenerationDetails :generation="generation" />

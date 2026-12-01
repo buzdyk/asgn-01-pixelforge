@@ -6,6 +6,7 @@ use App\Enums\GenerationStatus;
 use App\Models\Generation;
 use App\Money\Money;
 use App\Pixelforge\FailureMessage;
+use App\Pricing\GenerationEstimator;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -37,14 +38,9 @@ class HistoryRowResource extends JsonResource
             // The slot wait of ADR 0014; waiting_since stays as a record after the row moves on.
             'waiting_for_slot' => $generation->status === GenerationStatus::Pending && $generation->waiting_since !== null,
             'image' => $this->image($generation),
-            'estimate' => [
-                'min' => $generation->estimate_min->format(),
-                'max' => $generation->estimate_max->format(),
-                'min_exact' => $generation->estimate_min->formatFull(),
-                'max_exact' => $generation->estimate_max->formatFull(),
-            ],
+            'estimate' => self::range($generation->estimate_min, $generation->estimate_max),
             'charge' => $this->charge($generation),
-            'failure' => $this->failure($generation),
+            'failure' => $this->failure($request, $generation),
             'created_at' => $generation->created_at?->utc()->toIso8601ZuluString(),
         ];
     }
@@ -92,14 +88,49 @@ class HistoryRowResource extends JsonResource
 
     /**
      * The message of the status and error code (ADR 0018), and the note that failed work cost
-     * nothing (ADR 0005). Null unless the row failed or was rejected.
+     * nothing (ADR 0005). Null unless the row failed or was rejected. can_retry is true for an
+     * internal_error failure with no "Try again" copy yet: the query loads retry_exists.
+     * retry_estimate is the cost of "Try again" before the click (ui.md §1): the estimate of the
+     * copy at the cached price list, not the stored estimate of the row. It makes no Pixelforge
+     * call, so the poll stays cheap (ADR 0010). Its source says when the prices may be out of date
+     * (ADR 0006). Null when the row cannot retry.
      *
-     * @return array{message: string, note: string}|null
+     * @return array{message: string, note: string, can_retry: bool, retry_estimate: array{min: string, max: string, min_exact: string, max_exact: string, source: string}|null}|null
      */
-    private function failure(Generation $generation): ?array
+    private function failure(Request $request, Generation $generation): ?array
     {
         $message = FailureMessage::for($generation->status, $generation->error_code, $generation->error_message);
 
-        return $message === null ? null : ['message' => $message, 'note' => FailureMessage::NOTE];
+        if ($message === null) {
+            return null;
+        }
+
+        $canRetry = $generation->failedWithRetryableError() && ! $generation->retry_exists;
+        $retryEstimate = $canRetry ? app(GenerationEstimator::class)->shown($request, $generation->retryCopy()) : null;
+
+        return [
+            'message' => $message,
+            'note' => FailureMessage::NOTE,
+            'can_retry' => $canRetry,
+            'retry_estimate' => $retryEstimate === null ? null : [
+                ...self::range($retryEstimate->userMin, $retryEstimate->userMax),
+                'source' => $retryEstimate->source->value,
+            ],
+        ];
+    }
+
+    /**
+     * A user amount range as the screen shows it (ADR 0004).
+     *
+     * @return array{min: string, max: string, min_exact: string, max_exact: string}
+     */
+    private static function range(Money $min, Money $max): array
+    {
+        return [
+            'min' => $min->format(),
+            'max' => $max->format(),
+            'min_exact' => $min->formatFull(),
+            'max_exact' => $max->formatFull(),
+        ];
     }
 }
