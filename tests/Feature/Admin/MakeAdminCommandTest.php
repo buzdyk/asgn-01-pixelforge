@@ -25,6 +25,14 @@ test('app:admin makes an active user an admin', function () {
     expect($user->fresh()?->is_admin)->toBeTrue();
 });
 
+test('app:admin finds the user whatever the case of the email', function () {
+    $user = User::factory()->create(['email' => 'ops@example.com']);
+
+    appAdmin($this, ['email' => 'Ops@Example.COM'])->assertExitCode(0);
+
+    expect($user->fresh()?->is_admin)->toBeTrue();
+});
+
 test('app:admin on an admin keeps the admin and exits 0', function () {
     $user = User::factory()->admin()->create(['email' => 'ops@example.com']);
 
