@@ -95,7 +95,7 @@ final class SubmitGeneration implements ShouldQueue
     }
 
     /**
-     * The row stays pending in failed_jobs, for a resend with the same key.
+     * The job lands in failed_jobs; the row stays pending, for a resend with the same key.
      */
     public function failed(?Throwable $e): void
     {

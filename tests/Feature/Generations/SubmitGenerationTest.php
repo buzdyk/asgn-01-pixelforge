@@ -6,7 +6,9 @@ use App\Models\Charge;
 use App\Models\Generation;
 use App\Pixelforge\Data\Generation as Snapshot;
 use App\Pixelforge\GenerationSync;
+use App\Pixelforge\PixelforgeNotConfigured;
 use App\Pixelforge\RetryPolicy;
+use App\Pixelforge\UnknownGeneration;
 use Illuminate\Http\Client\Request;
 use Illuminate\Queue\Jobs\FakeJob;
 use Illuminate\Support\Facades\Artisan;
@@ -362,7 +364,8 @@ test('after an unknown outcome on an earlier attempt, no last answer rejects the
     'invalid_api_key' => ['error-invalid-api-key', 401],
 ]);
 
-test('any other throwable fails the job on its first try and the row stays pending', function (Closure $arrange) {
+test('any other throwable fails the job on its first try, logs the failure and the row stays pending', function (Closure $arrange, string $exception) {
+    $log = Log::spy();
     $generation = Generation::factory()->create();
     $arrange($generation);
     SubmitGeneration::dispatch($generation->id)->onConnection('database');
@@ -372,11 +375,17 @@ test('any other throwable fails the job on its first try and the row stays pendi
     expect(DB::table('jobs')->count())->toBe(0)
         ->and(DB::table('failed_jobs')->count())->toBe(1);
     expectStillPending($generation);
+    // The exception handler reports the throwable too; one error is the log of failed().
+    $log->shouldHaveReceived('error')->withArgs(
+        fn (mixed $message, mixed $context = []) => is_array($context)
+            && ($context['generation_id'] ?? null) === $generation->id
+            && ($context['exception'] ?? null) === $exception,
+    )->once();
 })->with([
-    'a 2xx body that does not map' => [fn (Generation $generation) => Http::fake([SUBMIT_URL => Http::response(['id' => 'gen_1'], 202)])],
+    'a 2xx body that does not map' => [fn (Generation $generation) => Http::fake([SUBMIT_URL => Http::response(['id' => 'gen_1'], 202)]), UnexpectedValueException::class],
     'a 202 of no known row' => [fn (Generation $generation) => Http::fake([SUBMIT_URL => Http::response(
         array_replace(pixelforgeFixture('generation-queued'), ['metadata' => ['local_id' => '0193a1b2-0000-7000-8000-000000000000']]),
         202,
-    )])],
-    'no Pixelforge configured' => [fn (Generation $generation) => config(['services.pixelforge.api_key' => null])],
+    )]), UnknownGeneration::class],
+    'no Pixelforge configured' => [fn (Generation $generation) => config(['services.pixelforge.api_key' => null]), PixelforgeNotConfigured::class],
 ]);
