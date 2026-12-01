@@ -21,9 +21,12 @@ On create, the container installs the Composer and pnpm dependencies, copies `.e
 `APP_KEY` and the Postgres data.
 
 The app uses Postgres only, no SQLite. The container sets `DB_CONNECTION=pgsql` and the other
-`DB_*` variables of the `postgres` service in its environment, and they win over `.env`. The dev
-database is `pixelforge`. The tests use `pixelforge_testing` on the same service (`phpunit.xml`), so
-`php artisan test` leaves the dev database as it was. The postgres image creates
+`DB_*` variables of the `postgres` service in its environment, and they win over `.env`. The
+database names come from `.env`: the dev database is `DB_DATABASE` (`pixelforge`), and the tests use
+`DB_TEST_DATABASE` (`pixelforge_testing`) on the same service (`tests/bootstrap.php`), so
+`php artisan test` leaves the dev database as it was. Each worktree that `make worktree` creates gets
+its own `pixelforge_<name>` and `pixelforge_<name>_test`; `make worktree-remove NAME=<name>` drops
+them (ADR [0003](docs/adrs/0003-each-worktree-has-its-own-databases.md)). The postgres image creates
 `pixelforge_testing` on its first start with an empty volume
 (`.devcontainer/postgres-init/`). A volume that already had data when the script was added lacks it; create it once:
 

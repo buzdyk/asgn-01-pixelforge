@@ -17,11 +17,11 @@ services:
     # GH_TOKEN, LINEAR_API_KEY and the git author (gitignored; initializeCommand creates it).
     env_file: .env
     # The real environment wins over the app's .env, so the app uses Postgres in the container.
+    # DB_DATABASE is not here: each checkout names its own in .env (see scripts/worktree.sh).
     environment:
       DB_CONNECTION: pgsql
       DB_HOST: postgres
       DB_PORT: "5432"
-      DB_DATABASE: pixelforge
       DB_USERNAME: pixelforge
       DB_PASSWORD: pixelforge
     depends_on:

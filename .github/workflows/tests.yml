@@ -34,7 +34,8 @@ jobs:
           --health-timeout 5s
           --health-retries 10
 
-    # The job environment wins over .env; phpunit.xml sets DB_CONNECTION and DB_DATABASE.
+    # The job environment wins over .env. Pest connects to DB_TEST_DATABASE of .env
+    # (tests/bootstrap.php), pixelforge_testing, the database of the service.
     env:
       DB_HOST: 127.0.0.1
       DB_PORT: 5432
