@@ -67,17 +67,27 @@ it('accepts a header with several v1 when one matches', function () {
 it('rejects a request with no signature header', function () {
     Log::spy();
 
-    postWebhook(eventBody(), [])
+    postWebhook(eventBody(), ['Pixelforge-Event-Id' => 'evt_123'])
         ->assertStatus(400)
+        ->assertHeader('Content-Type', 'text/plain; charset=utf-8')
         ->assertContent('Invalid signature.');
 
-    Log::shouldHaveReceived('warning')->once();
+    Log::shouldHaveReceived('warning')
+        ->with('Pixelforge webhook rejected: invalid signature.', ['event_id' => 'evt_123'])
+        ->once();
 });
 
 it('rejects a malformed signature header', function (string $header) {
-    $response = postWebhook(eventBody(), ['Pixelforge-Signature' => $header]);
+    Log::spy();
 
-    $response->assertStatus(400)->assertContent('Invalid signature.');
+    postWebhook(eventBody(), ['Pixelforge-Signature' => $header, 'Pixelforge-Event-Id' => 'evt_123'])
+        ->assertStatus(400)
+        ->assertHeader('Content-Type', 'text/plain; charset=utf-8')
+        ->assertContent('Invalid signature.');
+
+    Log::shouldHaveReceived('warning')
+        ->with('Pixelforge webhook rejected: invalid signature.', ['event_id' => 'evt_123'])
+        ->once();
 })->with([
     'no t' => ['v1=abcdef'],
     'no v1' => ['t=1764576000'],
@@ -89,14 +99,18 @@ it('rejects a wrong secret', function () {
     $body = eventBody();
 
     postWebhook($body, ['Pixelforge-Signature' => signedHeader($body, secret: 'whsec_other')])
-        ->assertStatus(400);
+        ->assertStatus(400)
+        ->assertHeader('Content-Type', 'text/plain; charset=utf-8')
+        ->assertContent('Invalid signature.');
 });
 
 it('rejects a body changed by one byte', function () {
     $body = eventBody();
 
     postWebhook($body.' ', ['Pixelforge-Signature' => signedHeader($body)])
-        ->assertStatus(400);
+        ->assertStatus(400)
+        ->assertHeader('Content-Type', 'text/plain; charset=utf-8')
+        ->assertContent('Invalid signature.');
 });
 
 it('rejects a signature more than 300 s from now', function (int $offset, int $status) {

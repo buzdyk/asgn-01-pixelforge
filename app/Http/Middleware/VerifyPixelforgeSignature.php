@@ -13,8 +13,6 @@ class VerifyPixelforgeSignature
     public function __construct(private readonly SignatureVerifier $verifier) {}
 
     /**
-     * Handle an incoming request.
-     *
      * @param  Closure(Request): (Response)  $next
      */
     public function handle(Request $request, Closure $next): Response
