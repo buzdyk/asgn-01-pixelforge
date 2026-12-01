@@ -246,3 +246,14 @@ test('an entry reads its type as the enum and its amount as Money', function () 
         ->and($entry->amount)->toBeInstanceOf(Money::class)
         ->and($entry->user->id)->toBe($context['user_id']);
 });
+
+test('an index leads with user_id, for the balance of a user', function () {
+    // A foreign key adds no index on Postgres; CreditLedger::balance() filters by user_id.
+    $definitions = DB::table('pg_indexes')
+        ->where('schemaname', DB::raw('current_schema()'))
+        ->where('tablename', 'credit_entries')
+        ->pluck('indexdef');
+
+    expect($definitions->contains(fn (string $definition) => preg_match('/ USING \w+ \(user_id[,)]/', $definition) === 1))
+        ->toBeTrue("No index of credit_entries leads with user_id:\n".$definitions->implode("\n"));
+});

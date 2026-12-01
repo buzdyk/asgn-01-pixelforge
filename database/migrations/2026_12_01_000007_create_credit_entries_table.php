@@ -37,6 +37,8 @@ return new class extends Migration
 
             // One hold, one release and one charge for each generation.
             $table->unique(['generation_id', 'type']);
+            // The balance sums the entries of one user; a foreign key adds no index on Postgres.
+            $table->index('user_id');
         });
 
         DB::statement(<<<'SQL'
