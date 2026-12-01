@@ -32,6 +32,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable|null $started_at
  * @property CarbonImmutable|null $completed_at
+ * @property string|null $processing_event The raw body of the generation.processing event, kept for [reorder] only.
  */
 #[Table('fake_pixelforge_generations', keyType: 'string', incrementing: false)]
 #[WithoutTimestamps]
@@ -84,6 +85,11 @@ class FakeGeneration extends Model
             'started_at' => self::time($this->started_at),
             'completed_at' => self::time($this->completed_at),
         ];
+    }
+
+    public function hasKeyword(Keyword $keyword): bool
+    {
+        return in_array($keyword->value, $this->keywords, true);
     }
 
     private static function time(?CarbonImmutable $time): ?string

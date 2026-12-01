@@ -34,7 +34,7 @@ final class FakePixelforge implements Pixelforge
     ];
 
     /** The token tables of GET /v1/pricing. */
-    private const TOKENS = [
+    public const TOKENS = [
         'characters_per_text_token' => 4,
         'text_token_variance' => 0.15,
         'per_reference_image' => 765,
@@ -49,6 +49,9 @@ final class FakePixelforge implements Pixelforge
             'high' => ['min' => 1000, 'max' => 8000],
         ],
     ];
+
+    /** The image of each succeeded generation, a file of public/. */
+    public const PLACEHOLDER_IMAGE = 'fake-pixelforge-placeholder.png';
 
     /** Generations queued or processing at once. */
     private const CONCURRENCY_LIMIT = 3;
@@ -86,7 +89,7 @@ final class FakePixelforge implements Pixelforge
         }
 
         try {
-            return DB::transaction(function () use ($params, $idempotencyKey, $paramsHash, $keywords): Generation {
+            $created = DB::transaction(function () use ($params, $idempotencyKey, $paramsHash, $keywords): Generation|FakeGeneration {
                 DB::select('select pg_advisory_xact_lock(?)', [self::CREATE_LOCK]);
 
                 // A create with the same key may have stored its row since the lookup above:
@@ -105,7 +108,7 @@ final class FakePixelforge implements Pixelforge
                     throw FakeErrors::concurrencyLimitExceeded();
                 }
 
-                return Generation::fromArray(self::store($params, $idempotencyKey, $paramsHash, $keywords)->toApi());
+                return self::store($params, $idempotencyKey, $paramsHash, $keywords);
             });
         } catch (UniqueConstraintViolationException) {
             // A create with the same key stored its row first: answer as its replay.
@@ -114,6 +117,15 @@ final class FakePixelforge implements Pixelforge
                 $paramsHash,
             );
         }
+
+        if ($created instanceof Generation) {
+            return $created;
+        }
+
+        // After the commit, so that the queue worker finds the row.
+        AdvanceFakeGeneration::afterCreate($created);
+
+        return Generation::fromArray($created->toApi());
     }
 
     public function getGeneration(string $id): Generation

@@ -14,8 +14,12 @@ use App\Pixelforge\GenerationStatus;
 use App\Pixelforge\PixelforgeRequestFailed;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Lottery;
 use Tests\Feature\Pixelforge\Fake\FakeRows;
+
+// The lifecycle jobs of a create have their own tests (FakeLifecycleTest).
+beforeEach(fn () => Queue::fake());
 
 afterEach(fn () => Lottery::determineResultsNormally());
 
