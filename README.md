@@ -1,17 +1,45 @@
 # PixelForge
 
+[![tests](https://github.com/buzdyk/asgn-01-pixelforge/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/buzdyk/asgn-01-pixelforge/actions/workflows/tests.yml?query=branch%3Amain)
+
 A Laravel 13 app built from the official Vue starter kit: Inertia 3, Vue 3 with TypeScript,
-Tailwind, shadcn-vue and Fortify auth. It uses SQLite for now.
+Tailwind, shadcn-vue and Fortify auth.
+
+## Start the devcontainer
+
+The devcontainer is a docker-compose setup in `.devcontainer/`: an `app` service with PHP 8.4,
+Composer, Node LTS, pnpm, Playwright with Chromium, Claude Code, tmux, `gh` and `linear`, and a
+`postgres` service (Postgres 19, the major of production) with its data in a named volume.
+
+1. Fill in `.devcontainer/.env` (created from `.devcontainer/.env.example` on the first start):
+   `GH_TOKEN`, `LINEAR_API_KEY`, `GIT_USER_NAME` and `GIT_USER_EMAIL`.
+2. Start it: "Reopen in Container" in VS Code, or `make shell` in a terminal. After a change to
+   `.devcontainer/`, run `make rebuild`.
+
+On create, the container installs the Composer and pnpm dependencies, copies `.env.example` to
+`.env` if `.env` is missing, and generates `APP_KEY` if it is empty. A rebuild keeps `.env`,
+`APP_KEY` and the Postgres data.
+
+The app uses Postgres only, no SQLite. The container sets `DB_CONNECTION=pgsql` and the other
+`DB_*` variables of the `postgres` service in its environment, and they win over `.env`. The
+database names come from `.env`: the dev database is `DB_DATABASE` (`pixelforge`), and the tests use
+`DB_TEST_DATABASE` (`pixelforge_testing`) on the same service (`tests/bootstrap.php`), so
+`php artisan test` leaves the dev database as it was. Each worktree that `make worktree` creates gets
+its own `pixelforge_<name>` and `pixelforge_<name>_test`; `make worktree-remove NAME=<name>` drops
+them (ADR [0003](docs/adrs/0003-each-worktree-has-its-own-databases.md)). The postgres image creates
+`pixelforge_testing` on its first start with an empty volume
+(`.devcontainer/postgres-init/`). A volume that already had data when the script was added lacks it; create it once:
+
+```bash
+php artisan tinker --execute "DB::statement('CREATE DATABASE pixelforge_testing')"
+```
 
 ## Run the app in the devcontainer
 
-The devcontainer has PHP 8.4, Composer, Node and pnpm. Open a shell in it with `make shell`.
-
-The first time, install the dependencies, create `.env` and the SQLite database, and run the
-migrations:
+The first time, run the migrations:
 
 ```bash
-composer run setup
+php artisan migrate
 ```
 
 Then start the app:
@@ -22,14 +50,48 @@ composer run dev
 
 This runs the PHP server, the queue worker, the log viewer and Vite. Open
 <http://localhost:8000> in a browser on the host. From there you can register, log in and log
-out.
+out. You can also start the servers one by one: `php artisan serve` and `pnpm dev`.
 
-The devcontainer publishes port 8000 (the PHP server) and port 5173 (Vite) to the host. It sets
-`SERVER_HOST` and `VITE_HOST` to `0.0.0.0`, so both servers listen on all interfaces inside the
-container only. After a change to `.devcontainer/`, run `make rebuild`.
+The devcontainer publishes port 8000 (the PHP server) and port 5173 (Vite, with HMR) to the host.
+It sets `SERVER_HOST` and `VITE_HOST` to `0.0.0.0`, so both servers listen on all interfaces
+inside the container only.
 
 Ports 8000 and 5173 must be free on the host, or `make shell` fails with "port is already
 allocated": stop the other devcontainer, app or dev server that uses them first.
+
+## Take a page screenshot
+
+Playwright and its headless Chromium are installed globally in the devcontainer. With the app
+running, save a screenshot of a page:
+
+```bash
+playwright screenshot --browser chromium --full-page http://localhost:8000/login login.png
+```
+
+For more steps (log in, click, wait), write a script and point `NODE_PATH` at the global
+modules:
+
+```js
+// shot.cjs
+const { chromium } = require('playwright');
+
+(async () => {
+    const [url, path] = process.argv.slice(2);
+    const browser = await chromium.launch();
+    const page = await browser.newPage({
+        viewport: { width: 1280, height: 800 },
+    });
+    await page.goto(url, { waitUntil: 'networkidle' });
+    await page.screenshot({ path, fullPage: true });
+    await browser.close();
+})();
+```
+
+The script is CommonJS: `NODE_PATH` works for `require`, and the ES module loader ignores it.
+
+```bash
+NODE_PATH="$(npm root -g)" node shot.cjs http://localhost:8000/login login.png
+```
 
 ## Tests
 

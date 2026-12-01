@@ -9,9 +9,38 @@ on:
 permissions:
   contents: read
 
+# A new push to a PR cancels the older run of that PR; runs on main all finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   ci:
     runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        # The major of the devcontainer's postgres service.
+        image: postgres:19
+        env:
+          POSTGRES_DB: pixelforge_testing
+          POSTGRES_USER: pixelforge
+          POSTGRES_PASSWORD: pixelforge
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U pixelforge -d pixelforge_testing"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    # The job environment wins over .env. Pest connects to DB_TEST_DATABASE of .env
+    # (tests/bootstrap.php), pixelforge_testing, the database of the service.
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_USERNAME: pixelforge
+      DB_PASSWORD: pixelforge
 
     steps:
       - name: Checkout code
@@ -23,6 +52,7 @@ jobs:
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: '8.4'
+          extensions: pdo_pgsql
           tools: composer:v2
           coverage: none
 
@@ -35,10 +65,47 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '22'
+          # The devcontainer's Node feature is lts.
+          node-version: 'lts/*'
+          cache: pnpm
 
-      - name: Setup Application
-        run: composer setup
+      - name: Get Composer cache directory
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
 
-      - name: Run CI Checks
-        run: composer ci:check
+      - name: Cache Composer packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: ${{ runner.os }}-composer-${{ hashFiles('composer.lock') }}
+          restore-keys: ${{ runner.os }}-composer-
+
+      - name: Install
+        id: install
+        run: |
+          composer install --no-interaction --no-progress
+          pnpm install --frozen-lockfile
+          cp .env.example .env
+          php artisan key:generate
+          pnpm build
+
+      # Each check runs even when an earlier check fails, so one run shows every failure.
+      - name: Pint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: composer lint
+
+      - name: Larastan
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: composer analyse
+
+      - name: ESLint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm lint
+
+      - name: vue-tsc
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm typecheck
+
+      - name: Pest
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: composer test
