@@ -27,9 +27,11 @@ use UnexpectedValueException;
 /**
  * Sends a pending generation to Pixelforge, with its id as the Idempotency-Key and
  * metadata.local_id, so a retry or a resend replays the same generation (ADR 0007). A retryable
- * error releases the job with the delay of the RetryPolicy (ADR 0012). The row becomes rejected
- * only when no create of it had an unknown outcome and the last answer proves Pixelforge created
- * nothing (ADR 0008): after an unknown outcome it stays pending, for a resend with the same key.
+ * error releases the job with the delay of the RetryPolicy (ADR 0012). Each release and each slot
+ * wait touches the row first, so the poll does not resend a row whose job waits (ADR 0015). The
+ * row becomes rejected only when no create of it had an unknown outcome and the last answer
+ * proves Pixelforge created nothing (ADR 0008): after an unknown outcome it stays pending, for a
+ * resend with the same key.
  *
  * A full slot limit of the account is a wait, not an error (ADR 0014): our own in-flight rows and
  * the waits ahead of this one at the limit (the local gate), or a 429 concurrency_limit_exceeded.
@@ -51,6 +53,9 @@ final class SubmitGeneration implements ShouldQueue
 
     /** The error code of a row that waited too long for a free slot. */
     public const SLOT_WAIT_CODE = 'concurrency_limit_exceeded';
+
+    /** The top of the jitter of a slot wait, in seconds: the floor of its delay is random up to it. */
+    public const SLOT_WAIT_JITTER_MAX_SECONDS = 10;
 
     /**
      * Any exception fails the job at once: only the RetryPolicy decides on a retry, by release().
@@ -115,6 +120,8 @@ final class SubmitGeneration implements ShouldQueue
             $delay = $policy->delay($e, $this->priorErrorAttempts + $this->attempts());
 
             if ($delay !== null) {
+                // Every release touches the row, so the poll does not take a waiting row for dead.
+                $generation->touch();
                 $this->release($delay);
             } else {
                 $this->giveUp($generation, $sync, $e);
@@ -190,7 +197,7 @@ final class SubmitGeneration implements ShouldQueue
         $generation->touch();
 
         $maxRetryAfter = config()->integer('services.pixelforge.retry.max_retry_after_seconds');
-        $delay = max(min($retryAfter ?? 5, $maxRetryAfter), random_int(5, 10));
+        $delay = max(min($retryAfter ?? 5, $maxRetryAfter), random_int(5, self::SLOT_WAIT_JITTER_MAX_SECONDS));
 
         if ($this->job instanceof SyncJob) {
             $this->release($delay);
