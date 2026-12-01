@@ -20,8 +20,8 @@ use InvalidArgumentException;
 
 /**
  * Pixelforge in the app, on the fake_pixelforge_generations table (ADR 0009). It answers as the
- * docs say (https://pixelforge.promptedit.dev/docs), and throws each error as the
- * PixelforgeRequestFailed that HttpPixelforge throws for the same answer.
+ * docs say (https://pixelforge.promptedit.dev/docs), and throws each error as the typed
+ * PixelforgeRequestFailed that HttpPixelforge throws for the same answer (FakeErrors).
  */
 final class FakePixelforge implements Pixelforge
 {

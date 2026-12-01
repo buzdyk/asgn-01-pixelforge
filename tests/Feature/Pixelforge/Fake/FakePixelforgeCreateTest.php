@@ -3,6 +3,11 @@
 use App\Enums\GenerationQuality;
 use App\Enums\GenerationSize;
 use App\Pixelforge\Data\CreateGenerationParams;
+use App\Pixelforge\Errors\ConcurrencyLimitExceeded;
+use App\Pixelforge\Errors\ContentPolicyViolation;
+use App\Pixelforge\Errors\IdempotencyKeyReused;
+use App\Pixelforge\Errors\NotFound;
+use App\Pixelforge\Errors\Overloaded;
 use App\Pixelforge\Fake\FakeGeneration;
 use App\Pixelforge\Fake\FakePixelforge;
 use App\Pixelforge\GenerationStatus;
@@ -13,7 +18,7 @@ use Tests\Feature\Pixelforge\Fake\FakeRows;
 
 afterEach(fn () => Lottery::determineResultsNormally());
 
-it('answers an error as the http driver would and stores nothing', function (Closure $arrange, Closure $act, int $status, string $code, string $type, ?int $retryAfter) {
+it('answers an error as the http driver would and stores nothing', function (Closure $arrange, Closure $act, int $status, string $code, string $type, ?int $retryAfter, string $class, bool $retryable) {
     $arrange();
     $rows = FakeGeneration::query()->count();
 
@@ -21,7 +26,9 @@ it('answers an error as the http driver would and stores nothing', function (Clo
         $act();
         $this->fail('The fake answered with no error.');
     } catch (PixelforgeRequestFailed $e) {
-        expect($e->status)->toBe($status)
+        expect($e::class)->toBe($class)
+            ->and($e->retryable())->toBe($retryable)
+            ->and($e->status)->toBe($status)
             ->and($e->errorCode)->toBe($code)
             ->and($e->type)->toBe($type)
             ->and($e->retryAfter)->toBe($retryAfter)
@@ -33,22 +40,22 @@ it('answers an error as the http driver would and stores nothing', function (Clo
     'the [blocked] keyword' => [
         fn () => null,
         fn () => FakeRows::pixelforge()->createGeneration(new CreateGenerationParams('A cat [blocked]'), 'key-1'),
-        400, 'content_policy_violation', 'invalid_request_error', null,
+        400, 'content_policy_violation', 'invalid_request_error', null, ContentPolicyViolation::class, false,
     ],
     'the [blocked] keyword in upper case' => [
         fn () => null,
         fn () => FakeRows::pixelforge()->createGeneration(new CreateGenerationParams('A cat [BLOCKED]'), 'key-1'),
-        400, 'content_policy_violation', 'invalid_request_error', null,
+        400, 'content_policy_violation', 'invalid_request_error', null, ContentPolicyViolation::class, false,
     ],
     'the [overloaded] keyword' => [
         fn () => null,
         fn () => FakeRows::pixelforge()->createGeneration(new CreateGenerationParams('A cat [Overloaded]'), 'key-1'),
-        503, 'overloaded', 'api_error', 2,
+        503, 'overloaded', 'api_error', 2, Overloaded::class, true,
     ],
     'a random 503' => [
         fn () => Lottery::alwaysWin(),
         fn () => FakeRows::pixelforge(randomFailures: true)->createGeneration(new CreateGenerationParams('A cat'), 'key-1'),
-        503, 'overloaded', 'api_error', 2,
+        503, 'overloaded', 'api_error', 2, Overloaded::class, true,
     ],
     'three generations queued or processing' => [
         function () {
@@ -57,17 +64,17 @@ it('answers an error as the http driver would and stores nothing', function (Clo
             FakeRows::store(['status' => GenerationStatus::Processing]);
         },
         fn () => FakeRows::pixelforge()->createGeneration(new CreateGenerationParams('A cat'), 'key-1'),
-        429, 'concurrency_limit_exceeded', 'rate_limit_error', 5,
+        429, 'concurrency_limit_exceeded', 'rate_limit_error', 5, ConcurrencyLimitExceeded::class, true,
     ],
     'a known key with other params' => [
         fn () => FakeRows::pixelforge()->createGeneration(new CreateGenerationParams('A cat'), 'key-1'),
         fn () => FakeRows::pixelforge()->createGeneration(new CreateGenerationParams('A dog'), 'key-1'),
-        409, 'idempotency_key_reused', 'idempotency_error', null,
+        409, 'idempotency_key_reused', 'idempotency_error', null, IdempotencyKeyReused::class, false,
     ],
     'an unknown id' => [
         fn () => null,
         fn () => FakeRows::pixelforge()->getGeneration('gen_01JC2Z8Q4N6V0M3H7X5T9R2B1K'),
-        404, 'not_found', 'invalid_request_error', null,
+        404, 'not_found', 'invalid_request_error', null, NotFound::class, false,
     ],
 ]);
 

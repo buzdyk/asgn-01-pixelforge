@@ -5,8 +5,9 @@ namespace App\Pixelforge\Fake;
 use App\Pixelforge\PixelforgeRequestFailed;
 
 /**
- * The documented error answers of Pixelforge, as the PixelforgeRequestFailed that HttpPixelforge
- * builds from each of them (https://pixelforge.promptedit.dev/docs#errors).
+ * The documented error answers of Pixelforge (https://pixelforge.promptedit.dev/docs#errors). Each
+ * goes through PixelforgeRequestFailed::fromEnvelope(), as the answers of HttpPixelforge do, so the
+ * code picks the same typed exception.
  */
 final class FakeErrors
 {
@@ -35,15 +36,15 @@ final class FakeErrors
         return self::failed('GET', '/generations/'.rawurlencode($id), 404, 'not_found', 'invalid_request_error', 'No such generation.');
     }
 
-    /** The message of PixelforgeRequestFailed::fromResponse() for the same answer. */
+    /** The exception of PixelforgeRequestFailed::fromResponse() for the same answer. */
     private static function failed(string $method, string $path, int $status, string $code, string $type, string $message, ?int $retryAfter = null): PixelforgeRequestFailed
     {
-        return new PixelforgeRequestFailed(
-            message: "Pixelforge {$method} {$path} answered {$status} {$code}: {$message}",
-            status: $status,
-            errorCode: $code,
-            type: $type,
-            retryAfter: $retryAfter,
+        return PixelforgeRequestFailed::fromEnvelope(
+            $method,
+            $path,
+            $status,
+            ['type' => $type, 'code' => $code, 'message' => $message],
+            $retryAfter === null ? [] : ['Retry-After' => (string) $retryAfter],
         );
     }
 }
