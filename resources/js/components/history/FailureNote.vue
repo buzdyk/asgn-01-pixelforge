@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { useForm } from '@inertiajs/vue3';
+import { useForm, usePage } from '@inertiajs/vue3';
 import { RotateCcw } from '@lucide/vue';
-import { computed } from 'vue';
+import { computed, watch } from 'vue';
 import RetryGenerationController from '@/actions/App/Http/Controllers/RetryGenerationController';
 import CreditsNotice from '@/components/CreditsNotice.vue';
 import { estimateExact, estimateText } from '@/components/history/estimate';
@@ -20,6 +20,15 @@ const form = useForm({});
 // The refusal of a "Try again" that the balance does not cover (ADR 0011): no copy was made.
 const creditsError = computed(
     () => (form.errors as Record<string, string | undefined>).credits,
+);
+
+// A purchase changes the shared balance: the refusal no longer holds, so it goes.
+const page = usePage();
+watch(
+    () => page.props.auth.balance,
+    () => {
+        form.clearErrors();
+    },
 );
 
 function tryAgain(): void {
