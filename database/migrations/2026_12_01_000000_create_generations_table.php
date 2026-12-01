@@ -47,6 +47,8 @@ return new class extends Migration
             $table->index(['status', 'updated_at']);
             // The history of a user.
             $table->index(['user_id', 'created_at']);
+            // The target of the foreign key of charges, which ties a charge to the owner of its generation.
+            $table->unique(['id', 'user_id']);
         });
     }
 

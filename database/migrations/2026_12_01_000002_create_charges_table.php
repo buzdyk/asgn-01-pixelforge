@@ -14,8 +14,13 @@ return new class extends Migration
         Schema::create('charges', function (Blueprint $table) {
             $table->id();
             // At most one charge per generation, whatever the PHP code checks.
-            $table->foreignUuid('generation_id')->unique()->constrained()->restrictOnDelete();
+            $table->foreignUuid('generation_id')->unique();
             $table->foreignId('user_id')->constrained()->restrictOnDelete();
+            // The generation, and its owner: a charge of one user for the generation of another fails.
+            $table->foreign(['generation_id', 'user_id'])
+                ->references(['id', 'user_id'])
+                ->on('generations')
+                ->restrictOnDelete();
             // Money: bigint nanodollars (ADR 0002).
             $table->bigInteger('provider_cost');
             $table->bigInteger('user_charge');

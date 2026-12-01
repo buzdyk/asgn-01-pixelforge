@@ -19,23 +19,39 @@ test('a second charge for one generation fails at insert', function () {
     expect(Charge::query()->where('generation_id', $first->generation_id)->count())->toBe(1);
 });
 
+test('a charge for the generation of another user fails at insert', function () {
+    $generation = Generation::factory()->succeeded()->create();
+    $other = User::factory()->create();
+
+    // The savepoint of DB::transaction() keeps the test transaction usable after the error.
+    expect(fn () => DB::transaction(fn () => Charge::factory()->create([
+        'generation_id' => $generation->id,
+        'user_id' => $other->id,
+    ])))->toThrow(QueryException::class, 'charges_generation_id_user_id_foreign');
+
+    expect(Charge::query()->count())->toBe(0);
+});
+
 test('a user who has a charge cannot be deleted', function () {
-    // A user with no generation of their own, so only the foreign key of charges can stop the delete.
-    $user = User::factory()->create();
-    $charge = Charge::factory()->create(['user_id' => $user->id]);
+    $charge = Charge::factory()->create();
 
-    expect(fn () => DB::transaction(fn () => $user->delete()))
-        ->toThrow(QueryException::class, 'charges_user_id_foreign');
+    // A charge's user owns its generation, so the delete meets the foreign key of generations
+    // too; Postgres reports one of them. The restrict of charges.user_id is checked on the schema.
+    expect(fn () => DB::transaction(fn () => User::query()->whereKey($charge->user_id)->delete()))
+        ->toThrow(QueryException::class);
 
-    expect(User::query()->whereKey($user->id)->exists())->toBeTrue();
+    expect(User::query()->whereKey($charge->user_id)->exists())->toBeTrue();
     expect(Charge::query()->whereKey($charge->id)->count())->toBe(1);
+
+    $onDelete = DB::scalar("select confdeltype from pg_constraint where conname = 'charges_user_id_foreign'");
+    expect($onDelete)->toBe('r');
 });
 
 test('a generation that has a charge cannot be deleted', function () {
     $charge = Charge::factory()->create();
 
     expect(fn () => DB::transaction(fn () => Generation::query()->whereKey($charge->generation_id)->delete()))
-        ->toThrow(QueryException::class, 'charges_generation_id_foreign');
+        ->toThrow(QueryException::class, 'charges_generation_id_user_id_foreign');
 
     expect(Generation::query()->whereKey($charge->generation_id)->exists())->toBeTrue();
     expect(Charge::query()->count())->toBe(1);
