@@ -10,6 +10,7 @@ import type { GenerateForm } from '@/components/generate/types';
 import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
+import { shiftRowErrors } from '@/lib/rowErrors';
 
 const form = useForm<GenerateForm>({
     prompt: '',
@@ -28,13 +29,20 @@ const rowErrors = computed(() =>
     ),
 );
 
-// After a removal the indexes shift, so the row errors no longer match their rows.
-function clearRowErrors(): void {
-    const keys = Object.keys(form.errors).filter((key) =>
-        key.startsWith('reference_images.'),
+// After a removal the indexes shift: move each row error with its row.
+function shiftErrors(removed: number): void {
+    const { stale, shifted } = shiftRowErrors(
+        errors.value,
+        'reference_images',
+        removed,
     );
 
-    form.clearErrors(...(keys as (keyof GenerateForm)[]));
+    // clearErrors() with no field clears every error, not none.
+    if (stale.length > 0) {
+        form.clearErrors(...(stale as (keyof GenerateForm)[]));
+    }
+
+    form.setError(shifted as Partial<Record<keyof GenerateForm, string>>);
 }
 
 function submit(): void {
@@ -74,7 +82,7 @@ function submit(): void {
                 v-model="form.reference_images"
                 :error="form.errors.reference_images"
                 :row-errors="rowErrors"
-                @removed="clearRowErrors"
+                @removed="shiftErrors"
             />
 
             <div>

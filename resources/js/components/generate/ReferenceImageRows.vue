@@ -15,7 +15,7 @@ defineProps<{
 }>();
 
 const emit = defineEmits<{
-    removed: [];
+    removed: [index: number];
 }>();
 
 // Bound, not static: vue-tsc 3.3 reads the // of a static attribute as a comment.
@@ -50,7 +50,7 @@ async function add(): Promise<void> {
 async function remove(index: number): Promise<void> {
     urls.value = urls.value.filter((_, i) => i !== index);
     ids.value = ids.value.filter((_, i) => i !== index);
-    emit('removed');
+    emit('removed', index);
 
     await nextTick();
     addButton.value?.$el.focus();
