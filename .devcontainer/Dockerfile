@@ -1,6 +1,10 @@
 # Ubuntu 24.04: the ondrej/php PPA has no PHP 8.4 builds for 26.04, the image's current `ubuntu` tag.
 FROM mcr.microsoft.com/devcontainers/base:ubuntu-24.04
 
+# UTF-8 locale (C.utf8 ships with the image). Without it LANG is empty, and tmux draws every
+# non-ASCII character, such as Claude Code's logo and box lines, as `_`.
+ENV LANG=C.UTF-8 LC_ALL=C.UTF-8
+
 RUN apt-get update \
  && apt-get install -y --no-install-recommends tmux \
  && rm -rf /var/lib/apt/lists/*
