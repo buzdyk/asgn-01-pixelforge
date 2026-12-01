@@ -9,6 +9,9 @@
 .worktrees/
 .pnpm-store/
 
+# The output of the proof skill: .walkthrough/<branch>/output.md. vp check follows .gitignore.
+/.walkthrough/
+
 # The sqlite file a test run with DB_CONNECTION=sqlite leaves at the root, named after DB_TEST_DATABASE (pixelforge_* by default).
 /pixelforge_*
 
