@@ -18,3 +18,11 @@ test('git ignores the proof output in .walkthrough/ at the root', function () {
 
     expect($process->getExitCode())->toBe(0, $process->getErrorOutput());
 });
+
+// A failed browser test saves a screenshot of the page in tests/Browser/Screenshots/.
+test('git ignores the screenshots of a failed browser test', function () {
+    $process = new Process(['git', 'check-ignore', '--quiet', 'tests/Browser/Screenshots/some_test.png'], dirname(__DIR__, 2));
+    $process->run();
+
+    expect($process->getExitCode())->toBe(0, $process->getErrorOutput());
+});

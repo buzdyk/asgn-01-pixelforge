@@ -89,6 +89,10 @@ jobs:
           php artisan key:generate
           pnpm build
 
+      # The browser tests of composer test drive the Chromium of Playwright (ADR 0014).
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
       # scripts/ci-check is the one list of checks; it runs each check even when an earlier one
       # fails, and its summary names each failed check.
       - name: Checks
