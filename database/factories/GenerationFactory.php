@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Credits\CreditLedger;
 use App\Enums\GenerationQuality;
 use App\Enums\GenerationSize;
 use App\Enums\GenerationStatus;
@@ -136,5 +137,15 @@ class GenerationFactory extends Factory
             'error_message' => 'The selected size is invalid.',
             'rejected_at' => now()->subMinutes(9),
         ]);
+    }
+
+    /**
+     * The hold of its estimate_max, as the submit posts it (ADR 0011).
+     */
+    public function held(): static
+    {
+        return $this->afterCreating(function (Generation $generation): void {
+            app(CreditLedger::class)->postHold($generation);
+        });
     }
 }

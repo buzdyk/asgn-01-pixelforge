@@ -67,7 +67,11 @@ php artisan tinker --execute "Artisan::queue('tinker', ['--execute' => 'logger(\
 
 Open <http://localhost:8000> in a browser on the host. From there you can register, log in and
 log out. A new user starts with a balance of $0.00: "Buy credits" in the header
-adds a pack of $5, $10 or $25, a free test purchase with no real payment. You can also start the servers one by one: `php artisan serve` and `pnpm dev`.
+adds a pack of $5, $10 or $25, a free test purchase with no real payment. Generate holds the
+highest price of its estimate until the generation ends, and is off while the balance does not
+cover it. An anonymized (deleted) account keeps its ledger and its positive balance, with no
+refund, since the credits are fake (ASGN-59). You can also start the servers one by one:
+`php artisan serve` and `pnpm dev`.
 
 To make a login without the register page, for example the demo user of production after the first
 deploy, run `php artisan app:create-user demo@example.com --name="Demo"`: it creates the user with a

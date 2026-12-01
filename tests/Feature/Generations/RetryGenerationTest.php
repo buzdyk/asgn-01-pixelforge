@@ -47,7 +47,7 @@ function retrySource(User $user): Generation
 }
 
 test('a retry of an internal_error failure saves one pending copy with a fresh estimate and dispatches it', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->withCredits()->create();
     $source = retrySource($user);
 
     $this->actingAs($user)->post(route('generations.retry', $source))->assertRedirect(route('history'));
@@ -79,7 +79,7 @@ test('a retry of an internal_error failure saves one pending copy with a fresh e
 });
 
 test('two retries of one row make one copy and dispatch one job', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->withCredits()->create();
     $source = retrySource($user);
 
     $this->actingAs($user)->post(route('generations.retry', $source))->assertRedirect(route('history'));
@@ -91,7 +91,7 @@ test('two retries of one row make one copy and dispatch one job', function () {
 });
 
 test('a concurrent second retry that hits the unique index makes no row and dispatches no job', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->withCredits()->create();
     $source = retrySource($user);
     // The first click has saved its copy, but the second request read the source before it.
     $first = Generation::factory()->for($user)->create(['retry_of_id' => $source->id]);
@@ -104,7 +104,7 @@ test('a concurrent second retry that hits the unique index makes no row and disp
 });
 
 test('the unique index allows one copy per source row', function () {
-    $source = retrySource(User::factory()->create());
+    $source = retrySource(User::factory()->withCredits()->create());
     Generation::factory()->for($source->user)->create(['retry_of_id' => $source->id]);
 
     expect(fn () => DB::transaction(fn () => Generation::factory()->for($source->user)->create(['retry_of_id' => $source->id])))
@@ -112,7 +112,7 @@ test('the unique index allows one copy per source row', function () {
 });
 
 test('a row in another status or with another code gets 409 and makes no row', function (string $state, array $attributes) {
-    $user = User::factory()->create();
+    $user = User::factory()->withCredits()->create();
     $source = Generation::factory()->for($user)->{$state}()->create($attributes);
 
     $this->actingAs($user)->post(route('generations.retry', $source))->assertConflict();
@@ -131,16 +131,16 @@ test('a row in another status or with another code gets 409 and makes no row', f
 ]);
 
 test('a retry of the row of another user is denied by the view policy and makes no row', function () {
-    $source = retrySource(User::factory()->create());
+    $source = retrySource(User::factory()->withCredits()->create());
 
-    $this->actingAs(User::factory()->create())->post(route('generations.retry', $source))->assertNotFound();
+    $this->actingAs(User::factory()->withCredits()->create())->post(route('generations.retry', $source))->assertNotFound();
 
     expect(Generation::query()->count())->toBe(1);
     Queue::assertNothingPushed();
 });
 
 test('a guest is redirected to the login page', function () {
-    $source = retrySource(User::factory()->create());
+    $source = retrySource(User::factory()->withCredits()->create());
 
     $this->post(route('generations.retry', $source))->assertRedirect(route('login'));
 
@@ -148,7 +148,7 @@ test('a guest is redirected to the login page', function () {
 });
 
 test('the History row of the source can retry until it has its copy', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->withCredits()->create();
     $source = retrySource($user);
 
     $canRetry = function () use ($user, $source): ?bool {
@@ -170,7 +170,7 @@ test('the History row of the source can retry until it has its copy', function (
 });
 
 test('the detail page of the source can retry until it has its copy', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->withCredits()->create();
     $source = retrySource($user);
 
     $canRetry = fn (): ?bool => $this->actingAs($user)->get(route('generations.show', $source))
@@ -214,7 +214,7 @@ function retrySourceEstimateNow(): Estimate
 }
 
 test('History reads the price list once for all the rows that can retry, not once per row', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->withCredits()->create();
     $sources = collect(range(1, 3))->map(fn () => retrySource($user));
     $cost = retryCostNow();
     $reads = 0;
@@ -232,7 +232,7 @@ test('History reads the price list once for all the rows that can retry, not onc
 });
 
 test('History and the detail page make no Pixelforge call for the cost of Try again once the price list is past its TTL', function (bool $detail) {
-    $user = User::factory()->create();
+    $user = User::factory()->withCredits()->create();
     $source = retrySource($user);
     $cost = retryCostNow(PriceSource::Stale);
     $this->travel(config()->integer('services.pixelforge.pricing_ttl') + 1)->seconds();
@@ -251,7 +251,7 @@ test('History and the detail page make no Pixelforge call for the cost of Try ag
 ]);
 
 test('the History row and the detail page show the cost of Try again at the current prices, and the retry stores it', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->withCredits()->create();
     // The source was estimated before Pixelforge raised the output rate to the one of the fixture.
     $older = pixelforgeFixture('pricing');
     $older['rates']['output_tokens'] = '20.00';

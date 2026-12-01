@@ -3,6 +3,7 @@
 use App\Models\Generation;
 use App\Models\User;
 use App\Money\Money;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
@@ -181,7 +182,8 @@ test('the props never hold the provider cost, a provider rate, the usage or the 
 
     $response = $this->actingAs($generation->user)->get(route('generations.show', $generation))->assertOk();
     $props = $response->viewData('page')['props'];
-    $json = (string) json_encode($props);
+    // Without the shared packs of Buy credits: "$5.00" there is a pack, not a provider rate.
+    $json = (string) json_encode(Arr::except($props, ['creditPacks']));
     $keys = detailKeys($props);
 
     expect($keys)->not->toContain('provider_cost')

@@ -5,6 +5,7 @@ namespace App\Credits;
 use App\Enums\CreditEntryType;
 use App\Models\Charge;
 use App\Models\CreditEntry;
+use App\Models\Generation;
 use App\Models\User;
 use App\Money\Money;
 use Illuminate\Support\Facades\DB;
@@ -61,6 +62,49 @@ final class CreditLedger
         $entry->amount = Money::zero()->subtract($charge->user_charge);
         $entry->generation_id = $charge->generation_id;
         $entry->charge_id = $charge->id;
+        $entry->save();
+
+        return $entry;
+    }
+
+    /**
+     * The hold of the estimate_max of a new generation (ADR 0011). Only the submit calls it, in the
+     * transaction that saved the pending row, with the row of the user locked.
+     */
+    public function postHold(Generation $generation): CreditEntry
+    {
+        $entry = new CreditEntry;
+        $entry->user_id = $generation->user_id;
+        $entry->type = CreditEntryType::Hold;
+        $entry->amount = Money::zero()->subtract($generation->estimate_max);
+        $entry->generation_id = $generation->id;
+        $entry->save();
+
+        return $entry;
+    }
+
+    /**
+     * The hold of a generation, or null for a generation from before the holds.
+     */
+    public function holdOf(Generation $generation): ?CreditEntry
+    {
+        return CreditEntry::query()
+            ->where('generation_id', $generation->id)
+            ->where('type', CreditEntryType::Hold)
+            ->first();
+    }
+
+    /**
+     * The release of the full amount of a hold. Only GenerationSync calls it, in the transaction of
+     * the terminal transition: a second release for the generation fails at the unique index.
+     */
+    public function postRelease(CreditEntry $hold): CreditEntry
+    {
+        $entry = new CreditEntry;
+        $entry->user_id = $hold->user_id;
+        $entry->type = CreditEntryType::Release;
+        $entry->amount = Money::zero()->subtract($hold->amount);
+        $entry->generation_id = $hold->generation_id;
         $entry->save();
 
         return $entry;

@@ -19,7 +19,7 @@ beforeEach(function () {
 });
 
 test('Try again on a row low in History lands on the top of History, on the new pending row', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->withCredits()->create();
 
     // The source is the oldest row of page 1, so the page must scroll to reach it. The other rows
     // are terminal and cannot retry, so the page does not poll and has one "Try again" button.
@@ -67,7 +67,7 @@ test('Try again on a row low in History lands on the top of History, on the new 
 });
 
 test('the cost of Try again says that the prices may be out of date when no fetch has cached them', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->withCredits()->create();
     $source = Generation::factory()->for($user)->failed()->create(['prompt' => 'The source, with no cached prices']);
     // The cache holds no price list, so the page shows the cost at the bundled copy (ADR 0006).
     $cost = app(CostEstimator::class)->estimate(app(PricingCatalog::class)->cached(), $source->prompt, $source->size, $source->quality, count($source->reference_images));
@@ -85,7 +85,7 @@ test('the cost of Try again says that the prices may be out of date when no fetc
 });
 
 test('on a phone the cost of Try again keeps its range on one line, below the button', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->withCredits()->create();
     // The widest range: a large image at high quality.
     Generation::factory()->for($user)->failed()->create(['size' => '1536x1024', 'quality' => 'high']);
 
@@ -118,7 +118,7 @@ test('on a phone the cost of Try again keeps its range on one line, below the bu
 });
 
 test('the cost of Try again stays in place while the request runs', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->withCredits()->create();
     Generation::factory()->for($user)->failed()->create(['size' => '1536x1024', 'quality' => 'high']);
 
     $this->actingAs($user);
@@ -163,4 +163,22 @@ test('the cost of Try again stays in place while the request runs', function () 
     $retry->release();
 
     $page->assertNoJavaScriptErrors();
+});
+
+test('Try again with too few credits shows Not enough credits on the generation page and makes no copy', function () {
+    $user = User::factory()->create();
+    $source = Generation::factory()->for($user)->failed()->create(['prompt' => 'The source, with no credits']);
+
+    $this->actingAs($user);
+
+    $page = visit(route('generations.show', $source));
+
+    $page->click('[data-test=retry-button]')
+        ->assertSeeIn('[data-test=not-enough-credits][role=alert]', 'Not enough credits.')
+        ->assertSeeIn('[data-test=available-balance]', '$0.00')
+        ->assertSeeIn('[data-test=buy-credits-inline-button]', 'Buy credits')
+        ->assertPathIs('/generations/'.$source->id)
+        ->assertNoJavaScriptErrors();
+
+    expect(Generation::query()->whereNotNull('retry_of_id')->count())->toBe(0);
 });

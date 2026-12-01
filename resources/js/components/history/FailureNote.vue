@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
 import { RotateCcw } from '@lucide/vue';
+import { computed } from 'vue';
 import RetryGenerationController from '@/actions/App/Http/Controllers/RetryGenerationController';
+import CreditsNotice from '@/components/CreditsNotice.vue';
 import { estimateExact, estimateText } from '@/components/history/estimate';
 import HistoryAmount from '@/components/history/HistoryAmount.vue';
 import type { HistoryRow } from '@/components/history/types';
@@ -14,6 +16,11 @@ const props = defineProps<{
 }>();
 
 const form = useForm({});
+
+// The refusal of a "Try again" that the balance does not cover (ADR 0011): no copy was made.
+const creditsError = computed(
+    () => (form.errors as Record<string, string | undefined>).credits,
+);
 
 function tryAgain(): void {
     // A second click can land before Vue renders the button disabled.
@@ -73,5 +80,10 @@ function tryAgain(): void {
                 the actual cost.
             </p>
         </div>
+        <CreditsNotice
+            v-if="creditsError"
+            :short="false"
+            :error="creditsError"
+        />
     </div>
 </template>

@@ -15,7 +15,7 @@ const BAD_URL_ERROR = 'Enter an http or https URL, or remove this row.';
 /** Open Generate as a new user, with one reference image row for each URL. */
 function generateWithRows(TestCase $test, string ...$urls): PendingAwaitablePage
 {
-    $test->actingAs(User::factory()->create());
+    $test->actingAs(User::factory()->withCredits()->create());
 
     $page = visit(route('generate'));
 

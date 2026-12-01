@@ -56,7 +56,7 @@ function submitEstimate(): Estimate
 
 test('a valid submit saves a pending row with a server estimate, dispatches the job after commit and redirects', function () {
     Http::fake([STORE_PIXELFORGE_BASE.'/pricing' => Http::response(pixelforgeFixture('pricing'))]);
-    $user = User::factory()->create();
+    $user = User::factory()->withCredits()->create();
 
     $response = $this->actingAs($user)->post(route('generations.store'), submitInput([
         'estimate_min' => '0.000000001',
@@ -87,7 +87,7 @@ test('a valid submit saves a pending row with a server estimate, dispatches the 
 test('a submit with no reference images saves an empty list', function () {
     Http::fake([STORE_PIXELFORGE_BASE.'/pricing' => Http::response(pixelforgeFixture('pricing'))]);
 
-    $this->actingAs(User::factory()->create())
+    $this->actingAs(User::factory()->withCredits()->create())
         ->post(route('generations.store'), array_diff_key(submitInput(), ['reference_images' => true]))
         ->assertRedirect(route('history'));
 
@@ -104,7 +104,7 @@ test('the stored estimate uses the price list of the submit, not the one of the 
     $formEstimate = submitEstimate();
     $this->travel(config()->integer('services.pixelforge.pricing_ttl') + 1)->seconds();
 
-    $this->actingAs(User::factory()->create())->post(route('generations.store'), submitInput())
+    $this->actingAs(User::factory()->withCredits()->create())->post(route('generations.store'), submitInput())
         ->assertRedirect(route('history'));
 
     $generation = Generation::query()->sole();
@@ -117,7 +117,7 @@ test('the stored estimate uses the price list of the submit, not the one of the 
 });
 
 test('an invalid submit saves no row and dispatches no job', function (array $input, string $field) {
-    $this->actingAs(User::factory()->create())
+    $this->actingAs(User::factory()->withCredits()->create())
         ->from(route('generate'))
         ->post(route('generations.store'), $input)
         ->assertRedirect(route('generate'))
@@ -142,7 +142,7 @@ test('an invalid submit saves no row and dispatches no job', function (array $in
 ]);
 
 test('a prompt of only whitespace goes back with the prompt message and keeps the input', function () {
-    $this->actingAs(User::factory()->create())
+    $this->actingAs(User::factory()->withCredits()->create())
         ->from(route('generate'))
         ->post(route('generations.store'), submitInput(['prompt' => "  \n\t  "]))
         ->assertRedirect(route('generate'))
@@ -160,7 +160,7 @@ test('a prompt of exactly 4000 multibyte characters is accepted', function () {
     expect(mb_strlen($prompt))->toBe(4000)
         ->and(strlen($prompt))->toBeGreaterThan(4000);
 
-    $this->actingAs(User::factory()->create())
+    $this->actingAs(User::factory()->withCredits()->create())
         ->post(route('generations.store'), submitInput(['prompt' => $prompt]))
         ->assertSessionHasNoErrors()
         ->assertRedirect(route('history'));
@@ -169,7 +169,7 @@ test('a prompt of exactly 4000 multibyte characters is accepted', function () {
 });
 
 test('a prompt of 4001 characters gets the length message', function () {
-    $this->actingAs(User::factory()->create())
+    $this->actingAs(User::factory()->withCredits()->create())
         ->from(route('generate'))
         ->post(route('generations.store'), submitInput(['prompt' => str_repeat('é', 4001)]))
         ->assertRedirect(route('generate'))
@@ -179,7 +179,7 @@ test('a prompt of 4001 characters gets the length message', function () {
 });
 
 test('a bad reference image row gets the row message on its own index', function (string $url) {
-    $this->actingAs(User::factory()->create())
+    $this->actingAs(User::factory()->withCredits()->create())
         ->from(route('generate'))
         ->post(route('generations.store'), submitInput(['reference_images' => [
             'https://example.com/a.png',
@@ -199,7 +199,7 @@ test('a bad reference image row gets the row message on its own index', function
 ]);
 
 test('an invalid JSON submit answers 422', function () {
-    $this->actingAs(User::factory()->create())
+    $this->actingAs(User::factory()->withCredits()->create())
         ->postJson(route('generations.store'), submitInput(['size' => '512x512']))
         ->assertUnprocessable()
         ->assertJsonValidationErrors('size');

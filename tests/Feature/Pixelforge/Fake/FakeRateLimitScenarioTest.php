@@ -86,7 +86,7 @@ function runQueueWithReleases(): int
 
 test('5 quick submits at 2 requests a minute wait for the rate limit, then all succeed', function () {
     $log = Log::spy();
-    $user = User::factory()->create();
+    $user = User::factory()->withCredits()->create();
 
     foreach (range(1, 5) as $n) {
         $this->actingAs($user)->post(route('generations.store'), [

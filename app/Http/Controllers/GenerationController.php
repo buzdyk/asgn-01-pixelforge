@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\Generations\SubmitNewGeneration;
 use App\Enums\GenerationQuality;
 use App\Enums\GenerationSize;
+use App\Exceptions\Credits\NotEnoughCredits;
 use App\Http\Requests\StoreGenerationRequest;
 use App\Http\Resources\GenerationDetailResource;
 use App\Models\Generation;
@@ -32,8 +33,8 @@ class GenerationController extends Controller
     }
 
     /**
-     * Save a pending generation with a fresh estimate, and send it to Pixelforge in a queued job
-     * (ADR 0008): the request never sends the create.
+     * Save a pending generation with a fresh estimate and a hold of its max, and send it to
+     * Pixelforge in a queued job (ADR 0008, ADR 0011): the request never sends the create.
      */
     public function store(StoreGenerationRequest $request, SubmitNewGeneration $submit): RedirectResponse
     {
@@ -48,7 +49,11 @@ class GenerationController extends Controller
         ]);
         $generation->user_id = $request->user()->id;
 
-        $submit->handle($generation);
+        try {
+            $submit->handle($generation);
+        } catch (NotEnoughCredits) {
+            return back()->withErrors(['credits' => NotEnoughCredits::MESSAGE]);
+        }
 
         return to_route('history');
     }

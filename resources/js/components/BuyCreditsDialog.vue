@@ -17,6 +17,8 @@ import type { CreditPack } from '@/types';
 
 defineProps<{
     packs: CreditPack[];
+    /** A full-width label at every size, for a "Not enough credits" note; the header keeps an icon below sm. */
+    inline?: boolean;
 }>();
 
 const open = ref(false);
@@ -65,14 +67,24 @@ function buy(key: string): void {
 <template>
     <Dialog :open="open" @update:open="onOpenChange">
         <DialogTrigger :as-child="true">
+            <!-- type="button": the Generate form holds one, and a click must not submit it. -->
             <Button
+                type="button"
                 variant="outline"
                 size="sm"
-                class="size-8 whitespace-nowrap sm:w-auto sm:px-2.5"
-                data-test="buy-credits-button"
+                :class="
+                    inline
+                        ? 'whitespace-nowrap'
+                        : 'size-8 whitespace-nowrap sm:w-auto sm:px-2.5'
+                "
+                :data-test="
+                    inline ? 'buy-credits-inline-button' : 'buy-credits-button'
+                "
             >
                 <Plus class="h-4 w-4" aria-hidden="true" />
-                <span class="sr-only sm:not-sr-only">Buy credits</span>
+                <span :class="inline ? undefined : 'sr-only sm:not-sr-only'"
+                    >Buy credits</span
+                >
             </Button>
         </DialogTrigger>
         <DialogContent class="sm:max-w-md" data-test="buy-credits-dialog">

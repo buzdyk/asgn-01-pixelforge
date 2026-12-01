@@ -80,7 +80,7 @@ function runQueueUntilEmpty(): int
 
 test('5 quick submits on the fake all reach Pixelforge: 2 wait for a slot, none is rejected', function () {
     $log = Log::spy();
-    $user = User::factory()->create();
+    $user = User::factory()->withCredits()->create();
 
     foreach (range(1, 5) as $n) {
         $this->actingAs($user)->post(route('generations.store'), [
