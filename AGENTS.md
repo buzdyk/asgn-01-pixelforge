@@ -34,7 +34,7 @@ Each check runs one tool, only checks, and exits non-zero on any finding.
 - `pnpm lint`: `vp check` (Vite+ lint and format check of the frontend).
 - `pnpm typecheck`: `vue-tsc --noEmit`.
 - `pnpm test`: `vp test run`, the Vitest of Vite+ over `resources/js/**/*.test.ts`, one run with
-  no watch (ADR 0019). `pnpm test -- <file>` runs one file.
+  no watch (ADR 0019). `pnpm test <file>` runs the test files whose path contains `<file>`.
 
 The fix scripts rewrite files:
 
