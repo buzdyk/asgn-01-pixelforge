@@ -194,7 +194,7 @@ it('keeps the money rules', function (Closure $act, GenerationStatus $status, in
 
         postEdgeEvent($test, edgeEvent('succeeded', $generation->id, overrides: ['rates' => $rates]))->assertOk();
 
-        // USD per 1M tokens = nanodollars per token * 1000, times the usage of the fixture:
+        // Nanodollars per token = USD per 1M tokens * 1000, times the usage of the fixture:
         //      12 *  2_400 =      28_800
         //     765 *  8_000 =   6_120_000
         //   6_450 * 30_000 = 193_500_000
