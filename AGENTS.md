@@ -1,11 +1,30 @@
 # Agents
 
+## Devcontainer
+
+Start it with `make shell` (or "Reopen in Container"); `make rebuild` after a change to
+`.devcontainer/`. See the README. The app uses the `postgres` service through the `DB_*`
+variables of the container environment; the tests use its `pixelforge_testing` database
+(`phpunit.xml`). There is no SQLite.
+
 ## Tests and type check
 
 In a new worktree, run `composer run setup` first.
 
 - PHP tests: `php artisan test`.
 - Type check of the frontend: `pnpm run types:check`.
+
+## Screenshots for a PR
+
+In the devcontainer, with the app running (`composer run dev`):
+
+```bash
+playwright screenshot --browser chromium --full-page http://localhost:8000/login login.png
+```
+
+For a script, write it as CommonJS (`.cjs`) and run it with `NODE_PATH="$(npm root -g)"` so
+`require('playwright')` resolves; the ES module loader ignores `NODE_PATH`. See the README.
+Keep screenshots out of git.
 
 ## Worktrees
 
