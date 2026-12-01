@@ -142,6 +142,23 @@ it('ends [slow] [fail] as failed 60 to 90 s after started_at', function () {
     expect(delayAfterStart(pushedJob($generation->id, GenerationStatus::Failed), $generation->refresh()))->toBeBetween(60, 90);
 });
 
+it('counts the end from started_at when the processing job runs late', function (string $prompt, GenerationStatus $end, int $min, int $max) {
+    $generation = createFake($prompt);
+    pushedJob($generation->id, GenerationStatus::Processing);
+
+    // A busy worker runs the move to processing 2 min after the create, past any end counted from it.
+    Carbon::setTestNow($generation->created_at->addSeconds(120));
+    app()->call((new AdvanceFakeGeneration($generation->id, GenerationStatus::Processing))->handle(...));
+    $generation->refresh();
+
+    expect($generation->started_at?->equalTo($generation->created_at->addSeconds(120)))->toBeTrue()
+        ->and(delayAfterStart(pushedJob($generation->id, $end), $generation))->toBeBetween($min, $max);
+})->with([
+    '[normal]' => ['A lighthouse', GenerationStatus::Succeeded, 5, 30],
+    '[slow]' => ['A lighthouse [slow]', GenerationStatus::Succeeded, 60, 90],
+    '[slow] [fail]' => ['A lighthouse [slow] [fail]', GenerationStatus::Failed, 60, 90],
+]);
+
 it('ends succeeded with the image, the usage and the rates of the create', function () {
     $deliveries = WebhookDeliveries::record();
     $generation = createFake('A lighthouse on a cliff at dawn', ['https://example.com/a.png', 'https://example.com/b.png']);
