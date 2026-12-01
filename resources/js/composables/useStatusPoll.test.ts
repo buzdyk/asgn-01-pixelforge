@@ -41,7 +41,7 @@ afterEach(() => {
 });
 
 describe('useStatusPoll', () => {
-    it('reloads the balance of the nav with the given props, so a charge shows at once', () => {
+    it('adds auth.balance to the reload list', () => {
         mount(['generations']);
 
         expect(poll.options).toHaveLength(1);

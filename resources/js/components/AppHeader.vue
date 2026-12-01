@@ -188,6 +188,7 @@ const mainNavItems: NavItem[] = [
                             aria-hidden="true"
                         />
                         <span class="text-muted-foreground">Balance</span>
+                        {{ ' ' }}
                         <span class="font-medium tabular-nums">{{
                             auth.balance
                         }}</span>

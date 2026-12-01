@@ -93,6 +93,8 @@ describe('AppHeader', () => {
                 span.textContent?.trim(),
             ),
         ).toEqual(['Balance', '-$0.0461']);
+        // A space between the label and the amount, so copied text and a screen reader do not run them together.
+        expect(badge.textContent).toMatch(/Balance\s+-\$0\.0461/);
         // One badge outside the desktop menu and the mobile menu, so each width shows it.
         expect(shownAtEachWidth(badge)).toBe(true);
     });
