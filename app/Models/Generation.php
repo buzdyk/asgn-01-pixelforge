@@ -42,6 +42,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property CarbonImmutable|null $started_at
  * @property CarbonImmutable|null $completed_at Succeeded or failed.
  * @property CarbonImmutable|null $rejected_at
+ * @property CarbonImmutable|null $submit_outcome_unknown_at The first create of an unknown outcome: the row is never rejected after it.
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property-read User $user
@@ -83,6 +84,7 @@ class Generation extends Model
             'started_at' => 'datetime',
             'completed_at' => 'datetime',
             'rejected_at' => 'datetime',
+            'submit_outcome_unknown_at' => 'datetime',
         ];
     }
 
