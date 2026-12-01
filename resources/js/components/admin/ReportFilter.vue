@@ -1,0 +1,61 @@
+<script setup lang="ts">
+import { useForm } from '@inertiajs/vue3';
+import type { ReportRange } from '@/components/admin/types';
+import InputError from '@/components/InputError.vue';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Spinner } from '@/components/ui/spinner';
+import { report } from '@/routes/admin';
+
+const props = defineProps<{
+    range: ReportRange;
+}>();
+
+// The form keeps what the admin typed: after a validation error the server
+// shows the default range, and the state of the form stays.
+const form = useForm({ from: props.range.from, to: props.range.to });
+
+function submit(): void {
+    form.get(report.url(), { preserveState: true, preserveScroll: true });
+}
+</script>
+
+<template>
+    <form
+        class="flex flex-col gap-3 sm:flex-row sm:items-start"
+        @submit.prevent="submit"
+    >
+        <div class="grid gap-1.5">
+            <Label for="report-from">From (UTC date)</Label>
+            <Input
+                id="report-from"
+                v-model="form.from"
+                type="date"
+                class="sm:w-44"
+                :aria-invalid="form.errors.from ? true : undefined"
+                aria-describedby="report-range-hint"
+            />
+            <InputError :message="form.errors.from" />
+        </div>
+        <div class="grid gap-1.5">
+            <Label for="report-to">To (UTC date)</Label>
+            <Input
+                id="report-to"
+                v-model="form.to"
+                type="date"
+                class="sm:w-44"
+                :aria-invalid="form.errors.to ? true : undefined"
+                aria-describedby="report-range-hint"
+            />
+            <InputError :message="form.errors.to" />
+        </div>
+        <Button type="submit" class="sm:mt-6" :disabled="form.processing">
+            <Spinner v-if="form.processing" />
+            Show report
+        </Button>
+        <p id="report-range-hint" class="text-sm text-muted-foreground sm:mt-8">
+            Both days are included. At most 366 days.
+        </p>
+    </form>
+</template>
