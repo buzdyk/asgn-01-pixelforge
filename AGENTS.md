@@ -2,6 +2,8 @@
 
 ## Tests and type check
 
+In a new worktree, run `composer run setup` first.
+
 - PHP tests: `php artisan test`.
 - Type check of the frontend: `pnpm run types:check`.
 
