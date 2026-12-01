@@ -9,7 +9,7 @@ A call to Pixelforge can fail in many ways. Each error answer has a documented `
 
 ## Decision
 
-- Typed by code. Each documented error `code` maps to one exception type (ASGN-13). The code picks the type, never the HTTP status or the message. Each type says if a retry can help. A connection error or a timeout is a typed, retryable exception. On create, it means "unknown outcome".
+- Typed by code. Each documented error `code` maps to one exception type (ASGN-13). The code picks the type of a documented code, never the HTTP status or the message. Each type says if a retry can help. A connection error or a timeout is a typed, retryable exception. On create, it means "unknown outcome".
 - Retry only what can succeed. These errors are retryable: `rate_limit_exceeded`, `concurrency_limit_exceeded`, `overloaded`, a connection error or a timeout, and an unknown code with a 5xx status. All other errors are final. This includes `daily_limit_exceeded`, which is also a 429, and a 400 `content_policy_violation`.
 - Retry in the job. A retry honors `Retry-After`. Without that header, it uses backoff with jitter. The number of attempts has a cap (ASGN-15). The job releases itself with the delay, so a worker never sleeps. Each retry counts toward the 60 req/min limit of the account.
 - Rejected only when nothing was created. A generation becomes `rejected` only after an answer that proves that Pixelforge created nothing: a 400, 401, 422, 429 or 503 `overloaded`. After a connection error, a timeout or an unknown 5xx on create, the row stays `pending`. The app sends it again with the same idempotency key (ASGN-21, ASGN-24). Thus a rejected generation cannot succeed later uncharged.
@@ -26,7 +26,7 @@ Rejected options:
 
 ## Consequences
 
-- A check of the HTTP status or of the message text to pick an error type is a defect.
+- A check of the HTTP status or of the message text to pick the type of a documented code is a defect.
 - A retry loop or a sleep in the HTTP client is a defect.
 - A `rejected` status after an answer that does not prove "nothing created" is a defect. When the attempts run out after such an answer, the row stays `pending`.
 - A new error code needs a type and a retry answer before the app depends on it.
