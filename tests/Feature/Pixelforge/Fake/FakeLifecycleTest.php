@@ -73,6 +73,14 @@ function delayAfterCreate(AdvanceFakeGeneration $job, FakeGeneration $generation
     return (int) $generation->created_at->diffInSeconds(dueAt($job));
 }
 
+/** The delay of the end job, in seconds after the generation started processing. */
+function delayAfterStart(AdvanceFakeGeneration $job, FakeGeneration $generation): int
+{
+    $startedAt = $generation->started_at ?? throw new LogicException('The generation has not started.');
+
+    return (int) $startedAt->diffInSeconds(dueAt($job));
+}
+
 /** Run a pushed job by hand at the time it is due, as the worker would. */
 function runAtDelay(AdvanceFakeGeneration $job): void
 {
@@ -121,17 +129,17 @@ it('moves to processing, sends generation.processing and dispatches the end', fu
         ->and($deliveries->types())->toBe(['generation.processing'])
         ->and($deliveries->all[0]['status'])->toBe(200)
         ->and($deliveries->event(0)['data']['object'])->toEqual($generation->toApi())
-        ->and(delayAfterCreate(pushedJob($generation->id, GenerationStatus::Succeeded), $generation))->toBeBetween($min, $max);
+        ->and(delayAfterStart(pushedJob($generation->id, GenerationStatus::Succeeded), $generation))->toBeBetween($min, $max);
 })->with([
-    'no keyword' => ['A lighthouse', 5, 10],
+    'no keyword' => ['A lighthouse', 5, 30],
     '[slow]' => ['A lighthouse [SLOW]', 60, 90],
 ]);
 
-it('ends [slow] [fail] as failed 60 to 90 s after the create', function () {
+it('ends [slow] [fail] as failed 60 to 90 s after started_at', function () {
     $generation = createFake('A lighthouse [slow] [fail]');
     runAtDelay(pushedJob($generation->id, GenerationStatus::Processing));
 
-    expect(delayAfterCreate(pushedJob($generation->id, GenerationStatus::Failed), $generation))->toBeBetween(60, 90);
+    expect(delayAfterStart(pushedJob($generation->id, GenerationStatus::Failed), $generation->refresh()))->toBeBetween(60, 90);
 });
 
 it('ends succeeded with the image, the usage and the rates of the create', function () {
@@ -147,7 +155,7 @@ it('ends succeeded with the image, the usage and the rates of the create', funct
     expect($generation->status)->toBe(GenerationStatus::Succeeded)
         ->and($generation->started_at)->not->toBeNull()
         ->and($generation->completed_at?->equalTo(dueAt($end)))->toBeTrue()
-        ->and($generation->image_url)->toBe(url('fake-pixelforge-placeholder.png'))
+        ->and($generation->toApi()['image_url'])->toStartWith(route('fake-pixelforge.image', $generation->id).'?expires=')
         ->and($generation->image_url_expires_at?->equalTo($generation->completed_at->addHours(24)))->toBeTrue()
         ->and($generation->rates)->toEqualCanonicalizing(FakePixelforge::RATES)
         ->and($generation->error)->toBeNull()
@@ -158,8 +166,6 @@ it('ends succeeded with the image, the usage and the rates of the create', funct
         ->and($usage['total_tokens'])->toBe($usage['input_text_tokens'] + $usage['input_image_tokens'] + $usage['output_tokens'] + $usage['reasoning_tokens'])
         ->and($deliveries->types())->toBe(['generation.processing', 'generation.succeeded'])
         ->and($deliveries->event(1)['data']['object'])->toEqual($generation->toApi());
-
-    expect(file_exists(public_path('fake-pixelforge-placeholder.png')))->toBeTrue();
 });
 
 it('ends failed with the error code of the case, no usage and no image', function (string $prompt, bool $randomFailures, Closure $lottery, string $code) {
@@ -173,7 +179,7 @@ it('ends failed with the error code of the case, no usage and no image', functio
         ->and($generation->error['code'] ?? null)->toBe($code)
         ->and($generation->error['message'] ?? '')->not->toBe('')
         ->and($generation->usage)->toBeNull()
-        ->and($generation->image_url)->toBeNull()
+        ->and($generation->toApi()['image_url'])->toBeNull()
         ->and($generation->image_url_expires_at)->toBeNull()
         ->and($generation->started_at)->not->toBeNull()
         ->and($generation->completed_at)->not->toBeNull()
@@ -281,7 +287,7 @@ it('dispatches the end and queues a retry when the kernel throws on generation.p
     runAtDelay(pushedJob($generation->id, GenerationStatus::Processing));
 
     expect($generation->refresh()->status)->toBe(GenerationStatus::Processing)
-        ->and(delayAfterCreate(pushedJob($generation->id, GenerationStatus::Succeeded), $generation))->toBeBetween(5, 10);
+        ->and(delayAfterStart(pushedJob($generation->id, GenerationStatus::Succeeded), $generation))->toBeBetween(5, 30);
     Queue::assertPushed(RetryFakeWebhook::class, fn (RetryFakeWebhook $job) => $job->attempt === 2);
 });
 

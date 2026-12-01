@@ -82,7 +82,6 @@ final class FakeRows
 
         return self::store([
             'status' => GenerationStatus::Succeeded,
-            'image_url' => 'https://pixelforge.test/images/x.png',
             'image_url_expires_at' => $completedAt->addDay(),
             'usage' => [
                 'input_text_tokens' => $inputText,

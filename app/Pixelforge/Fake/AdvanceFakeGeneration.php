@@ -9,12 +9,13 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Lottery;
+use LogicException;
 
 /**
  * Moves a fake generation to its next status and sends the webhook of the change (ADR 0009). The
  * create dispatches the move to processing 1–3 s after it; that move dispatches the end,
- * succeeded or failed, 5–10 s after the create, or 60–90 s with [slow]. A row that is not in the
- * status just before the target is left as it is: a status never moves back.
+ * succeeded or failed, 5–30 s after started_at, or 60–90 s with [slow], as the docs say. A row
+ * that is not in the status just before the target is left as it is: a status never moves back.
  */
 final class AdvanceFakeGeneration implements ShouldQueue
 {
@@ -99,7 +100,7 @@ final class AdvanceFakeGeneration implements ShouldQueue
             GenerationStatus::Processing => $generation->started_at = $now,
             GenerationStatus::Succeeded => $generation->forceFill([
                 'completed_at' => $now,
-                'image_url' => url(FakePixelforge::PLACEHOLDER_IMAGE),
+                // toApi() signs the image URL each time it is read, valid until this time.
                 'image_url_expires_at' => $now->addDay(),
                 'usage' => FakeUsageMaker::make($generation),
             ]),
@@ -115,10 +116,11 @@ final class AdvanceFakeGeneration implements ShouldQueue
 
     private function dispatchEnd(FakeGeneration $generation): void
     {
-        $seconds = $generation->hasKeyword(Keyword::Slow) ? random_int(60, 90) : random_int(5, 10);
+        $seconds = $generation->hasKeyword(Keyword::Slow) ? random_int(60, 90) : random_int(5, 30);
+        $startedAt = $generation->started_at ?? throw new LogicException('A processing generation has started_at.');
 
         self::dispatch($generation->id, self::fails($generation) ? GenerationStatus::Failed : GenerationStatus::Succeeded)
-            ->delay($generation->created_at->addSeconds($seconds));
+            ->delay($startedAt->addSeconds($seconds));
     }
 
     /** [fail] always fails; with random failures on, a generation with no [succeed] may fail. */

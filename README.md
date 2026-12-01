@@ -83,7 +83,9 @@ allocated": stop the other devcontainer, app or dev server that uses them first.
 
 With `PIXELFORGE_DRIVER=fake` (the default), Pixelforge runs in the app (ADR 0009). The queue
 worker moves each generation to `processing` 1 to 3 s after the create, and to `succeeded` 5 to
-10 s after it. Each change sends a signed webhook through the real webhook route. A keyword
+30 s after that. Each change sends a signed webhook through the real webhook route. The
+`image_url` of a succeeded generation is a signed URL of the app that serves a placeholder PNG of
+its size, and answers 403 from `image_url_expires_at`, 24 h after the end. A keyword
 anywhere in the prompt, in any case, triggers a behaviour:
 
 | Keyword        | Behaviour                                                                                 |
@@ -92,7 +94,7 @@ anywhere in the prompt, in any case, triggers a behaviour:
 | `[overloaded]` | The create answers 503 `overloaded`.                                                      |
 | `[fail]`       | The generation ends `failed` with `generation_failed`.                                    |
 | `[succeed]`    | The generation never fails, and no event is duplicated, at random.                        |
-| `[slow]`       | The generation ends 60 to 90 s after the create.                                          |
+| `[slow]`       | The generation ends 60 to 90 s after it starts processing.                                |
 | `[duplicate]`  | Each webhook event is delivered twice.                                                    |
 | `[reorder]`    | Fake only: after `generation.succeeded`, the `generation.processing` event is sent again. |
 | `[lost]`       | Fake only: no webhook event of the generation is delivered; the poll settles it.          |
