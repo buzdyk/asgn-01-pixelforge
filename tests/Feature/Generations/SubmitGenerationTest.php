@@ -800,3 +800,233 @@ test('a slot wait on the sync queue ends the job, with no nested run', function 
     expectStillPending($generation);
     expect($generation->fresh()?->waiting_since?->toDateTimeString())->toBe('2026-12-01 10:00:00');
 });
+
+/**
+ * Fakes the create with the given answer, and records the create_sent_at of the row as stored
+ * while the call is in flight.
+ *
+ * @param  Closure(): mixed  $answer
+ * @param  list<string|null>  $seen
+ */
+function fakeCreateSeeingMarker(Generation $generation, Closure $answer, array &$seen): void
+{
+    Http::fake([SUBMIT_URL => function () use ($generation, $answer, &$seen) {
+        $seen[] = Generation::query()->find($generation->id)?->create_sent_at?->toDateTimeString();
+
+        return $answer();
+    }]);
+}
+
+/**
+ * A 202 body of the row: a generation fixture with its local_id.
+ *
+ * @return array<string, mixed>
+ */
+function createdBody(Generation $generation, string $fixture = 'generation-queued'): array
+{
+    $body = pixelforgeFixture($fixture);
+    $body['metadata'] = ['local_id' => $generation->id];
+
+    return $body;
+}
+
+/**
+ * The answers of a create a retry may get before the replay check (ADR 0008).
+ *
+ * @return array<string, array{string, int}>
+ */
+function answersBeforeTheReplay(): array
+{
+    return [
+        'overloaded' => ['error-overloaded', 503],
+        'invalid_api_key' => ['error-invalid-api-key', 401],
+        'rate_limit_exceeded' => ['error-rate-limit-exceeded', 429],
+    ];
+}
+
+test('a create is sent with create_sent_at set, and any answer clears it', function (Closure $answer, bool $marked) {
+    Queue::fake();
+    $generation = Generation::factory()->create();
+    $seen = [];
+    fakeCreateSeeingMarker($generation, fn () => $answer($generation), $seen);
+
+    try {
+        runSubmit($generation);
+    } catch (UnexpectedValueException) {
+        // A 2xx that does not map fails the job.
+    }
+
+    $row = $generation->fresh();
+    expect($seen)->toBe(['2026-12-01 10:00:00'])
+        ->and($row?->create_sent_at)->toBeNull()
+        ->and($row?->submit_outcome_unknown_at?->toDateTimeString())->toBe($marked ? '2026-12-01 10:00:00' : null);
+})->with([
+    'a 202' => [fn (Generation $generation) => Http::response(createdBody($generation), 202), false],
+    'a 2xx body that does not map' => [fn () => Http::response(['id' => 'gen_1'], 202), true],
+    'content_policy_violation' => [fn () => Http::response(pixelforgeFixture('error-content-policy-violation'), 400), false],
+    'invalid_api_key' => [fn () => Http::response(pixelforgeFixture('error-invalid-api-key'), 401), false],
+    'rate_limit_exceeded' => [fn () => Http::response(pixelforgeFixture('error-rate-limit-exceeded'), 429), false],
+    'concurrency_limit_exceeded' => [fn () => Http::response(pixelforgeFixture('error-concurrency-limit-exceeded'), 429), false],
+    'overloaded' => [fn () => Http::response(pixelforgeFixture('error-overloaded'), 503), false],
+    'an unknown 502' => [fn () => Http::response(pixelforgeFixture('error-unknown-code'), 502), true],
+    'a timeout' => [fn () => Http::failedConnection('cURL error 28: Operation timed out'), true],
+]);
+
+test('a 2xx is applied while create_sent_at is still stored, and the marker is cleared after', function () {
+    $generation = Generation::factory()->create();
+    Http::fake([SUBMIT_URL => Http::response(createdBody($generation), 202)]);
+    $seen = [];
+    Generation::updated(function (Generation $row) use ($generation, &$seen) {
+        if ($row->id === $generation->id && $row->wasChanged('status') && $row->status === GenerationStatus::Queued) {
+            $seen[] = Generation::query()->find($row->id)?->create_sent_at?->toDateTimeString();
+        }
+    });
+
+    runSubmit($generation)->assertNotFailed();
+
+    // A worker that dies between the apply and the clear leaves the marker set.
+    expect($seen)->toBe(['2026-12-01 10:00:00'])
+        ->and($generation->fresh()?->status)->toBe(GenerationStatus::Queued)
+        ->and($generation->fresh()?->create_sent_at)->toBeNull();
+});
+
+test('a job that starts on a row with create_sent_at set marks the outcome unknown, then sends again with the same key', function (?string $unknownSince, string $expected) {
+    $generation = Generation::factory()->create([
+        'create_sent_at' => now()->subMinutes(11),
+        'submit_outcome_unknown_at' => $unknownSince,
+    ]);
+    $seen = [];
+    $marks = [];
+    Http::fake([SUBMIT_URL => function () use ($generation, &$seen, &$marks) {
+        $row = Generation::query()->find($generation->id);
+        $seen[] = $row?->create_sent_at?->toDateTimeString();
+        $marks[] = $row?->submit_outcome_unknown_at?->toDateTimeString();
+
+        return Http::response(pixelforgeFixture('error-overloaded'), 503);
+    }]);
+
+    runSubmit($generation)->assertReleased(4);
+
+    // The mark is stored before the create is sent, with the new create in flight.
+    expect($marks)->toBe([$expected])
+        ->and($seen)->toBe(['2026-12-01 10:00:00'])
+        ->and($generation->fresh()?->submit_outcome_unknown_at?->toDateTimeString())->toBe($expected)
+        ->and($generation->fresh()?->create_sent_at)->toBeNull();
+    Http::assertSent(fn (Request $request) => $request->header('Idempotency-Key') === [$generation->id]);
+    Http::assertSentCount(1);
+})->with([
+    'no earlier unknown outcome' => [null, '2026-12-01 10:00:00'],
+    'an earlier unknown outcome' => ['2026-12-01 09:30:00', '2026-12-01 09:30:00'],
+]);
+
+test('after a crash mid-call, an answer checked before the replay on the first attempt leaves the row pending', function (string $fixture, int $status) {
+    $log = Log::spy();
+    $generation = Generation::factory()->create(['create_sent_at' => now()->subMinutes(11)]);
+    fakeCreateError($fixture, $status);
+
+    $job = runSubmit($generation);
+
+    // A retryable answer releases the job; a final one (401) gives up with a warning, as today.
+    if ($status === 401) {
+        $job->assertNotReleased();
+        $log->shouldHaveReceived('warning')->once();
+    } else {
+        $job->assertReleased(4);
+        $log->shouldNotHaveReceived('warning');
+    }
+    $job->assertNotFailed();
+    expectStillPending($generation);
+    expect($generation->fresh()?->submit_outcome_unknown_at?->toDateTimeString())->toBe('2026-12-01 10:00:00');
+})->with(answersBeforeTheReplay());
+
+test('after a crash mid-call, an answer checked before the replay on the last attempt leaves the row pending and logs a warning', function (string $fixture, int $status) {
+    $log = Log::spy();
+    $generation = Generation::factory()->create(['create_sent_at' => now()->subMinutes(11)]);
+    fakeCreateError($fixture, $status);
+
+    $job = runSubmit($generation, attempt: 5);
+
+    $job->assertNotReleased();
+    $job->assertNotFailed();
+    expectStillPending($generation);
+    expect($generation->fresh()?->create_sent_at)->toBeNull();
+    $log->shouldHaveReceived('warning')->once()->withArgs(
+        fn (string $message, array $context) => ($context['generation_id'] ?? null) === $generation->id,
+    );
+})->with(answersBeforeTheReplay());
+
+test('after a crash mid-call, no answer of a later attempt rejects the row', function (string $fixture, int $status) {
+    $generation = Generation::factory()->create(['create_sent_at' => now()->subMinutes(11)]);
+    Http::fake([SUBMIT_URL => Http::sequence()
+        ->push(pixelforgeFixture('error-overloaded'), 503)
+        ->push(pixelforgeFixture('error-rate-limit-exceeded'), 429)
+        ->push(pixelforgeFixture('error-overloaded'), 503)
+        ->push(pixelforgeFixture('error-rate-limit-exceeded'), 429)
+        ->push(pixelforgeFixture($fixture), $status),
+    ]);
+
+    foreach (range(1, 4) as $attempt) {
+        runSubmit($generation, attempt: $attempt)->assertReleased();
+        expectStillPending($generation);
+    }
+
+    runSubmit($generation, attempt: 5)->assertNotReleased();
+
+    Http::assertSentCount(5);
+    expectStillPending($generation);
+})->with(answersBeforeTheReplay());
+
+test('after a crash mid-call, a replay is applied and clears create_sent_at', function () {
+    $generation = Generation::factory()->create(['create_sent_at' => now()->subMinutes(11)]);
+    fakeCreate($generation, 'generation-queued', ['Idempotent-Replayed' => 'true']);
+
+    $job = runSubmit($generation);
+
+    $job->assertNotReleased();
+    $job->assertNotFailed();
+    $row = $generation->fresh();
+    expect($row?->status)->toBe(GenerationStatus::Queued)
+        ->and($row?->pixelforge_id)->toBe('gen_01JC2Z8Q4N6V0M3H7X5T9R2B1K')
+        ->and($row?->create_sent_at)->toBeNull();
+});
+
+test('with no crash, a plain 503 on the last attempt rejects the row as busy and clears create_sent_at', function () {
+    $generation = Generation::factory()->create();
+    fakeCreateError('error-overloaded', 503);
+
+    runSubmit($generation, attempt: 5)->assertNotReleased();
+
+    expectRejected($generation, FailureMessage::BUSY, 'overloaded');
+    expect($generation->fresh()?->create_sent_at)->toBeNull()
+        ->and($generation->fresh()?->submit_outcome_unknown_at)->toBeNull();
+});
+
+test('a slot wait of the local gate sends no create and does not set create_sent_at', function () {
+    Queue::fake();
+    fillSlots();
+    $generation = Generation::factory()->create();
+    Http::fake();
+
+    runSubmit($generation);
+
+    Http::assertNothingSent();
+    expect($generation->fresh()?->create_sent_at)->toBeNull()
+        ->and($generation->fresh()?->submit_outcome_unknown_at)->toBeNull();
+});
+
+test('after a crash mid-call, a slot wait past the limit leaves the row pending', function () {
+    Queue::fake();
+    fillSlots();
+    $generation = Generation::factory()->create([
+        'create_sent_at' => now()->subMinutes(11),
+        'waiting_since' => now()->subSeconds(600),
+    ]);
+    Http::fake();
+
+    runSubmit($generation)->assertNotReleased();
+
+    Http::assertNothingSent();
+    expectStillPending($generation);
+    expect($generation->fresh()?->submit_outcome_unknown_at?->toDateTimeString())->toBe('2026-12-01 10:00:00')
+        ->and($generation->fresh()?->create_sent_at)->toBeNull();
+});
