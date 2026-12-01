@@ -106,6 +106,12 @@ turned off:
 A user who is logged in can still change their password in the security settings. The
 `email_verified_at` column and the `password_reset_tokens` table stay in the schema.
 
+## Deploy notes
+
+- Admin: the reviewers' admin login is a user of its own. Make it with `php artisan
+  app:create-user`, then grant admin with `php artisan app:admin <email>` (`--revoke` removes
+  it). No form sets admin.
+
 ## Take a page screenshot
 
 Playwright and its headless Chromium are installed globally in the devcontainer. With the app
