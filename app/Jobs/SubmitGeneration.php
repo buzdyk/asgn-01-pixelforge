@@ -194,8 +194,8 @@ final class SubmitGeneration implements ShouldQueue
     }
 
     /**
-     * A 429 concurrency_limit_exceeded proves that Pixelforge created nothing, but an earlier
-     * create of an unknown outcome may have created the generation (ADR 0008).
+     * A slot wait created nothing at Pixelforge, but an earlier create of an unknown outcome may
+     * have created the generation (ADR 0008).
      */
     private function endSlotWait(Generation $generation, GenerationSync $sync): void
     {
