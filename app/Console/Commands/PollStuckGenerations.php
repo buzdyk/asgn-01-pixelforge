@@ -96,7 +96,7 @@ class PollStuckGenerations extends Command
             }
 
             if ($row->poll_failing_since !== null) {
-                // The base query: a clear is no update of the row, so it leaves updated_at.
+                // Base query, so the clear leaves updated_at.
                 Generation::query()->whereKey($row->id)->toBase()->update([
                     'poll_failing_since' => null,
                     'poll_next_at' => null,
