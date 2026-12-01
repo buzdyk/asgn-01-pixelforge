@@ -17,7 +17,6 @@ use App\Pixelforge\Pixelforge;
 use App\Pixelforge\PixelforgeException;
 use App\Pixelforge\PixelforgeRequestFailed;
 use App\Pixelforge\RetryPolicy;
-use App\Pixelforge\UnknownGeneration;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Log;
@@ -99,8 +98,9 @@ final class SubmitGeneration implements ShouldQueue
 
         try {
             $sync->apply($snapshot);
-        } catch (UnknownGeneration $e) {
-            // A 202 of no known row: Pixelforge created a generation that the sync could not tie to the row.
+        } catch (Throwable $e) {
+            // A 2xx that the app cannot apply to the row (no known row, a refused rate, a deadlock):
+            // Pixelforge created the generation.
             self::markOutcomeUnknown($generation);
 
             throw $e;

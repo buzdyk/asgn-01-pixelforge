@@ -9,6 +9,7 @@ use App\Pixelforge\GenerationSync;
 use App\Pixelforge\PixelforgeNotConfigured;
 use App\Pixelforge\RetryPolicy;
 use App\Pixelforge\UnknownGeneration;
+use App\Pricing\InvalidRateException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Queue\Jobs\FakeJob;
 use Illuminate\Support\Facades\Artisan;
@@ -390,5 +391,11 @@ test('any other throwable fails the job on its first try, logs the failure and t
         array_replace(pixelforgeFixture('generation-queued'), ['metadata' => ['local_id' => '0193a1b2-0000-7000-8000-000000000000']]),
         202,
     )]), UnknownGeneration::class, true],
+    'a replayed 202 of succeeded with a negative rate' => [function (Generation $generation) {
+        $body = pixelforgeFixture('generation-succeeded');
+        $body['metadata'] = ['local_id' => $generation->id];
+        $body['rates']['output_tokens'] = '-40.00';
+        Http::fake([SUBMIT_URL => Http::response($body, 202, ['Idempotent-Replayed' => 'true'])]);
+    }, InvalidRateException::class, true],
     'no Pixelforge configured' => [fn (Generation $generation) => config(['services.pixelforge.api_key' => null]), PixelforgeNotConfigured::class, false],
 ]);
