@@ -20,7 +20,8 @@ Composer, Node LTS, pnpm, Playwright with Chromium, Claude Code, tmux, `gh` and 
 `postgres` service (Postgres 19, the major of production) with its data in a named volume.
 
 1. Fill in `.devcontainer/.env` (created from `.devcontainer/.env.example` on the first start):
-   `GH_TOKEN`, `LINEAR_API_KEY`, `GIT_USER_NAME` and `GIT_USER_EMAIL`.
+   `GH_TOKEN`, `LINEAR_API_KEY`, `GIT_USER_NAME` and `GIT_USER_EMAIL`, and `PIXELFORGE_API_KEY`
+   for a run against the real Pixelforge (see [The real Pixelforge](#the-real-pixelforge)).
 2. Start it: "Reopen in Container" in VS Code, or `make shell` in a terminal. After a change to
    `.devcontainer/`, run `make rebuild`.
 
