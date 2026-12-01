@@ -301,3 +301,17 @@ test('a remember cookie of the user signs in before delete and not after', funct
     $this->withCookie($recaller, $cookie)->get(route('profile.edit'))->assertRedirect(route('login'));
     $this->assertGuest();
 });
+
+test('email cannot be changed to an address of the reserved .invalid TLD', function (string $email) {
+    $user = User::factory()->create();
+
+    $this
+        ->actingAs($user)
+        ->patch(route('profile.update'), [
+            'name' => 'Test User',
+            'email' => $email,
+        ])
+        ->assertSessionHasErrors('email');
+
+    expect($user->refresh()->email)->not->toBe(strtolower($email));
+})->with(['deleted-1@invalid', 'DELETED-1@INVALID', 'someone@mail.invalid']);
