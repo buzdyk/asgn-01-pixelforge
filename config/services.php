@@ -48,7 +48,11 @@ return [
         'fake' => [
             // A small share of creates answer 503 overloaded, and a small share of generations
             // fail with internal_error, as the real API does at random.
+            // It also delivers about 1 webhook event in 20 twice.
             'random_failures' => (bool) env('PIXELFORGE_FAKE_RANDOM_FAILURES', false),
+            // false sends no webhook, as the real API with no tunnel: the poll settles each
+            // generation (ADR 0015, ADR 0019).
+            'webhooks' => (bool) env('PIXELFORGE_FAKE_WEBHOOKS', true),
         ],
         // The retry of a failed call (ADR 0012). Seconds, except max_attempts.
         'retry' => [

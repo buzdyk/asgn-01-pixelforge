@@ -87,13 +87,25 @@ anywhere in the prompt, in any case, triggers a behaviour:
 | `[blocked]`    | The create answers 400 `content_policy_violation`.                                        |
 | `[overloaded]` | The create answers 503 `overloaded`.                                                      |
 | `[fail]`       | The generation ends `failed` with `generation_failed`.                                    |
-| `[succeed]`    | The generation never fails at random.                                                     |
+| `[succeed]`    | The generation never fails, and no event is duplicated, at random.                        |
 | `[slow]`       | The generation ends 60 to 90 s after the create.                                          |
 | `[duplicate]`  | Each webhook event is delivered twice.                                                    |
 | `[reorder]`    | Fake only: after `generation.succeeded`, the `generation.processing` event is sent again. |
+| `[lost]`       | Fake only: no webhook event of the generation is delivered; the poll settles it.          |
 
-With `PIXELFORGE_FAKE_RANDOM_FAILURES=true`, about 1 create in 20 answers 503 `overloaded` and
-about 1 generation in 20 ends `failed` with `internal_error`.
+With `PIXELFORGE_FAKE_RANDOM_FAILURES=true`, about 1 create in 20 answers 503 `overloaded`,
+about 1 generation in 20 ends `failed` with `internal_error`, and about 1 webhook event in 20 is
+delivered twice.
+
+When the webhook route answers non-2xx, or the call throws, the fake retries the event as the
+docs say: 10 s, 30 s, 2 min, 10 min and 15 min after the failed attempt before it, 6 attempts in
+all, each with a fresh signature. After the 6th it logs a warning. Each retry is a queued job, so
+the queue worker must run. The 10 s delivery timeout of the docs is not modeled: the fake calls
+the route in the same process, so a slow answer still counts.
+
+With `PIXELFORGE_FAKE_WEBHOOKS=false`, the fake sends no webhook at all, as the real API does
+when it cannot reach the app (no tunnel). Each generation still runs its lifecycle, and
+`pixelforge:poll` settles it in the app (ADR 0015).
 
 ## Email verification and password reset are off
 
