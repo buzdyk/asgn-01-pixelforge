@@ -2,8 +2,10 @@
 
 ## Tests and type check
 
-The repo has no packages yet, so there are no tests or type check to run.
-When a package is added, list its test command here, plus the repo-wide type check.
+In a new worktree, run `composer run setup` first.
+
+- PHP tests: `php artisan test`.
+- Type check of the frontend: `pnpm run types:check`.
 
 ## Worktrees
 
