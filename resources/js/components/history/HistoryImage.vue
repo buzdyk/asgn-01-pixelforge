@@ -1,0 +1,44 @@
+<script setup lang="ts">
+import { Clock3, ImageOff } from '@lucide/vue';
+import { computed, ref } from 'vue';
+
+const props = defineProps<{
+    url: string | null;
+    expired: boolean;
+    alt: string;
+}>();
+
+// The URL that failed to load in the browser: it shows as expired, like a URL past its expiry.
+const brokenUrl = ref<string | null>(null);
+
+const shown = computed(() =>
+    props.url !== null && props.url !== brokenUrl.value ? props.url : null,
+);
+const expired = computed(
+    () => props.expired || (props.url !== null && shown.value === null),
+);
+</script>
+
+<template>
+    <div
+        class="size-20 shrink-0 overflow-hidden rounded-md border bg-muted sm:size-24"
+    >
+        <img
+            v-if="shown"
+            :key="shown"
+            :src="shown"
+            :alt="alt"
+            loading="lazy"
+            class="size-full object-cover"
+            @error="brokenUrl = shown"
+        />
+        <div
+            v-else
+            class="flex size-full flex-col items-center justify-center gap-1 p-1 text-center text-xs text-muted-foreground"
+        >
+            <ImageOff v-if="expired" class="size-5" aria-hidden="true" />
+            <Clock3 v-else class="size-5" aria-hidden="true" />
+            <span>{{ expired ? 'Image expired' : 'No image' }}</span>
+        </div>
+    </div>
+</template>

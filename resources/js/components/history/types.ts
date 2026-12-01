@@ -1,0 +1,47 @@
+/** One row of the History page, as HistoryRowResource sends it. */
+export type HistoryRow = {
+    id: string;
+    prompt: string;
+    size: string;
+    quality: string;
+    status:
+        | 'pending'
+        | 'queued'
+        | 'processing'
+        | 'succeeded'
+        | 'failed'
+        | 'rejected';
+    is_terminal: boolean;
+    image: { url: string | null; expired: boolean };
+    estimate: {
+        min: string;
+        max: string;
+        min_exact: string;
+        max_exact: string;
+    };
+    charge: {
+        kind: 'charged' | 'free';
+        amount: string;
+        exact: string;
+    } | null;
+    created_at: string;
+};
+
+/** A Laravel paginator of API resources. */
+export type Paginated<T> = {
+    data: T[];
+    links: {
+        first: string | null;
+        last: string | null;
+        prev: string | null;
+        next: string | null;
+    };
+    meta: {
+        current_page: number;
+        last_page: number;
+        per_page: number;
+        total: number;
+        from: number | null;
+        to: number | null;
+    };
+};
