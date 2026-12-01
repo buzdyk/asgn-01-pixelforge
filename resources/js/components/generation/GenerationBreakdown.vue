@@ -1,10 +1,6 @@
 <script setup lang="ts">
 import type { BreakdownLine, TokenType } from '@/components/generation/types';
-import {
-    Tooltip,
-    TooltipContent,
-    TooltipTrigger,
-} from '@/components/ui/tooltip';
+import ExactAmount from '@/components/ExactAmount.vue';
 
 defineProps<{
     lines: BreakdownLine[];
@@ -28,7 +24,7 @@ const count = new Intl.NumberFormat();
         <table class="w-full text-sm">
             <caption class="pb-2 text-left text-xs text-muted-foreground">
                 What made up the charge: the tokens of each type times your
-                rate. Hover or focus an amount for its exact value.
+                rate. Hover, focus or tap an amount for its exact value.
             </caption>
             <thead>
                 <tr class="border-b text-left text-muted-foreground">
@@ -56,19 +52,10 @@ const count = new Intl.NumberFormat();
                         {{ line.rate }}
                     </td>
                     <td class="py-1.5 pl-2 text-right tabular-nums">
-                        <Tooltip>
-                            <TooltipTrigger as-child>
-                                <span
-                                    tabindex="0"
-                                    class="cursor-help underline decoration-dotted underline-offset-4 outline-none focus-visible:rounded-sm focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                                >
-                                    {{ line.amount }}
-                                </span>
-                            </TooltipTrigger>
-                            <TooltipContent
-                                >Exact: {{ line.exact }}</TooltipContent
-                            >
-                        </Tooltip>
+                        <ExactAmount
+                            :amount="line.amount"
+                            :exact="line.exact"
+                        />
                     </td>
                 </tr>
             </tbody>
@@ -78,19 +65,7 @@ const count = new Intl.NumberFormat();
                         Charged
                     </th>
                     <td class="py-1.5 pl-2 text-right tabular-nums">
-                        <Tooltip>
-                            <TooltipTrigger as-child>
-                                <span
-                                    tabindex="0"
-                                    class="cursor-help underline decoration-dotted underline-offset-4 outline-none focus-visible:rounded-sm focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                                >
-                                    {{ total }}
-                                </span>
-                            </TooltipTrigger>
-                            <TooltipContent
-                                >Exact: {{ totalExact }}</TooltipContent
-                            >
-                        </Tooltip>
+                        <ExactAmount :amount="total" :exact="totalExact" />
                     </td>
                 </tr>
             </tfoot>
