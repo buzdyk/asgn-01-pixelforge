@@ -1,0 +1,7 @@
+{
+    "error": {
+        "type": "api_error",
+        "code": "some_future_code",
+        "message": "An error this client does not know yet."
+    }
+}
