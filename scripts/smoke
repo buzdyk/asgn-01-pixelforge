@@ -1,0 +1,63 @@
+#!/bin/sh
+# Smoke check of a deployed app (docs/deploy.md, step 9): the home page answers 200, and an
+# unsigned POST to the Pixelforge webhook answers 400. One request each: no redirect follow, no
+# retry, no sleep. Exit 0 when both pass, 1 when one fails, 2 on a usage error.
+#
+# usage: scripts/smoke <base-url>    e.g. scripts/smoke https://promptedit-main-xxxx.laravel.cloud
+set -u
+
+usage() {
+    echo 'usage: scripts/smoke <base-url>   (the https URL of the app, e.g. https://promptedit-main-xxxx.laravel.cloud)' >&2
+    exit 2
+}
+
+[ $# -eq 1 ] || usage
+base=$1
+while :; do
+    case $base in
+        */) base=${base%/} ;;
+        *) break ;;
+    esac
+done
+case $base in
+    https://?*) ;;
+    *) usage ;;
+esac
+
+webhook="$base/webhooks/pixelforge"
+errors=$(mktemp) || exit 1
+trap 'rm -f "$errors"' EXIT
+failed=0
+
+# check <name> <expected status> <curl args...>: prints PASS or FAIL <name> <status> [hint].
+check() {
+    name=$1
+    expected=$2
+    shift 2
+    status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' --max-time 10 "$@" 2>"$errors")
+    code=$?
+    if [ "$code" -ne 0 ]; then
+        echo "FAIL $name ${status:-000} $(head -n 1 "$errors")"
+        failed=1
+        return
+    fi
+    if [ "$status" = "$expected" ]; then
+        echo "PASS $name $status"
+        return
+    fi
+    case $name:$status in
+        *:3??) hint='redirect: use the final https URL' ;;
+        webhook:404 | webhook:405) hint='no POST route at /webhooks/pixelforge' ;;
+        webhook:419) hint='route is inside the web group (CSRF)' ;;
+        webhook:500) hint='is PIXELFORGE_WEBHOOK_SECRET set?' ;;
+        *) hint= ;;
+    esac
+    echo "FAIL $name $status${hint:+ $hint}"
+    failed=1
+}
+
+check home 200 "$base/"
+check webhook 400 --request POST --header 'Content-Type: application/json' --data '{"type":"ping"}' "$webhook"
+
+[ "$failed" -eq 0 ] || exit 1
+echo "Webhook URL for Pixelforge: $webhook"

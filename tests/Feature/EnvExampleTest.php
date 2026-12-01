@@ -7,13 +7,10 @@ use Symfony\Component\Finder\Finder;
 test('each key that config reads is in env example', function () {
     $example = File::get(base_path('.env.example'));
 
-    $keys = [];
-    foreach (Finder::create()->files()->in(config_path())->name('*.php') as $file) {
-        $keys = [...$keys, ...keysRead($file->getContents())];
-    }
+    $keys = keysReadByConfig();
 
     expect($keys)->not->toBeEmpty();
-    foreach (array_unique($keys) as $key) {
+    foreach ($keys as $key) {
         // A commented line lists an optional key whose default fits the app.
         expect($example)->toMatch("/^(# )?{$key}=/m", "{$key} is not in .env.example");
     }
@@ -68,12 +65,3 @@ test('pixelforge config from env example', function () {
 test('tests use the fake pixelforge driver', function () {
     expect(config('services.pixelforge.driver'))->toBe('fake');
 });
-
-/** @return list<string> */
-function keysRead(string $php): array
-{
-    // A commented-out line reads nothing, so it needs no key.
-    preg_match_all("/^(?!\s*\/\/).*?\benv\(\s*'([A-Z0-9_]+)'/m", $php, $matches);
-
-    return $matches[1];
-}
