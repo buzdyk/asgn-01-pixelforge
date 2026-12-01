@@ -1,4 +1,4 @@
-# 0017. A failure message is chosen by error code when the row is read
+# 0018. A failure message is chosen by error code when the row is read
 
 Status: accepted
 Date: 2026-12-01

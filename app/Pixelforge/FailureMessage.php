@@ -6,7 +6,7 @@ use App\Enums\GenerationStatus;
 
 /**
  * The one message a user reads for a failed or rejected generation, chosen by its status and its
- * error_code when the row is read, never taken from the provider text (ADR 0017). error_message
+ * error_code when the row is read, never taken from the provider text (ADR 0018). error_message
  * stays a record for us; only the field error of a validation_failed rejection is shown.
  */
 final class FailureMessage
@@ -26,7 +26,7 @@ final class FailureMessage
     /** Each failed or rejected row cost nothing (ADR 0005). */
     public const NOTE = 'You were not charged.';
 
-    /** The generic text that the submit job stored before ADR 0017; an old row may still hold it. */
+    /** The generic text that the submit job stored before ADR 0018; an old row may still hold it. */
     private const OLD_GENERIC = 'Something went wrong on our side. You were not charged.';
 
     /**

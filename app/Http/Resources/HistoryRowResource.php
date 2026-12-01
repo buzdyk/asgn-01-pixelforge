@@ -12,7 +12,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 /**
  * One row of the History page. The server decides all that the row shows: the money strings
  * (ADR 0004), the amount kind (ADR 0005), whether the status is terminal, whether the image
- * has expired, and the failure message of the error code (ADR 0017). Never the provider cost,
+ * has expired, and the failure message of the error code (ADR 0018). Never the provider cost,
  * the usage or the rates.
  *
  * @mixin Generation
@@ -91,7 +91,7 @@ class HistoryRowResource extends JsonResource
     }
 
     /**
-     * The message of the status and error code (ADR 0017), and the note that failed work cost
+     * The message of the status and error code (ADR 0018), and the note that failed work cost
      * nothing (ADR 0005). Null unless the row failed or was rejected.
      *
      * @return array{message: string, note: string}|null

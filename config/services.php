@@ -65,10 +65,14 @@ return [
         // The poll of stuck generations (ADR 0015). Seconds, except batch. A value below 1 is
         // refused, and dead_pending_seconds must be more than the largest of
         // retry.max_retry_after_seconds, retry.cap_seconds and the 10 s top of a slot-wait jitter.
+        // A row whose poll keeps failing backs off up to max_backoff_seconds, and after
+        // give_up_seconds of failures it does not count in the local slot gate (ADR 0016).
         'poll' => [
             'stale_seconds' => (int) env('PIXELFORGE_POLL_STALE_SECONDS', 60),
             'dead_pending_seconds' => (int) env('PIXELFORGE_POLL_DEAD_PENDING_SECONDS', 660),
             'batch' => (int) env('PIXELFORGE_POLL_BATCH', 10),
+            'give_up_seconds' => (int) env('PIXELFORGE_POLL_GIVE_UP_SECONDS', 600),
+            'max_backoff_seconds' => (int) env('PIXELFORGE_POLL_MAX_BACKOFF_SECONDS', 3600),
         ],
     ],
 

@@ -12,7 +12,7 @@ use Tests\Browser\HeldRequests;
  */
 
 beforeEach(function () {
-    // Now, not a fixed date: the browser keeps its real clock (ADR 0016).
+    // Now, not a fixed date: the browser keeps its real clock (ADR 0017).
     $this->freezeSecond();
 });
 
