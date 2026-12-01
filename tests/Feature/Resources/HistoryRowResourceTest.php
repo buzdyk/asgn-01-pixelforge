@@ -18,6 +18,7 @@ function failureOf(GenerationStatus $status, ?string $code, ?string $message = n
         'error_code' => $code,
         'error_message' => $message,
     ]);
+    $generation->loadExists('retry');
 
     return (new HistoryRowResource($generation))->toArray(request())['failure'];
 }
@@ -36,7 +37,11 @@ test('a row in flight or succeeded has no failure, whatever its code', function 
 ]);
 
 test('a failed or rejected row shows the message of its code and the note', function (GenerationStatus $status, ?string $code, ?string $stored, string $message) {
-    expect(failureOf($status, $code, $stored))->toBe(['message' => $message, 'note' => 'You were not charged.']);
+    expect(failureOf($status, $code, $stored))->toBe([
+        'message' => $message,
+        'note' => 'You were not charged.',
+        'can_retry' => $status === GenerationStatus::Failed && $code === 'internal_error',
+    ]);
 })->with([
     'failed generation_failed' => [GenerationStatus::Failed, 'generation_failed', null, "The model couldn't make an image for this prompt. Try rewording it."],
     'failed internal_error' => [GenerationStatus::Failed, 'internal_error', null, 'Provider error. Retrying usually works.'],
@@ -73,7 +78,16 @@ test('an old row that holds the provider text shows the message of its code', fu
 
 test('the detail resource has the failure of the row', function () {
     $generation = Generation::factory()->failed()->create();
+    $generation->loadExists('retry');
 
     expect((new GenerationDetailResource($generation))->toArray(request())['failure'])
-        ->toBe(['message' => FailureMessage::PROVIDER_ERROR, 'note' => FailureMessage::NOTE]);
+        ->toBe(['message' => FailureMessage::PROVIDER_ERROR, 'note' => FailureMessage::NOTE, 'can_retry' => true]);
+});
+
+test('an internal_error row can no longer retry once it has its copy', function () {
+    $source = Generation::factory()->failed()->create();
+    Generation::factory()->for($source->user)->create(['retry_of_id' => $source->id]);
+    $source->loadExists('retry');
+
+    expect((new HistoryRowResource($source))->toArray(request())['failure']['can_retry'] ?? null)->toBeFalse();
 });

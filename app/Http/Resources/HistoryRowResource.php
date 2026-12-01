@@ -92,14 +92,23 @@ class HistoryRowResource extends JsonResource
 
     /**
      * The message of the error code, never the provider text (ADR 0017), and the note that failed
-     * work cost nothing (ADR 0005). Null unless the row failed or was rejected.
+     * work cost nothing (ADR 0005). Null unless the row failed or was rejected. can_retry is true
+     * for an internal_error failure with no "Try again" copy yet: the query loads retry_exists.
      *
-     * @return array{message: string, note: string}|null
+     * @return array{message: string, note: string, can_retry: bool}|null
      */
     private function failure(Generation $generation): ?array
     {
         $message = FailureMessage::for($generation->status, $generation->error_code, $generation->error_message);
 
-        return $message === null ? null : ['message' => $message, 'note' => FailureMessage::NOTE];
+        if ($message === null) {
+            return null;
+        }
+
+        return [
+            'message' => $message,
+            'note' => FailureMessage::NOTE,
+            'can_retry' => $generation->failedWithRetryableError() && ! $generation->retry_exists,
+        ];
     }
 }

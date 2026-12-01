@@ -44,10 +44,13 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property CarbonImmutable|null $rejected_at
  * @property CarbonImmutable|null $submit_outcome_unknown_at The first create of an unknown outcome: the row is never rejected after it.
  * @property CarbonImmutable|null $waiting_since The start of the first slot wait (ADR 0014).
+ * @property string|null $retry_of_id The source row of a "Try again" copy; at most one copy per source.
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property-read User $user
  * @property-read Charge|null $charge
+ * @property-read Generation|null $retry The "Try again" copy of this row.
+ * @property-read bool $retry_exists Set by withExists('retry') or loadExists('retry').
  */
 #[Fillable(['prompt', 'size', 'quality', 'reference_images'])]
 class Generation extends Model
@@ -91,11 +94,29 @@ class Generation extends Model
     }
 
     /**
+     * Only a failure of the provider side gets a "Try again": the same params can succeed.
+     */
+    public function failedWithRetryableError(): bool
+    {
+        return $this->status === GenerationStatus::Failed && $this->error_code === 'internal_error';
+    }
+
+    /**
      * @return BelongsTo<User, $this>
      */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * The "Try again" copy of this row: at most one, by the unique index on retry_of_id.
+     *
+     * @return HasOne<Generation, $this>
+     */
+    public function retry(): HasOne
+    {
+        return $this->hasOne(Generation::class, 'retry_of_id');
     }
 
     /**

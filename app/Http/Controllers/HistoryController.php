@@ -15,13 +15,14 @@ class HistoryController extends Controller
 
     /**
      * The generations of the user, newest first. The page polls this prop (ADR 0010), so it
-     * stays one paginated query. A page past the end redirects to the last page, so a stale
+     * stays one paginated query (the exists of each "Try again" copy is a subquery of it). A page past the end redirects to the last page, so a stale
      * page number does not show a list that looks empty.
      */
     public function index(Request $request): Response|RedirectResponse
     {
         $generations = $request->user()
             ->generations()
+            ->withExists('retry')
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->paginate(self::PER_PAGE)

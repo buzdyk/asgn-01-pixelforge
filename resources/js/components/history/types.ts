@@ -25,8 +25,15 @@ export type HistoryRow = {
         amount: string;
         exact: string;
     } | null;
-    /** The message of the error code of a failed or rejected row, else null. */
-    failure: { message: string; note: 'You were not charged.' } | null;
+    /**
+     * The message of the error code of a failed or rejected row, else null. can_retry: failed
+     * with internal_error, and no "Try again" copy yet.
+     */
+    failure: {
+        message: string;
+        note: 'You were not charged.';
+        can_retry: boolean;
+    } | null;
     created_at: string;
 };
 
