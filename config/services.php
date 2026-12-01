@@ -53,6 +53,12 @@ return [
             // false sends no webhook, as the real API with no tunnel: the poll settles each
             // generation (ADR 0015, ADR 0020).
             'webhooks' => (bool) env('PIXELFORGE_FAKE_WEBHOOKS', true),
+            // The documented limits: requests per fixed UTC minute (all calls but GET /pricing),
+            // and generations created per UTC day. The minute counter is in the cache store.
+            'rate_per_minute' => (int) env('PIXELFORGE_FAKE_RATE_PER_MINUTE', 60),
+            'daily_limit' => (int) env('PIXELFORGE_FAKE_DAILY_LIMIT', 500),
+            // true answers each call 401 invalid_api_key, as for a revoked key.
+            'reject_key' => (bool) env('PIXELFORGE_FAKE_REJECT_KEY', false),
         ],
         // The retry of a failed call (ADR 0012). Seconds, except max_attempts.
         'retry' => [

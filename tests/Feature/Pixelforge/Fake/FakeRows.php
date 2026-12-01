@@ -9,6 +9,8 @@ use App\Pixelforge\Fake\FakePixelforge;
 use App\Pixelforge\GenerationStatus;
 use App\Pricing\CostCalculator;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Cache\Repository;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
 /**
@@ -16,9 +18,24 @@ use Illuminate\Support\Str;
  */
 final class FakeRows
 {
-    public static function pixelforge(bool $randomFailures = false): FakePixelforge
-    {
-        return new FakePixelforge(new CostCalculator, $randomFailures);
+    /**
+     * The fake with the documented limits by default, on the cache store of the tests (array).
+     */
+    public static function pixelforge(
+        bool $randomFailures = false,
+        int $ratePerMinute = 60,
+        int $dailyLimit = 500,
+        bool $rejectKey = false,
+        ?Repository $cache = null,
+    ): FakePixelforge {
+        return new FakePixelforge(
+            costs: new CostCalculator,
+            randomFailures: $randomFailures,
+            cache: $cache ?? Cache::store(),
+            ratePerMinute: $ratePerMinute,
+            dailyLimit: $dailyLimit,
+            rejectKey: $rejectKey,
+        );
     }
 
     /**
