@@ -10,7 +10,7 @@ The Pixelforge account allows 3 generations queued or processing at once, for al
 ## Decision
 
 - A slot wait. The submit job treats two cases as a wait for a free slot, not as an error: a 429 `concurrency_limit_exceeded`, and the local gate below. The row stays `pending`. `generations.waiting_since` records the start of the first wait of the row, and the History page shows "Waiting for a free slot" while the row is `pending` with that column set.
-- The local gate. Before a create, the job counts our own rows with status `queued` or `processing`. At `services.pixelforge.slot_wait.limit` (3) or more, the job sends no request and waits. The 429 stays the authority: our rows can lag Pixelforge, and a create that passes the gate can still get the 429.
+- The local gate. Before a create, the job counts our own rows with status `queued` or `processing`. It adds the `pending` rows that wait ahead of its own: their `waiting_since` is earlier (the id breaks a tie) and still within the time limit below; a row with no `waiting_since` is behind every wait. At `services.pixelforge.slot_wait.limit` (3) or more, the job sends no request and waits. So a freed slot goes to the oldest wait, not to a new submit that checks the gate before the waiting jobs recheck it. The 429 stays the authority: our rows can lag Pixelforge, and a create that passes the gate can still get the 429.
 - The delay of a slot wait: `max(min(retryAfter ?? 5, max_retry_after_seconds), random_int(5, 10))` seconds. `Retry-After` is a minimum, with the clamp of ADR 0012. The jitter keeps waiting jobs out of step.
 - A separate budget. A slot wait starts a fresh job with a delay, and the new job carries the error attempts so far. The retry policy gets the error attempts only, and the queue `tries` of a job stays the error budget, so neither one ends a slot wait. The sync queue ignores a delay and would run the fresh job inside the current one, so there the job is released instead, which ends it.
 - The time limit: `services.pixelforge.slot_wait.max_seconds`, 600 seconds after `waiting_since`. When a slot wait comes after that time, the row is rejected with the "busy" message and the code `concurrency_limit_exceeded`, and the full hold is released ([0011](0011-credits-are-an-append-only-ledger-with-a-hold-at-submit.md)). When a create of the row had an unknown outcome, the row stays `pending` for a resend with the same key (ADR 0008, ASGN-24).
@@ -27,6 +27,7 @@ Rejected options:
 
 - A job that calls Pixelforge and can meet a full slot limit uses this wait, not the retry policy, for that case.
 - The local gate trusts our status columns. A row that stays `queued` or `processing` after its end at Pixelforge (a lost webhook) holds a local slot until the reconcile of ASGN-24 moves it.
+- A waiting row whose job died holds its place ahead of later rows until its time limit ends, so it can delay them by up to `max_seconds`.
 - Each waiting row reads the count of in-flight rows each 5 to 10 seconds. The `(status, updated_at)` index of `generations` serves the count.
 - A resend of a `pending` row (ASGN-24) starts a fresh job with no error attempts, and the wait start of the row stays.
 - A change of a default is a change of this ADR.

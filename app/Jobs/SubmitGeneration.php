@@ -90,7 +90,7 @@ final class SubmitGeneration implements ShouldQueue
             metadata: ['local_id' => $generation->id],
         );
 
-        if (self::slotsFull()) {
+        if (self::slotsFull($generation)) {
             $this->waitForSlot($generation, $sync, null);
 
             return;
@@ -147,16 +147,28 @@ final class SubmitGeneration implements ShouldQueue
     }
 
     /**
-     * Our own rows that hold a slot of the account are at the limit: a create would get a 429 and
-     * spend a request of the shared rate limit.
+     * Our own rows that hold a slot of the account, and the rows that wait ahead of this one, are
+     * at the limit: a create would get a 429 and spend a request of the shared rate limit. A row
+     * waits ahead when its wait started first (the id breaks a tie) and is still in its time limit,
+     * so a freed slot goes to the oldest wait, not to the newest submit.
      */
-    private static function slotsFull(): bool
+    private static function slotsFull(Generation $generation): bool
     {
         $inFlight = Generation::query()
             ->whereIn('status', [GenerationStatus::Queued, GenerationStatus::Processing])
             ->count();
 
-        return $inFlight >= config()->integer('services.pixelforge.slot_wait.limit');
+        $waitingAhead = Generation::query()
+            ->where('status', GenerationStatus::Pending)
+            ->whereKeyNot($generation->id)
+            ->where('waiting_since', '>', now()->subSeconds(config()->integer('services.pixelforge.slot_wait.max_seconds')))
+            ->when($generation->waiting_since !== null, fn ($query) => $query->where(
+                fn ($query) => $query->where('waiting_since', '<', $generation->waiting_since)
+                    ->orWhere(fn ($query) => $query->where('waiting_since', $generation->waiting_since)->where('id', '<', $generation->id)),
+            ))
+            ->count();
+
+        return $inFlight + $waitingAhead >= config()->integer('services.pixelforge.slot_wait.limit');
     }
 
     /**
