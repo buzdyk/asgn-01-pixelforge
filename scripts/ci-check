@@ -16,6 +16,7 @@ checks=(
     "composer analyse"
     "pnpm lint"
     "pnpm typecheck"
+    "pnpm test"
     "composer test"
 )
 

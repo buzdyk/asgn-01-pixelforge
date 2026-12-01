@@ -51,6 +51,11 @@ export default defineConfig({
             ],
         },
     },
+    test: {
+        // Unit tests of the frontend logic (ADR 0019): a DOM for the host component, no browser.
+        environment: 'happy-dom',
+        include: ['resources/js/**/*.test.ts'],
+    },
     lint: {
         ignorePatterns: [
             'vendor/**',
