@@ -256,12 +256,22 @@ on each push.
 2. Point a hostname at the instance, or use the provider's hostname for it.
 3. SSH in and fill in `/srv/app/.env` (its comments say how to make each value). Leave the
    Pixelforge key and secret empty until the production key exists.
-4. Start it: `cd /srv/app && docker compose up -d --build`. The app runs the migrations before it
-   serves. `docker compose logs -f` shows the logs.
-5. Make the demo login: `docker compose exec app php artisan app:create-user <email>`.
+4. Start it: `cd /srv/app && make prod-up`. The app runs the migrations before it serves.
+5. Make the demo login: `make prod-user EMAIL=<email>`.
 
-To redeploy: `git pull && docker compose up -d --build`. The Pixelforge webhook URL is
-`APP_URL` + `/webhooks/pixelforge`.
+On the box (`sudo apt install -y make` if cloud-init did not run):
+
+| Target                                               | Does                                                  |
+| ---------------------------------------------------- | ----------------------------------------------------- |
+| `make prod-deploy`                                   | `git pull`, then rebuild and restart                  |
+| `make prod-up`                                       | rebuild and restart, e.g. after a `.env` change       |
+| `make prod-ps` / `make prod-down`                    | the services and their state / stop them (data stays) |
+| `make prod-logs [S=worker]`                          | follow the logs of all services, or one               |
+| `make prod-restart [S=worker]`                       | restart without a rebuild                             |
+| `make prod-shell` / `make prod-tinker`               | a shell / tinker in the app container                 |
+| `make prod-artisan A="migrate:status"`               | any artisan command                                   |
+| `make prod-user EMAIL=…` / `make prod-admin EMAIL=…` | make a login / make a user an admin                   | The Pixelforge webhook URL is |
+| `APP_URL` + `/webhooks/pixelforge`.                  |
 
 ## Tests
 

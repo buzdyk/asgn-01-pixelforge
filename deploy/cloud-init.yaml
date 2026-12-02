@@ -12,6 +12,7 @@ package_update: true
 package_upgrade: true
 packages:
     - git
+    - make
     - ufw
 
 # 2 GB of swap, so the image build (pnpm run build) fits on a 2 GB box.
