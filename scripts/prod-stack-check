@@ -89,7 +89,10 @@ for service in app worker scheduler postgres; do
     fi
 done
 
-if compose exec -T scheduler php artisan schedule:list | grep -q 'pixelforge:poll'; then
+# Captured first: `grep -q` stops reading at the first match, and with pipefail the closed pipe
+# would fail the check.
+schedule=$(compose exec -T scheduler php artisan schedule:list 2>&1) || schedule=""
+if grep -q 'pixelforge:poll' <<<"$schedule"; then
     pass "the scheduler lists pixelforge:poll"
 else
     fail "the scheduler lists pixelforge:poll"
