@@ -1,0 +1,75 @@
+# Production on one VPS for the review month (ADR 0001, README "Deploy"). On the box, .env is the
+# production env (copied from .env.production.example): Compose reads it for the ${...} values
+# below, and each app container gets it as its environment. Its COMPOSE_FILE line points here, so
+# `docker compose up -d --build` deploys and redeploys.
+
+x-app: &app
+    build: .
+    image: promptedit-app
+    env_file: .env
+    restart: unless-stopped
+
+services:
+    # FrankenPHP: Caddy serves SERVER_NAME over https (a Let's Encrypt certificate) and runs PHP.
+    # The entrypoint runs the migrations before the server starts.
+    app:
+        <<: *app
+        command: ['serve']
+        ports:
+            - '80:80'
+            - '443:443'
+            - '443:443/udp'
+        volumes:
+            - caddy-data:/data
+            - caddy-config:/config
+        depends_on:
+            postgres:
+                condition: service_healthy
+        healthcheck:
+            test: ['CMD', 'test', '-f', '/tmp/app-ready']
+            interval: 5s
+            timeout: 3s
+            retries: 60
+            start_period: 10s
+
+    worker:
+        <<: *app
+        command: ['php', 'artisan', 'queue:work', 'database']
+        depends_on:
+            app:
+                condition: service_healthy
+
+    # Runs the schedule each minute, among it pixelforge:poll (ADR 0015).
+    scheduler:
+        <<: *app
+        command: ['php', 'artisan', 'schedule:work']
+        depends_on:
+            app:
+                condition: service_healthy
+
+    # Not published: only the app containers reach it, on the compose network.
+    postgres:
+        image: postgres:19
+        restart: unless-stopped
+        environment:
+            POSTGRES_DB: ${DB_DATABASE:?set DB_DATABASE in .env}
+            POSTGRES_USER: ${DB_USERNAME:?set DB_USERNAME in .env}
+            POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+        # Since postgres:18 the data lives in /var/lib/postgresql/<major>/docker, so mount the parent.
+        volumes:
+            - postgres-data:/var/lib/postgresql
+        healthcheck:
+            test:
+                [
+                    'CMD-SHELL',
+                    'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"',
+                ]
+            interval: 2s
+            timeout: 5s
+            retries: 30
+
+volumes:
+    postgres-data:
+    # Caddy's certificates and config: they survive a rebuild, so Let's Encrypt is not asked again.
+    caddy-data:
+    caddy-config:

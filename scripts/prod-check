@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# `composer prod:check`: builds and boots the app as Laravel Cloud will, so a deploy problem shows
+# `composer prod:check`: builds and boots the app as production will (without Docker), so a deploy problem shows
 # up in a PR. It runs in a throwaway git worktree of the current commit plus the uncommitted changes
 # of tracked files (`git stash create`; an untracked file is left out), with only the production
 # environment below: no .env. It migrates its own empty database, <DB_DATABASE>_prodcheck, and

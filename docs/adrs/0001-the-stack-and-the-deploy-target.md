@@ -9,16 +9,16 @@ Pixelforge is an assessment app: users hold a balance and pay for each generatio
 
 ## Decision
 
-The app runs on Laravel 13 with the Laravel Vue starter kit: Inertia 3, Vue, TypeScript, Tailwind, Fortify auth and Wayfinder. It runs on PHP 8.4 and Postgres, and its tests use Pest 5. It deploys to Laravel Cloud, with a managed queue worker and a managed scheduler.
+The app runs on Laravel 13 with the Laravel Vue starter kit: Inertia 3, Vue, TypeScript, Tailwind, Fortify auth and Wayfinder. It runs on PHP 8.4 and Postgres, and its tests use Pest 5. It deploys to one VPS with Docker Compose (`compose.prod.yaml`) for the review month, and the VPS is deleted after grading.
 
 - Inertia with Vue. The server owns routing and auth, and Vue renders the pages.
 - Auth. The starter kit auth (Fortify) as shipped.
 - Laravel 13. The version that `laravel new --vue` installs.
 - Postgres in dev, CI and production. One engine everywhere, with row locks (`SELECT ... FOR UPDATE`), unique indexes and transactional DDL.
 - Pest for tests.
-- Laravel Cloud. It runs the web app, the queue worker and the scheduler without server setup.
+- One VPS with Docker Compose. One image runs four services: the app (FrankenPHP, whose built-in Caddy gets the https certificate), the queue worker (`queue:work database`), the scheduler (`schedule:work`) and Postgres 19. A cloud-init file (`deploy/cloud-init.yaml`) provisions the box: Docker, a firewall, swap and the repo. A deploy is `git pull` and `docker compose up -d --build`, and the app runs the migrations before it serves. The CI job `prod-stack` builds and boots the same stack on each push, so a production problem shows in CI first. The box lives about a month, so there are no backups, no monitoring and no deploy pipeline.
 
-Behind Cloud, the app trusts the proxy headers of any peer: `$middleware->trustProxies(at: '*')` in `bootstrap/app.php`, so `url()`, redirects and asset URLs are https behind Cloud's load balancer. Cloud publishes no inbound proxy range to list instead; its listed IPs are outbound only ([network](https://laravel.com/cloud/docs/network.md)). The app is reachable only through Cloud's edge. Laravel 13 would trust `*` on Cloud anyway, through the undocumented `laravel_cloud()` ([laravel/framework#61607](https://github.com/laravel/framework/issues/61607)); the explicit call does not depend on it. The caveat: with `*`, `request->ip()` is the leftmost `X-Forwarded-For` entry, which a client sets, so the IP part of the `login` and `passkeys` throttle keys can be dodged. The email part of the login key still limits each account.
+The app trusts the proxy headers of any peer: `$middleware->trustProxies(at: '*')` in `bootstrap/app.php`. It came with the Laravel Cloud plan, where a load balancer sits in front. On the VPS nothing sits in front: Caddy serves https in the app container itself, and FrankenPHP reports the https scheme directly, so the trust is not needed for https URLs. `scripts/prod-check` still checks https behind `X-Forwarded-Proto`, so the call stays for the review month. The caveat, now without a proxy to overwrite the header: `request->ip()` is the leftmost `X-Forwarded-For` entry, which a client sets, so the IP part of the `login` and `passkeys` throttle keys can be dodged. The email part of the login key still limits each account.
 
 Rejected options:
 
@@ -28,8 +28,8 @@ Rejected options:
 - SQLite: it has no row locks, and the engine would differ from production.
 - MySQL: its DDL is not transactional, so a migration that fails halfway leaves a partial schema, where Postgres rolls it back.
 - Plain PHPUnit: the starter kit ships Pest tests.
-- A VPS (Forge or self-managed): it needs server work for the worker and the cron.
-- Another PaaS: Laravel Cloud is what the assessment suggests, and it runs both processes without setup.
+- Laravel Cloud, which the assessment suggests: it runs the worker and the scheduler without setup, but the app needs a database that never sleeps (the worker polls the jobs table every few seconds), and the Cloud Postgres cluster alone quoted about $19 a month, for an app that lives a month. A free external Postgres would add a second provider and a connection pooler.
+- A VPS with Forge or bare systemd units: Forge is a paid service, and hand-made units are server work. Compose puts the worker and the scheduler in the same file as the app.
 
 ## Consequences
 

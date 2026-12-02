@@ -99,7 +99,7 @@ jobs:
       - name: Checks
         run: composer ci:check
 
-  # scripts/prod-check builds and boots the app as Laravel Cloud will, in a throwaway worktree with
+  # scripts/prod-check builds and boots the app as production will, without Docker, in a throwaway worktree with
   # the production environment only, on an empty database of its own: pixelforge_prodcheck.
   prod-check:
     runs-on: ubuntu-latest
@@ -164,3 +164,18 @@ jobs:
 
       - name: Production dry run
         run: composer prod:check
+
+  # The production dry run: build the production image and boot compose.prod.yaml as on the VPS
+  # (ADR 0001), then check it over https on localhost. Docker does every build step, so this job
+  # needs no PHP or Node setup.
+  prod-stack:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build, boot and check the production stack
+        run: scripts/prod-stack-check

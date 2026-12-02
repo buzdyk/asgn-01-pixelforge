@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+# Builds and boots the production stack (compose.prod.yaml) as on the VPS, on an empty database
+# with dummy secrets, and checks it over https on localhost (Caddy's local certificate). This is
+# the production dry run: no dev packages, cached config and routes, APP_ENV=production and the
+# http driver all run before a real deploy. It never calls the real Pixelforge. The CI workflow
+# runs it; it needs Docker with the compose plugin, curl and openssl.
+#
+# The stack reads .env (as on the VPS), so the script writes one and refuses to run where a .env
+# exists, unless CI is set, so a dev .env is never overwritten.
+set -uo pipefail
+
+if [ "$#" -ne 0 ]; then
+    echo "usage: scripts/prod-stack-check (no arguments)" >&2
+    exit 2
+fi
+
+cd "$(dirname "$0")/.."
+
+if [ -e .env ] && [ -z "${CI:-}" ]; then
+    echo "prod-stack-check: .env exists; run it in a clean checkout (or with CI=1 to replace .env)." >&2
+    exit 2
+fi
+
+{
+    sed -e 's/^SERVER_NAME=$/SERVER_NAME=localhost/' \
+        -e 's|^APP_URL=$|APP_URL=https://localhost|' \
+        -e "s|^APP_KEY=\$|APP_KEY=base64:$(openssl rand -base64 32)|" \
+        -e "s/^DB_PASSWORD=\$/DB_PASSWORD=$(openssl rand -hex 24)/" \
+        -e 's/^PIXELFORGE_API_KEY=$/PIXELFORGE_API_KEY=prod-stack-check-dummy/' \
+        -e 's/^PIXELFORGE_WEBHOOK_SECRET=$/PIXELFORGE_WEBHOOK_SECRET=whsec_prod_stack_check_dummy/' \
+        .env.production.example
+} > .env
+
+compose() { docker compose -f compose.prod.yaml "$@"; }
+
+cleanup() {
+    compose down --volumes --remove-orphans >/dev/null 2>&1 || true
+    rm -f .env
+}
+trap cleanup EXIT
+
+failed=0
+pass() { echo "PASS  $1"; }
+fail() { echo "FAIL  $1"; failed=1; }
+
+echo "==> build and start (waits for the health checks)"
+if ! compose up --detach --build --wait --wait-timeout 300; then
+    fail "the stack starts"
+    compose ps
+    compose logs --no-color --tail 100
+    exit 1
+fi
+pass "the stack starts: migrations ran, app healthy"
+
+# GET <path>, expect <status>; with a third argument, the body must contain it.
+check_get() {
+    local path=$1 expected=$2 needle=${3:-} body status
+    body=$(mktemp)
+    status=$(curl -ksS --max-time 15 -o "$body" -w '%{http_code}' "https://localhost$path") || status="curl-error"
+    if [ "$status" != "$expected" ]; then
+        fail "GET $path answers $expected (got $status)"
+    elif [ -n "$needle" ] && ! grep -qF "$needle" "$body"; then
+        fail "GET $path contains $needle"
+    else
+        pass "GET $path answers $expected${needle:+ and links $needle}"
+    fi
+    rm -f "$body"
+}
+
+check_get / 200
+check_get /up 200
+check_get /login 200 "https://localhost/build/assets/"
+check_get /register 200 "https://localhost/build/assets/"
+
+status=$(curl -ksS --max-time 15 -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' \
+    -d '{"type":"ping"}' https://localhost/webhooks/pixelforge) || status="curl-error"
+if [ "$status" = "400" ]; then
+    pass "unsigned POST /webhooks/pixelforge answers 400"
+else
+    fail "unsigned POST /webhooks/pixelforge answers 400 (got $status; 419 = CSRF, 500 = no secret)"
+fi
+
+running=$(compose ps --status running --services)
+for service in app worker scheduler postgres; do
+    if grep -qx "$service" <<<"$running"; then
+        pass "$service is running"
+    else
+        fail "$service is running"
+    fi
+done
+
+if compose exec -T scheduler php artisan schedule:list | grep -q 'pixelforge:poll'; then
+    pass "the scheduler lists pixelforge:poll"
+else
+    fail "the scheduler lists pixelforge:poll"
+fi
+
+# A fresh container without the entrypoint, so no cached config: the env override applies.
+if compose run --rm --no-deps -T -e PIXELFORGE_DRIVER=fake --entrypoint php app \
+    artisan tinker --execute 'app(App\Pixelforge\Pixelforge::class);' >/dev/null 2>&1; then
+    fail "production refuses the fake driver"
+else
+    pass "production refuses the fake driver"
+fi
+
+if [ "$failed" -ne 0 ]; then
+    echo
+    compose logs --no-color --tail 100
+    echo
+    echo "prod-stack-check: some checks failed."
+    exit 1
+fi
+
+echo
+echo "prod-stack-check: all checks passed."

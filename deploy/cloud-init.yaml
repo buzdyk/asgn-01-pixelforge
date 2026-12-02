@@ -1,0 +1,40 @@
+#cloud-config
+# Provisions one Ubuntu VPS for the review month (README "Deploy"). Paste this file, unchanged,
+# into the "user data" (cloud-init) field when you create the instance, and pick your SSH key in
+# the provider's form. It holds no secret. When it finishes: SSH in, write /srv/app/.env, then
+# `cd /srv/app && docker compose up -d --build`.
+
+# SSH with keys only, no root login.
+ssh_pwauth: false
+disable_root: true
+
+package_update: true
+package_upgrade: true
+packages:
+    - git
+    - ufw
+
+# 2 GB of swap, so the image build (pnpm run build) fits on a 2 GB box.
+swap:
+    filename: /swapfile
+    size: 2G
+
+runcmd:
+    # SSH, http and https (443/udp for HTTP/3). Docker publishes only 80 and 443 of the app service.
+    - ufw allow OpenSSH
+    - ufw allow 80/tcp
+    - ufw allow 443/tcp
+    - ufw allow 443/udp
+    - ufw --force enable
+    # Docker Engine and the compose plugin.
+    - curl -fsSL https://get.docker.com | sh
+    # The image's default user (uid 1000, e.g. ubuntu) runs docker without sudo.
+    - usermod -aG docker "$(getent passwd 1000 | cut -d: -f1)"
+    # The app, owned by that user.
+    - git clone https://github.com/buzdyk/asgn-01-pixelforge.git /srv/app
+    - chown -R 1000:1000 /srv/app
+    - cp /srv/app/.env.production.example /srv/app/.env
+    - chown 1000:1000 /srv/app/.env
+    - chmod 600 /srv/app/.env
+
+final_message: 'Provisioned after $UPTIME s. Next: edit /srv/app/.env, then cd /srv/app && docker compose up -d --build'

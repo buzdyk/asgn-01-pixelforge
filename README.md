@@ -187,7 +187,7 @@ A user who is logged in can still change their password in the security settings
 - The reviewers' admin login is a second user, apart from the demo user: make it with
   `php artisan app:create-user <email>` (see above), then run `php artisan app:admin <email>`.
   `--revoke` removes admin. No form sets it.
-- `composer prod:check` builds and boots the app as Laravel Cloud will (`--no-dev`, `optimize`,
+- `composer prod:check` builds and boots the app as production will, without Docker (`--no-dev`, `optimize`,
   `APP_ENV=production`, the http driver) in a throwaway worktree on an empty database; CI runs it.
 
 ## Take a page screenshot
@@ -241,6 +241,27 @@ queue worker (`composer run dev` starts one), or the generation stays `pending`.
   or an overload, Pixelforge created nothing, and the generation is `rejected` as "busy". After a
   timeout or an unknown 5xx, Pixelforge may have created it: it stays `pending`, for a resend
   with the same key.
+
+## Deploy
+
+Production is one VPS for the review month, deleted after grading (ADR
+[0001](docs/adrs/0001-the-stack-and-the-deploy-target.md)). `compose.prod.yaml` runs the app
+(FrankenPHP, with https from its built-in Caddy), the queue worker, the scheduler and Postgres 19
+from one image. The CI job `prod-stack` (`scripts/prod-stack-check`) builds and boots the same stack
+on each push.
+
+1. Create an Ubuntu instance with at least 2 GB of RAM and your SSH key, and paste
+   `deploy/cloud-init.yaml` into its user data (cloud-init) field. It installs Docker, turns on the
+   firewall (22, 80, 443), adds swap, and clones the repo into `/srv/app` with a `.env` to fill in.
+2. Point a hostname at the instance, or use the provider's hostname for it.
+3. SSH in and fill in `/srv/app/.env` (its comments say how to make each value). Leave the
+   Pixelforge key and secret empty until the production key exists.
+4. Start it: `cd /srv/app && docker compose up -d --build`. The app runs the migrations before it
+   serves. `docker compose logs -f` shows the logs.
+5. Make the demo login: `docker compose exec app php artisan app:create-user <email>`.
+
+To redeploy: `git pull && docker compose up -d --build`. The Pixelforge webhook URL is
+`APP_URL` + `/webhooks/pixelforge`.
 
 ## Tests
 
