@@ -2,6 +2,8 @@
 
 Generate images, see the cost before you submit, and pay only for what succeeds.
 
+Built for the [PromptEdit take-home assessment](https://pixelforge.promptedit.dev/assessment).
+
 [![tests](https://github.com/buzdyk/asgn-01-pixelforge/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/buzdyk/asgn-01-pixelforge/actions/workflows/tests.yml?query=branch%3Amain)
 
 A Laravel 13 app built from the official Vue starter kit: Inertia 3, Vue 3 with TypeScript,
