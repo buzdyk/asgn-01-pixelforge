@@ -15,6 +15,10 @@ services:
     app:
         <<: *app
         command: ['serve']
+        # An empty SERVER_NAME leaves Caddy's site block without an address, and Caddy refuses to
+        # start: stop here with a clear message instead.
+        environment:
+            SERVER_NAME: ${SERVER_NAME:?set SERVER_NAME in .env to the public hostname, e.g. 51-75-1-2.sslip.io}
         ports:
             - '80:80'
             - '443:443'
