@@ -5,24 +5,22 @@ Date: 2026-12-01
 
 ## Context
 
-The rules of the team (no debug call, no weak hash or random, no native sleep, no float for money, ADR [0002](0002-money-is-an-integer-count-of-nanodollars.md)) had no check on the code. Pest ships the `php()`, `laravel()` and `security()` arch presets. The `laravel()` preset also fixes a layout: an enum is in `App\Enums`, a `Throwable` in `App\Exceptions`, an Eloquent model in `App\Models`, a console command ends in `Command`, and a controller has only resource methods or `__invoke`.
+The team rules (no debug calls, no weak hash or random, no native sleep, no float for money per [0002](0002-money-is-an-integer-count-of-nanodollars.md)) need a check. Pest ships `php()`, `laravel()` and `security()` arch presets. `laravel()` also fixes a layout: enums in `App\Enums`, throwables in `App\Exceptions`, models in `App\Models`, commands ending in `Command`, and controllers with only resource methods or `__invoke`.
 
 ## Decision
 
-- The `Arch` suite (`tests/Arch/`) runs the `php()`, `laravel()` and `security()` presets of the installed Pest over `App`. No class is exempt. A finding changes the code, not the preset.
-- An enum or an exception of one area sits in a sub-namespace of `App\Enums` or `App\Exceptions` named after the area, under the same path it had in `App`: `App\Pixelforge\Errors\NotFound` is `App\Exceptions\Pixelforge\Errors\NotFound`, `App\Pricing\TokenType` is `App\Enums\Pricing\TokenType`.
-- An action that is not a resource method is an invokable controller of its own, for example `RetryGenerationController`.
-- Three project rules sit beside the presets: no native sleep in `App` (the `Sleep` facade is allowed); no float type, `(float)` cast, `floatval` or float literal in the money code, found by a PHP token scan; and each class under `tests/` whose name ends in `Test` extends `Tests\TestCase`. A Pest test file is bound to `Tests\TestCase` in `tests/Pest.php`.
+- The `Arch` suite (`tests/Arch/`) runs `php()`, `laravel()` and `security()` over `App`. No class is exempt; a finding changes the code.
+- An area's enums and exceptions sit in a sub-namespace of `App\Enums` or `App\Exceptions` mirroring their old path: `App\Exceptions\Pixelforge\Errors\NotFound`, `App\Enums\Pricing\TokenType`.
+- A non-resource action is its own invokable controller, for example `RetryGenerationController`.
+- Three project rules sit beside the presets: no native sleep in `App` (the `Sleep` facade is allowed); no float type, `(float)`, `floatval` or float literal in money code, found by a token scan; each class under `tests/` ending in `Test` extends `Tests\TestCase`. Pest test files are bound to `Tests\TestCase` in `tests/Pest.php`.
 
 Rejected options:
 
-- `ignoring()` for the classes that broke a preset: each exemption hides a later break in the same class.
-- A flat `App\Exceptions` and `App\Enums`: the name of a class then does not show its area.
-- A test-class rule by Pest `arch()` with `ignoring()` for the helper classes: a list to keep up when a helper is added.
+- `ignoring()` for classes that break a preset: each exemption hides later breaks in that class.
+- Flat `App\Exceptions` and `App\Enums`: the class name no longer shows its area.
 
 ## Consequences
 
-- A new enum, exception, model or command goes where the preset expects it, or the suite fails.
-- A new money class in `app/Money/`, `app/Pricing/`, `app/Enums/Pricing/` or `app/Exceptions/{Money,Pricing}/` falls under the float scan.
-- A PHPUnit test class boots the app, since `Tests\TestCase` is a Laravel test case.
+- A new enum, exception, model or command goes where the preset expects, or the suite fails.
+- New classes in `app/Money/`, `app/Pricing/`, `app/Enums/Pricing/` or `app/Exceptions/{Money,Pricing}/` fall under the float scan.
 - `declare(strict_types=1)` and the `strict()` preset are not part of this suite.
