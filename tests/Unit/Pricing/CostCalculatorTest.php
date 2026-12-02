@@ -57,6 +57,20 @@ it('computes the provider cost and the user charge', function (array $usage, str
     'extra usage key' => [usageOf(41, 0, 3_300, 2_950) + ['total_tokens' => 6_291], '0.169080000', '0.211350000'],
 ]);
 
+it('rounds the user charge half up to the nanodollar when the markup leaves a remainder', function (array $usage, array $rates, string $provider, string $user) {
+    $cost = costOf($usage, $rates);
+
+    expect($cost->providerCost->toDecimal())->toBe($provider)
+        ->and($cost->userCharge->toDecimal())->toBe($user);
+})->with([
+    // 2,951 × 12,510 = 36,917,010; × 5 / 4 = 46,146,262.5, rounded up.
+    'a half nanodollar rounds up' => [usageOf(41, 0, 3_300, 2_951), ['reasoning_tokens' => '12.51'], '0.169122010', '0.211402513'],
+    // 1 × 5,001 × 5 / 4 = 6,251.25, rounded down.
+    'a quarter nanodollar rounds down' => [usageOf(1, 0, 0, 0), ['input_text_tokens' => '5.001'], '0.000005001', '0.000006251'],
+    // 1 × 5,003 × 5 / 4 = 6,253.75, rounded up.
+    'three quarters round up' => [usageOf(1, 0, 0, 0), ['input_text_tokens' => '5.003'], '0.000005003', '0.000006254'],
+]);
+
 it('returns the provider cost per token type', function () {
     $cost = costOf(usageOf(115, 1_530, 6_450, 8_000));
 
@@ -76,6 +90,7 @@ it('loads a rate as nanodollars per token', function (array $rates, TokenType $t
 })->with([
     'docs reasoning rate' => [[], TokenType::Reasoning, 12_500],
     'docs text rate' => [[], TokenType::InputText, 5_000],
+    '"12.51": not a multiple of 4' => [['reasoning_tokens' => '12.51'], TokenType::Reasoning, 12_510],
     '"0"' => [['output_tokens' => '0'], TokenType::Output, 0],
     '"0.00"' => [['output_tokens' => '0.00'], TokenType::Output, 0],
     'extra rate key' => [['video_tokens' => '1.00'], TokenType::Output, 40_000],
@@ -85,7 +100,6 @@ it('refuses a rate it cannot charge exactly', function (array $rates) {
     expect(fn () => Rates::fromArray($rates))->toThrow(InvalidRateException::class);
 })->with([
     '"12.5005": not a whole number of nanos' => [docsRates(['reasoning_tokens' => '12.5005'])],
-    '"5.001": not a multiple of 4' => [docsRates(['input_text_tokens' => '5.001'])],
     'negative' => [docsRates(['output_tokens' => '-40.00'])],
     'negative zero' => [docsRates(['output_tokens' => '-0.00'])],
     'int' => [docsRates(['input_text_tokens' => 5])],

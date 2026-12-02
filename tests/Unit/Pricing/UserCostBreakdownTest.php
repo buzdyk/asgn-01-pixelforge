@@ -85,6 +85,20 @@ it('sums the lines to the user charge in nanos, exactly', function (array $usage
     'the factory generation' => [breakdownUsage(12, 765, 6_450, 3_184), 381_887_500],
 ]);
 
+it('sums the lines to the user charge when the markup of a rate leaves a remainder', function () {
+    $usage = Usage::fromArray(breakdownUsage(12, 765, 6_450, 3_185));
+    $rates = Rates::fromArray(['reasoning_tokens' => '12.51'] + BREAKDOWN_RATES);
+
+    $lines = (new UserCostBreakdown)->lines($usage, $rates);
+    $sum = array_sum(array_map(fn (BreakdownLine $line) => $line->amount->nanos(), $lines));
+    $charge = (new CostCalculator)->calculate($usage, $rates)->userCharge;
+
+    expect($lines[3]->ratePerMillion->toDecimal())->toBe('15.637500000')
+        ->and($lines[3]->amount->toDecimal())->toBe('0.049805438')
+        ->and($sum)->toBe($charge->nanos())
+        ->and($charge->nanos())->toBe(381_942_938);
+});
+
 it('shows the user rates of ADR 0002 per 1M tokens', function () {
     expect(array_map(fn (BreakdownLine $line) => $line->ratePerMillion->format(), breakdownOf(breakdownUsage(0, 0, 0, 0))))
         ->toBe(['$6.25', '$12.50', '$50.00', '$15.625']);

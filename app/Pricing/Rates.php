@@ -16,9 +16,6 @@ final class Rates
     /** The rates are in USD per 1M tokens. */
     private const TOKENS_PER_RATE = 1_000_000;
 
-    /** Each per-token rate is a multiple of 4, so the 25% markup never rounds (ADR 0002). */
-    private const MARKUP_DIVISOR = 4;
-
     /** @param array<string, int> $perTokenNanos keyed by TokenType value */
     private function __construct(private readonly array $perTokenNanos) {}
 
@@ -65,12 +62,6 @@ final class Rates
             throw InvalidRateException::invalid($type, $value, 'it is not a whole number of nanodollars per token');
         }
 
-        $perToken = intdiv($perMillion, self::TOKENS_PER_RATE);
-
-        if ($perToken % self::MARKUP_DIVISOR !== 0) {
-            throw InvalidRateException::invalid($type, $value, 'it is not a multiple of 4 nanodollars per token');
-        }
-
-        return $perToken;
+        return intdiv($perMillion, self::TOKENS_PER_RATE);
     }
 }

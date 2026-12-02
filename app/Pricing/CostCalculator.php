@@ -4,7 +4,6 @@ namespace App\Pricing;
 
 use App\Enums\Pricing\TokenType;
 use App\Money\Money;
-use LogicException;
 use OverflowException;
 
 /**
@@ -13,7 +12,7 @@ use OverflowException;
  */
 final class CostCalculator
 {
-    /** The user pays the provider cost plus 25%: cost * 5 / 4 (ADR 0002). */
+    /** The user pays the provider cost plus 25%: cost * 5 / 4, rounded half up to the nanodollar (ADR 0002). */
     private const MARKUP_NUMERATOR = 5;
 
     private const MARKUP_DENOMINATOR = 4;
@@ -21,27 +20,29 @@ final class CostCalculator
     public function calculate(Usage $usage, Rates $rates): Cost
     {
         $providerCost = Money::zero();
+        $userCharge = Money::zero();
         $lines = [];
 
         foreach (TokenType::cases() as $type) {
             $line = Money::ofNanos(self::multiply($usage->tokens($type), $rates->perTokenNanos($type)));
             $lines[$type->value] = $line;
             $providerCost = $providerCost->add($line);
+            $userCharge = $userCharge->add(self::markUp($line));
         }
 
-        return new Cost($providerCost, self::markUp($providerCost), $lines);
+        // The user charge is the sum of the marked-up lines, so the lines the user sees add up to
+        // it exactly. Each line rounds by at most half a nanodollar.
+        return new Cost($providerCost, $userCharge, $lines);
     }
 
-    /** The user charge of a provider cost. */
+    /** The user amount of a provider amount: * 5 / 4, rounded half up to the nanodollar. */
     public static function markUp(Money $providerCost): Money
     {
         $marked = self::multiply($providerCost->nanos(), self::MARKUP_NUMERATOR);
+        $whole = intdiv($marked, self::MARKUP_DENOMINATOR);
+        $remainder = $marked % self::MARKUP_DENOMINATOR;
 
-        if ($marked % self::MARKUP_DENOMINATOR !== 0) {
-            throw new LogicException('The markup of the provider cost leaves a remainder.');
-        }
-
-        return Money::ofNanos(intdiv($marked, self::MARKUP_DENOMINATOR));
+        return Money::ofNanos($remainder * 2 >= self::MARKUP_DENOMINATOR ? $whole + 1 : $whole);
     }
 
     /**

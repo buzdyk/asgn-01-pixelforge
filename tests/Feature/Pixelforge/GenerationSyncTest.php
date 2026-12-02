@@ -180,6 +180,28 @@ test('a move to succeeded stores the usage, the image and the cost, and one char
         ->and($entry->charge_id)->toBe($charge->id);
 })->with(['pending', 'queued', 'processing']);
 
+test('a succeeded snapshot at a rate that is not a multiple of 4 nanodollars per token is charged, rounded to the nanodollar', function () {
+    $generation = Generation::factory()->processing()->create(['pixelforge_id' => null]);
+
+    // Pixelforge changed the reasoning rate to $12.51 per 1M: 12,510 nanodollars per token.
+    sync()->apply(syncSnapshot('generation-succeeded', $generation->id, [
+        'usage' => ['input_text_tokens' => 12, 'input_image_tokens' => 765, 'output_tokens' => 6450, 'reasoning_tokens' => 3185, 'total_tokens' => 10412],
+        'rates' => ['input_text_tokens' => '5.00', 'input_image_tokens' => '10.00', 'output_tokens' => '40.00', 'reasoning_tokens' => '12.51'],
+    ]));
+
+    // 305,554,350 × 5 / 4 = 381,942,937.5, rounded half up.
+    $row = $generation->fresh();
+    expect($row?->status)->toBe(GenerationStatus::Succeeded)
+        ->and($row?->provider_cost?->nanos())->toBe(305_554_350)
+        ->and($row?->user_charge?->nanos())->toBe(381_942_938);
+
+    $charge = Charge::query()->sole();
+    expect($charge->provider_cost->nanos())->toBe(305_554_350)
+        ->and($charge->user_charge->nanos())->toBe(381_942_938);
+
+    expect(CreditEntry::query()->where('type', CreditEntryType::Charge)->sole()->amount->nanos())->toBe(-381_942_938);
+});
+
 test('a failed insert of the charge entry rolls back the charge and the status', function () {
     $generation = Generation::factory()->processing()->create(['pixelforge_id' => null]);
     $before = storedRow($generation);
@@ -208,10 +230,6 @@ test('a succeeded snapshot that cannot be charged throws and leaves the row as i
 })->with([
     'null usage' => [['usage' => null], InvalidArgumentException::class],
     'null completed_at' => [['completed_at' => null], InvalidArgumentException::class],
-    'a rate that is not a multiple of 4 nanodollars per token' => [
-        ['rates' => ['input_text_tokens' => '5.000001', 'input_image_tokens' => '10.00', 'output_tokens' => '40.00', 'reasoning_tokens' => '12.50']],
-        InvalidRateException::class,
-    ],
     'a rate that is not a decimal' => [
         ['rates' => ['input_text_tokens' => 'five', 'input_image_tokens' => '10.00', 'output_tokens' => '40.00', 'reasoning_tokens' => '12.50']],
         InvalidRateException::class,

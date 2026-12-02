@@ -7,9 +7,9 @@ use App\Money\Money;
 
 /**
  * Turns the usage and the rates of a finished generation into the lines that the user sees:
- * the tokens of each type times the user rate, which is the provider rate * 5 / 4 per token.
- * Each per-token rate is a multiple of 4 nanodollars (Rates), so no line rounds, and the lines
- * sum to the user charge exactly (ADR 0002, ADR 0005).
+ * the tokens of each type, the user rate per 1M tokens (the provider rate * 5 / 4), and the
+ * marked-up provider line. Each line is marked up as CostCalculator does, so the lines sum to
+ * the user charge exactly (ADR 0002, ADR 0005).
  */
 final class UserCostBreakdown
 {
@@ -24,14 +24,15 @@ final class UserCostBreakdown
         $lines = [];
 
         foreach (TokenType::cases() as $type) {
-            $userRate = CostCalculator::markUp(Money::ofNanos($rates->perTokenNanos($type)))->nanos();
+            $rate = $rates->perTokenNanos($type);
             $tokens = $usage->tokens($type);
 
             $lines[] = new BreakdownLine(
                 type: $type,
                 tokens: $tokens,
-                ratePerMillion: Money::ofNanos(CostCalculator::multiply($userRate, self::TOKENS_PER_RATE)),
-                amount: Money::ofNanos(CostCalculator::multiply($tokens, $userRate)),
+                // A rate per 1M tokens is a multiple of 4 nanodollars, so this markup never rounds.
+                ratePerMillion: CostCalculator::markUp(Money::ofNanos(CostCalculator::multiply($rate, self::TOKENS_PER_RATE))),
+                amount: CostCalculator::markUp(Money::ofNanos(CostCalculator::multiply($tokens, $rate))),
             );
         }
 

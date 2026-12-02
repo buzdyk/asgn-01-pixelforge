@@ -11,7 +11,7 @@ The text and reasoning tokens of a generation are known only after Pixelforge fi
 
 - Estimate. Before submit, the user sees a min/max range of the user charge, never one price. The server computes it from the cached `/v1/pricing` and stores it as `estimate_min` and `estimate_max`. The form shows the stored numbers.
 - Charge. The charge uses the `usage` and `rates` of the finished generation, which Pixelforge fixes at create, not the current price list.
-- Markup. `user_charge = provider_cost * 5 / 4`, exact ([0002](0002-money-is-an-integer-count-of-nanodollars.md)).
+- Markup. `user_charge = provider_cost * 5 / 4`, per line, rounded half up to the nanodollar ([0002](0002-money-is-an-integer-count-of-nanodollars.md)).
 - Above the range. A charge can exceed `estimate_max`. The user pays the actual charge, with no cap, so it matches the provider report. [0011](0011-credits-are-an-append-only-ledger-with-a-hold-at-submit.md) covers the effect on the balance.
 - Failed work. A `failed` or `rejected` generation costs nothing and has no charge row. Pixelforge does not bill it (its `usage` is null).
 - Exactly once. Only the sync service records a charge ([0007](0007-sync-with-pixelforge-one-snapshot-service-and-forward-only-status.md)). A unique index on `charges.generation_id` refuses a second one.

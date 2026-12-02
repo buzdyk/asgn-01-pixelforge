@@ -363,11 +363,6 @@ it('refuses an invalid response and keeps the last good copy', function (Closure
 
         return $p;
     }],
-    'a rate that is not a multiple of 4 nanodollars' => [function (array $p) {
-        $p['rates']['input_text_tokens'] = '5.001';
-
-        return $p;
-    }],
     'a rate that is not whole nanodollars' => [function (array $p) {
         $p['rates']['reasoning_tokens'] = '12.5005';
 

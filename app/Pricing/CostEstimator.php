@@ -64,8 +64,8 @@ final class CostEstimator
     }
 
     /**
-     * The user amount of each provider line. Each rate is a multiple of 4 nanodollars (ADR 0002),
-     * so each markup is exact and the parts add up to the user charge.
+     * The user amount of each provider line, marked up as CostCalculator does, so the parts add
+     * up to the user charge (ADR 0002).
      *
      * @return array<string, Money>
      */
