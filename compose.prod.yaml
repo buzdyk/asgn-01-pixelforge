@@ -32,9 +32,13 @@ services:
             retries: 60
             start_period: 10s
 
+    # The FrankenPHP image's own health check probes Caddy, which the worker and the scheduler do
+    # not run, so it is off for both.
     worker:
         <<: *app
         command: ['php', 'artisan', 'queue:work', 'database']
+        healthcheck:
+            disable: true
         depends_on:
             app:
                 condition: service_healthy
@@ -43,6 +47,8 @@ services:
     scheduler:
         <<: *app
         command: ['php', 'artisan', 'schedule:work']
+        healthcheck:
+            disable: true
         depends_on:
             app:
                 condition: service_healthy
