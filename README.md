@@ -2,7 +2,7 @@
 
 Generate images, see the cost before you submit, and pay only for what succeeds.
 
-Built for the [PromptEdit take-home assessment](https://pixelforge.promptedit.dev/assessment).
+Built for the [PromptEdit take-home assessment](https://pixelforge.promptedit.dev/assessment) (copy in [`docs/assignment.md`](docs/assignment.md)).
 
 [![tests](https://github.com/buzdyk/asgn-01-pixelforge/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/buzdyk/asgn-01-pixelforge/actions/workflows/tests.yml?query=branch%3Amain)
 
@@ -42,13 +42,13 @@ php artisan tinker --execute "DB::statement('CREATE DATABASE pixelforge_testing'
 0009). Prompt keywords: `[blocked]`, `[overloaded]`, `[fail]`, `[succeed]`, `[slow]`,
 `[duplicate]`, `[reorder]`, `[lost]`.
 
-| Setting                           | Default | Effect                                    |
-| --------------------------------- | ------- | ----------------------------------------- |
+| Setting                           | Default | Effect                                      |
+| --------------------------------- | ------- | ------------------------------------------- |
 | `PIXELFORGE_FAKE_RANDOM_FAILURES` | `false` | ~5% random 503s, failures, duplicate events |
-| `PIXELFORGE_FAKE_WEBHOOKS`        | `true`  | `false`: settle via poll only             |
-| `PIXELFORGE_FAKE_RATE_PER_MINUTE` | `60`    | 429 `rate_limit_exceeded` above it        |
-| `PIXELFORGE_FAKE_DAILY_LIMIT`     | `500`   | 429 `daily_limit_exceeded` above it       |
-| `PIXELFORGE_FAKE_REJECT_KEY`      | `false` | `true`: every call 401 `invalid_api_key`  |
+| `PIXELFORGE_FAKE_WEBHOOKS`        | `true`  | `false`: settle via poll only               |
+| `PIXELFORGE_FAKE_RATE_PER_MINUTE` | `60`    | 429 `rate_limit_exceeded` above it          |
+| `PIXELFORGE_FAKE_DAILY_LIMIT`     | `500`   | 429 `daily_limit_exceeded` above it         |
+| `PIXELFORGE_FAKE_REJECT_KEY`      | `false` | `true`: every call 401 `invalid_api_key`    |
 
 ## Real Pixelforge
 
